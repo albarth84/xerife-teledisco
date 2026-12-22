@@ -1,18 +1,15 @@
 'use strict';
-// Monta o servidor WebDAV local como letra de unidade.
-// Modo principal: rclone + WinFsp (rápido, com cache, sem limite de tamanho).
-// Modo reserva: cliente WebDAV nativo do Windows (net use) — limite de 50 MB por arquivo.
+// Monta o servidor WebDAV local como letra de unidade, com rclone + WinFsp.
+// Não há modo reserva: o "net use" do Windows não envia o token do servidor local e só pedia usuário e senha.
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { t } = require('./i18n');
 
 function winfspInstalled() {
-  const candidates = [
-    'C:\\Program Files (x86)\\WinFsp\\bin\\winfsp-x64.dll',
-    'C:\\Program Files\\WinFsp\\bin\\winfsp-x64.dll',
-  ];
-  return candidates.some((p) => fs.existsSync(p));
+  // pastas de programas pelo ambiente (o Windows pode estar em outro disco que não o C:)
+  const raizes = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, 'C:\\Program Files (x86)', 'C:\\Program Files'];
+  return [...new Set(raizes.filter(Boolean))].some((r) => fs.existsSync(path.join(r, 'WinFsp', 'bin', 'winfsp-x64.dll')));
 }
 
 // IMPORTANTE: nunca usar fs.*Sync em letras de unidade — este mesmo processo serve
@@ -83,9 +80,11 @@ class Mounter {
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     letter = String(letter || 'T').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1) || 'T';
     if (await driveExists(letter)) throw new Error(t('A letra {l}: já está em uso. Escolha outra.', { l: letter }));
-    if (this.hasRclone() && winfspInstalled()) return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
-    if (!winfspInstalled()) this.log(t('WinFsp não encontrado — usando modo nativo do Windows (limite de 50 MB por arquivo).'));
-    return this._mountNetUse({ letter, port });
+    const rclone = this.hasRclone(), winfsp = winfspInstalled();
+    this.log('rclone:', this.rclonePath, rclone ? 'ok' : t('não encontrado'), '· WinFsp:', winfsp ? 'ok' : t('não encontrado'));
+    if (!rclone) throw new Error(t('Falta o componente rclone ({p}). Baixe o T-Disk de novo; se o antivírus o removeu, libere o arquivo.', { p: this.rclonePath }));
+    if (!winfsp) throw new Error(t('Falta o WinFsp, que cria a unidade no Windows. Clique em "Instalar WinFsp" na tela Unidade.'));
+    return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
   }
 
   async _mountRclone({ letter, port, token, label, cacheSizeGB, comCache }) {
@@ -138,17 +137,7 @@ class Mounter {
     return new Promise((resolve) => execFile(cmd, args, { windowsHide: true }, (err, stdout, stderr) => resolve({ ok: !err, out: String(stdout) + String(stderr) })));
   }
 
-  async _mountNetUse({ letter, port }) {
-    await this._run('sc', ['start', 'WebClient']);
-    const r = await this._run('net', ['use', `${letter}:`, `http://127.0.0.1:${port}/`, '/persistent:no']);
-    if (!r.ok) throw new Error(t('Falha no modo nativo (net use): ') + r.out.trim() + '\n' + t('Instale o WinFsp (winfsp.dev) para o modo completo.'));
-    this.mode = 'netuse'; this.letter = letter;
-    return { mode: 'netuse', letter };
-  }
-
   async unmount() {
-    const letter = this.letter;
-    if (this.mode === 'netuse' && letter) await this._run('net', ['use', `${letter}:`, '/delete', '/y']);
     if (this.proc) {
       const p = this.proc;
       this.proc = null;
