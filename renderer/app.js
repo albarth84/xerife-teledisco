@@ -214,7 +214,11 @@ $('btMontar').onclick = async () => {
 $('btAbrir').onclick = () => api.abrirUnidade();
 $('btOutraConta').onclick = () => { qrPedido = false; api.pararReconexao(); };
 $('btWinfsp').onclick = async () => { toast(t('Instalando o WinFsp... confirme a permissão do Windows.')); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast(t('WinFsp instalado! A unidade agora aceita arquivos de qualquer tamanho.')); };
-$('btFuse').onclick = () => chamar($('btFuse'), 'instalarWinfsp'); // no Mac abre a página do FUSE-T
+$('btFuse').onclick = async () => {
+  toast(t('Baixando e instalando o FUSE-T... o macOS vai pedir a senha do Mac.'));
+  const r = await chamar($('btFuse'), 'instalarFuse');
+  if (r) toast(r.remontado === true ? t('FUSE-T instalado! A unidade foi montada de novo com o envio direto.') : r.remontado === 'depois' ? t('FUSE-T instalado! Ele vale quando os envios terminarem e a unidade for montada de novo.') : t('FUSE-T instalado.'));
+};
 $('btPontoMontagem').onclick = async () => { const p = await chamar($('btPontoMontagem'), 'escolherPontoMontagem'); if (p) { estado.pontoMontagem = p; render(estado); } };
 $('btDesmontar').onclick = () => chamar($('btDesmontar'), 'desmontar');
 $('letra').addEventListener('focus', () => api.letras());

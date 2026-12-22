@@ -173,7 +173,6 @@ function updateTray(state) {
 // ---------- WinFsp (vem junto no app): sem ele a unidade fica limitada a arquivos de 50 MB ----------
 let instalandoWinfsp = null;
 function instalarWinfsp() {
-  if (MAC) { shell.openExternal('https://www.fuse-t.org/'); return Promise.resolve(true); } // no Mac: página do FUSE-T (opcional)
   if (winfspInstalled()) return Promise.resolve(true);
   if (!fs.existsSync(winfspMsi)) return Promise.resolve(false);
   if (instalandoWinfsp) return instalandoWinfsp;
@@ -288,6 +287,18 @@ ipcMain.handle('instalarWinfsp', wrap(async () => {
   // estava no modo limitado: remonta no modo completo
   if (!MAC && engine.mounter.letter && engine.mounter.mode !== 'rclone') { const L = engine.mounter.letter; await engine.unmount(); await doMount(L); }
   return true;
+}));
+// Mac: instala o FUSE-T e, se a unidade estava no modo NFS, monta de novo com o envio direto
+ipcMain.handle('instalarFuse', wrap(async () => {
+  if (!MAC) return { remontado: false };
+  const ok = await require('./src/fuse-mac').instalarFuseT({ log: engine.log });
+  if (!ok) throw new Error(t('O FUSE-T não foi instalado.'));
+  if (engine.mounter.mode !== 'nfs') return { remontado: false };
+  const ocupado = engine.server && [...engine.server.active.values()].some((a) => a.type === 'enviando');
+  if (ocupado) return { remontado: 'depois' };
+  await engine.unmount();
+  await doMount();
+  return { remontado: true };
 }));
 ipcMain.handle('abrirUnidade', wrap(() => { if (engine.mounter.letter) shell.openPath(alvo(engine.mounter)); }));
 ipcMain.handle('letras', wrap(() => engine.refreshLetters()));

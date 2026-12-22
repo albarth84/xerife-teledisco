@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   montar: call('montar'),
   desmontar: call('desmontar'),
   instalarWinfsp: call('instalarWinfsp'),
+  instalarFuse: call('instalarFuse'),
   abrirUnidade: call('abrirUnidade'),
   letras: call('letras'),
   backup: call('backup'),
