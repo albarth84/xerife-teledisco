@@ -20,8 +20,6 @@ nav { display: flex; flex-direction: column; gap: 4px; }
 .nav.ativo { background: linear-gradient(90deg, #22e1ff22, transparent); color: var(--ciano); box-shadow: inset 2px 0 0 var(--ciano); }
 .usuario { margin-top: auto; font-size: 12px; color: var(--suave); word-break: break-word; }
 .usuario b { color: var(--verde); }
-footer { font-size: 12px; color: var(--suave); border-top: 1px solid var(--borda); padding-top: 12px; }
-footer b { color: var(--texto); }
 
 main { flex: 1; overflow: auto; padding: clamp(16px, 3vw, 36px); position: relative; }
 .tela { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }

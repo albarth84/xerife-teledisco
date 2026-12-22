@@ -159,8 +159,6 @@ document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', asy
   if (estado) render(estado);
 }));
 
-$('lnkYt').onclick = (e) => { e.preventDefault(); api.abrirLink('yt'); };
-$('lnkTg').onclick = (e) => { e.preventDefault(); api.abrirLink('tg'); };
 // mesma regra do engine.js: sem código do país, Brasil (app em português) ou Itália (app em italiano)
 function normalizaTelefone(p) {
   let s = String(p || '').trim();

@@ -13,8 +13,6 @@ const { Atualizador } = require('./src/atualizacao');
 const MAC = process.platform === 'darwin';
 const REPO = (/github\.com[/:]([^/]+\/[^/.#]+)/.exec(require('./package.json').repository?.url || '') || [])[1] || 'albarth84/xerife-teledisco';
 
-const YT_URL = 'https://www.youtube.com/@xerifetech';
-
 // O app se chamava "Xerife TeleDisco": continua usando a mesma pasta de dados, para o login salvo não se perder.
 if (app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'Xerife TeleDisco'));
 
@@ -156,7 +154,6 @@ function createWindow() {
       else tray.displayBalloon({ title: 'T-Disk', content: msg, iconType: 'info' });
       config.trayHintShown = true; saveConfig(config);
     }
-    if (!config.ytOpened) { config.ytOpened = true; saveConfig(config); shell.openExternal(YT_URL); }
   });
 }
 
@@ -301,7 +298,6 @@ ipcMain.handle('sincronizar', wrap(() => { engine.sincronizar().catch((e) => sen
 ipcMain.handle('buscarMudancas', wrap(() => engine.buscarMudancas()));
 ipcMain.handle('reativarPasta', wrap((k) => engine.reativarPasta(k)));
 ipcMain.handle('sair', wrap(async () => { await engine.logout(); }));
-ipcMain.handle('abrirLink', wrap((which) => shell.openExternal(which === 'tg' ? 'https://t.me/xerifetech' : YT_URL)));
 ipcMain.handle('abrirDados', wrap(() => shell.openPath(dataDir)));
 ipcMain.handle('opcoes', wrap(() => ({
   autoMount: config.autoMount !== false,
