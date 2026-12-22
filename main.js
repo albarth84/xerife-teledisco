@@ -300,6 +300,8 @@ ipcMain.handle('instalarFuse', wrap(async () => {
   await doMount();
   return { remontado: true };
 }));
+ipcMain.handle('tmAtivar', wrap((gb) => engine.ativarTimeMachine(gb)));
+ipcMain.handle('tmDesativar', wrap(() => engine.desativarTimeMachine()));
 ipcMain.handle('abrirUnidade', wrap(() => { if (engine.mounter.letter) shell.openPath(alvo(engine.mounter)); }));
 ipcMain.handle('letras', wrap(() => engine.refreshLetters()));
 ipcMain.handle('backup', wrap(() => engine.backupNow()));

@@ -128,6 +128,7 @@ function render(s) {
   $('infoPastaCache').textContent = s.pastaCache || '';
   renderCifra(s.cifra);
   renderAtualizacao(s.atualizacao);
+  renderTimeMachine(s.timeMachine, s.mounted);
 
   const at = $('atividade');
   if (!s.activity.length) at.innerHTML = `<p class="vazio">${t('Nenhuma transferência agora.')}</p>`;
@@ -398,6 +399,27 @@ $('btSincronizar').onclick = async () => {
 $('btBuscar').onclick = async () => {
   const r = await chamar($('btBuscar'), 'buscarMudancas');
   if (r !== null) toast(r === true ? t('Mudanças do outro computador aplicadas.') : t('Já está tudo igual.'));
+};
+
+// ---------- Time Machine (Mac) ----------
+function renderTimeMachine(tm, montado) {
+  if (!tm) return;
+  $('tmStatus').textContent = tm.ocupado ? t('Configurando o Time Machine...')
+    : tm.ligado ? (tm.volume ? t('Ativo: disco montado em {p}. O Time Machine faz os backups sozinho; para fazer um agora, use o ícone do Time Machine na barra de menus.', { p: tm.volume }) : t('Ativo: o disco do backup é montado junto com a unidade.'))
+    : (montado ? t('Desativado.') : t('Monte a unidade para ativar o Time Machine.'));
+  $('tmNovo').classList.toggle('oculto', tm.ligado);
+  $('btTmAtivar').classList.toggle('oculto', tm.ligado);
+  $('btTmAtivar').disabled = !montado || tm.ocupado;
+  $('btTmDesativar').classList.toggle('oculto', !tm.ligado);
+  $('btTmDesativar').disabled = tm.ocupado;
+}
+$('btTmAtivar').onclick = async () => {
+  toast(t('Criando a imagem e registrando no Time Machine... o macOS vai pedir a senha do Mac.'));
+  if (await chamar($('btTmAtivar'), 'tmAtivar', Number($('tmTamanho').value))) toast(t('Time Machine ativado.'));
+};
+$('btTmDesativar').onclick = async () => {
+  if (!confirm(t('Tirar o T-Disk dos destinos do Time Machine? Os backups já feitos continuam na unidade.'))) return;
+  if (await chamar($('btTmDesativar'), 'tmDesativar')) toast(t('Time Machine desativado.'));
 };
 
 // ---------- atualizações ----------

@@ -61,7 +61,7 @@ class Engine {
     this.index = new IndexStore(path.join(dataDir, 'indice.json'));
     this.server = null;
     this.mounter = new Mounter({ rclonePath, cacheDir: path.join(this._pastaCache(), 'cache'), log: this.log });
-    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this.log(t('A unidade foi desmontada inesperadamente.')); this._emit(); };
+    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); if (this.timeMachine) this.timeMachine.volume = null; this.log(t('A unidade foi desmontada inesperadamente.')); this._emit(); };
     // miniaturas: só no Windows (o pré-carregador usa o thumbcache do Explorador)
     this.miniaturas = new Miniaturas({ dir: dataDir, index: this.index, letra: () => (!MAC && this.mounter.mode === 'rclone' ? this.mounter.letter : null), log: this.log, onChange: () => this._emit() });
     this.user = null;
@@ -71,6 +71,8 @@ class Engine {
     this._backingUp = false;
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
     this.pastas = new Pastas(this);
+    // Mac: backup do Time Machine numa imagem de disco dentro da unidade
+    if (MAC) this.timeMachine = new (require('./timemachine-mac').TimeMachine)({ unidade: () => this.mounter.letter, config: this.config, saveConfig: (c) => this.saveConfig(c), log: this.log });
   }
 
   /** Onde ficam os caches (padrão: pasta de dados; a pessoa pode escolher outro disco em Opções). */
@@ -112,6 +114,7 @@ class Engine {
       sync: this._syncInfo(),
       previas: this.tg && this.tg.previas ? this.tg.previas.info() : null,
       miniaturas: { ...this.miniaturas.info(), ligado: this.config.miniaturas !== false },
+      timeMachine: this.timeMachine ? this.timeMachine.info() : null,
     };
   }
 
@@ -581,6 +584,9 @@ class Engine {
     this._limparDisco(r.mode === 'nfs' || (r.mode === 'rclone' && this.config.modoEnvio === 'cache'));
     const modo = r.mode === 'rclone' ? t('modo completo') : r.mode === 'nfs' ? t('modo NFS') : t('modo nativo');
     this.log(MAC ? t('Unidade montada em {a} ({b}).', { a: r.letter, b: modo }) : t('Unidade {a}: montada ({b}).', { a: r.letter, b: modo }));
+    if (this.timeMachine && this.config.timeMachine && this.config.timeMachine.ligado) {
+      this.timeMachine.anexar().then((v) => { this.log(t('Disco do Time Machine montado em {p}.', { p: v })); this._emit(); }).catch((e) => this.log(e.message));
+    }
     this._emit();
     return this.state();
   }
@@ -607,11 +613,15 @@ class Engine {
 
   async unmount() {
     this.miniaturas.parar();
+    if (this.timeMachine) await this.timeMachine.desanexar();
     await this.mounter.unmount();
     if (this.status === 'montado') this.status = 'conectado';
     this.log(t('Unidade desmontada.'));
     this._emit();
   }
+
+  async ativarTimeMachine(tamanhoGB) { try { return await this.timeMachine.ativar(tamanhoGB); } finally { this._emit(); } }
+  async desativarTimeMachine() { try { return await this.timeMachine.desativar(); } finally { this._emit(); } }
 
   async limparPrevias() {
     if (this.tg && this.tg.previas) await this.tg.previas.limpar();
@@ -725,6 +735,7 @@ class Engine {
   async shutdown() {
     this._pararTimers();
     this.miniaturas.parar();
+    if (this.timeMachine) await this.timeMachine.desanexar().catch(() => {});
     await this.mounter.unmount().catch(() => {});
     if (this.index.rev && this._backupTimer) { clearTimeout(this._backupTimer); this._backupTimer = null; await this.backupNow().catch(() => {}); }
     try { this.index.saveNow(); } catch {}
