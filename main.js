@@ -11,7 +11,7 @@ const { t } = i18n;
 const { Atualizador } = require('./src/atualizacao');
 
 const MAC = process.platform === 'darwin';
-const REPO = (/github\.com[/:]([^/]+\/[^/.#]+)/.exec(require('./package.json').repository?.url || '') || [])[1] || 'KronosHub/xerife-teledisco';
+const REPO = (/github\.com[/:]([^/]+\/[^/.#]+)/.exec(require('./package.json').repository?.url || '') || [])[1] || 'albarth84/xerife-teledisco';
 
 const YT_URL = 'https://www.youtube.com/@xerifetech';
 
