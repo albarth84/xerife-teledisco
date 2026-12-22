@@ -1,6 +1,6 @@
 {
   "name": "xerife-teledisco",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "description": "T-Disk - use o Telegram como uma unidade de disco ilimitada no Windows e no macOS (fork do Xerife TeleDisco)",
   "main": "main.js",
   "author": "Xerife Tech",
