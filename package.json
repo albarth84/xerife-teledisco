@@ -55,10 +55,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Xerife TeleDisco",
-      "artifactName": "Xerife-TeleDisco-${version}-instalador.${ext}"
+      "artifactName": "T-Disk.${ext}"
     },
     "portable": {
-      "artifactName": "Xerife-TeleDisco-${version}-portatil.${ext}"
+      "artifactName": "T-Disk-Portatile.${ext}"
     },
     "mac": {
       "icon": "assets/icon.icns",

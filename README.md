@@ -18,8 +18,8 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest/download/Xerife-TeleDisco-Instalador.exe"><b>⬇ Baixar o instalador</b></a> &nbsp;·&nbsp;
-  <a href="../../releases/latest/download/Xerife-TeleDisco-Portatil.exe"><b>⬇ Baixar a versão portátil</b></a> &nbsp;·&nbsp;
+  <a href="../../releases/latest/download/T-Disk.exe"><b>⬇ Baixar o instalador</b></a> &nbsp;·&nbsp;
+  <a href="../../releases/latest/download/T-Disk-Portatile.exe"><b>⬇ Baixar a versão portátil</b></a> &nbsp;·&nbsp;
   <a href="https://www.youtube.com/@xerifetech">▶ Canal Xerife Tech</a>
 </p>
 
@@ -71,8 +71,8 @@ O Telegram não limita o espaço total que você guarda, só o tamanho de cada a
 
 | Arquivo | Para quem |
 |---|---|
-| [**Xerife-TeleDisco-Instalador.exe**](../../releases/latest/download/Xerife-TeleDisco-Instalador.exe) | Instala com atalho, inicia com o Windows e já instala o WinFsp |
-| [**Xerife-TeleDisco-Portatil.exe**](../../releases/latest/download/Xerife-TeleDisco-Portatil.exe) | Roda sem instalar; guarda os dados na pasta `TeleDisco-dados` ao lado do .exe |
+| [**T-Disk.exe**](../../releases/latest/download/T-Disk.exe) | Instala com atalho, inicia com o Windows e já instala o WinFsp |
+| [**T-Disk-Portatile.exe**](../../releases/latest/download/T-Disk-Portatile.exe) | Roda sem instalar; guarda os dados na pasta `TeleDisco-dados` ao lado do .exe |
 
 1. Baixe um dos arquivos acima (ou veja todas as versões em [Releases](../../releases)).
 2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações › Executar assim mesmo** (o programa não tem assinatura digital paga).
