@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci
-      - run: sh build/baixar-rclone-mac.sh
+      - run: sh build/baixar-rclone-mac.sh && test -x vendor/rclone
       - name: Chave do app no Telegram
         run: |
           if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID, o app vai pedir a chave"; fi
@@ -28,7 +28,7 @@ jobs:
       - name: Publicar
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Xerife TeleDisco ${GITHUB_REF_NAME#v}" --generate-notes || true
+          gh release create "$GITHUB_REF_NAME" --title "T-Disk ${GITHUB_REF_NAME#v}" --generate-notes || true
           gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.zip --clobber
   win:
     runs-on: windows-latest
@@ -41,8 +41,11 @@ jobs:
       - name: rclone e WinFsp
         run: |
           curl -fsSL -o rclone.zip https://downloads.rclone.org/rclone-current-windows-amd64.zip
-          unzip -q rclone.zip -d rc && cp rc/*/rclone.exe vendor/rclone.exe
+          pwsh -NoProfile -Command "Expand-Archive -Force rclone.zip rc"
+          cp rc/*/rclone.exe vendor/rclone.exe
           gh release download --repo winfsp/winfsp --pattern "*.msi" --output vendor/winfsp.msi
+          # sem eles o app cai no modo "net use" (limitado e que falha sem WinFsp): para a build aqui
+          test -s vendor/rclone.exe && test -s vendor/winfsp.msi && ls -l vendor
       - name: Chave do app no Telegram
         run: |
           if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID, o app vai pedir a chave"; fi
@@ -50,5 +53,5 @@ jobs:
       - name: Publicar
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Xerife TeleDisco ${GITHUB_REF_NAME#v}" --generate-notes || true
+          gh release create "$GITHUB_REF_NAME" --title "T-Disk ${GITHUB_REF_NAME#v}" --generate-notes || true
           gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber

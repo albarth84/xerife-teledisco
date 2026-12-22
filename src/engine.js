@@ -540,7 +540,7 @@ class Engine {
     return this._syncInfo();
   }
 
-  /** Apaga do Telegram as mensagens que nenhum arquivo usa mais (só nos canais do TeleDisco). */
+  /** Apaga do Telegram as mensagens que nenhum arquivo usa mais (só nos canais do T-Disk). */
   async apagarOrfas(partes) { if (this.server && partes && partes.length) await this.server._deleteOrphans(partes); }
 
   _pararTimers() {
@@ -563,7 +563,7 @@ class Engine {
   async mount(letter) {
     if (!this.server) throw new Error(t('Conecte ao Telegram primeiro.'));
     if (this.mounter.letter) return this.state();
-    if (MAC) { /* no Mac a unidade vira uma pasta (config.pontoMontagem, padrão ~/TeleDisco) */ }
+    if (MAC) { /* no Mac a unidade vira uma pasta (config.pontoMontagem, padrão ~/T-Disk) */ }
     else if (letter) { this.config.letter = letter; this.saveConfig(this.config); }
     else {
       // automático: usa a letra salva (padrão T) ou a primeira livre a partir do fim
@@ -571,7 +571,7 @@ class Engine {
       const pref = this.config.letter || 'T';
       if (!livres.includes(pref) && livres.length) { this.config.letter = livres.includes('T') ? 'T' : livres[livres.length - 1]; this.saveConfig(this.config); }
     }
-    const r = await this.mounter.mount({ letter: MAC ? this.config.pontoMontagem : (this.config.letter || 'T'), port: this.server.port, token: this.token, label: 'TeleDisco', cacheSizeGB: this.config.cacheSizeGB, comCache: this.config.modoEnvio === 'cache' });
+    const r = await this.mounter.mount({ letter: MAC ? this.config.pontoMontagem : (this.config.letter || 'T'), port: this.server.port, token: this.token, label: 'T-Disk', cacheSizeGB: this.config.cacheSizeGB, comCache: this.config.modoEnvio === 'cache' });
     this.status = 'montado';
     if (!MAC && r.mode === 'rclone' && this.config.miniaturas !== false) this.miniaturas.iniciar();
     this._limparDisco(r.mode === 'nfs' || (r.mode === 'rclone' && this.config.modoEnvio === 'cache'));

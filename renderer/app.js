@@ -1,4 +1,4 @@
-// Interface do Xerife TeleDisco (sem Node: só window.api via preload)
+// Interface do T-Disk (sem Node: só window.api via preload)
 const $ = (id) => document.getElementById(id);
 const api = window.api;
 const { t } = window.I18N;
@@ -97,7 +97,7 @@ function render(s) {
   // painel da unidade
   const m = s.mounted;
   $('disco').classList.toggle('montado', !!m);
-  $('discoTitulo').textContent = m && !MAC() ? `TeleDisco (${m.letter}:)` : 'TeleDisco';
+  $('discoTitulo').textContent = m && !MAC() ? `T-Disk (${m.letter}:)` : 'T-Disk';
   $('discoSub').textContent = m ? (MAC() ? t('Montado — abra pelo Finder como um disco comum') : t('Montado — abra pelo Explorador de Arquivos como um HD comum')) : (logado ? t('Pronto para montar') : t('Desconectado'));
   $('discoUso').textContent = t('{u} usados · espaço ilimitado', { u: fmt(s.stats.bytes) });
   $('pontoMontagem').textContent = m ? m.letter : (s.pontoMontagem || '');
@@ -423,8 +423,8 @@ $('btAtuPagina').onclick = () => api.atualizacaoPagina();
 $('btAtuInstalar').onclick = async () => {
   const r = await chamar($('btAtuInstalar'), 'atualizacaoInstalar');
   if (!r) return;
-  if (r.feito === 'dmg') toast(t('Arraste o TeleDisco para Aplicativos, substitua a versão antiga e abra de novo.'));
-  else if (r.feito === 'pasta') toast(t('A versão portátil nova foi baixada: feche o TeleDisco e use o novo .exe.'));
+  if (r.feito === 'dmg') toast(t('Arraste o T-Disk para Aplicativos, substitua a versão antiga e abra de novo.'));
+  else if (r.feito === 'pasta') toast(t('A versão portátil nova foi baixada: feche o T-Disk e use o novo .exe.'));
   else if (r.feito === 'instalando') toast(t('Abrindo o instalador...'));
 };
 

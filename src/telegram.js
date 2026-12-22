@@ -50,7 +50,7 @@ class TelegramStorage {
     this.client = new TelegramClient(new StringSession(session || ''), this.apiId, this.apiHash, {
       connectionRetries: 10,
       autoReconnect: true,
-      deviceModel: 'Xerife TeleDisco',
+      deviceModel: 'T-Disk',
       appVersion: require('../package.json').version,
       systemVersion: process.platform === 'darwin' ? 'macOS' : 'Windows',
     });

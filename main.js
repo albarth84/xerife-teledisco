@@ -15,6 +15,9 @@ const REPO = (/github\.com[/:]([^/]+\/[^/.#]+)/.exec(require('./package.json').r
 
 const YT_URL = 'https://www.youtube.com/@xerifetech';
 
+// O app se chamava "Xerife TeleDisco": continua usando a mesma pasta de dados, para o login salvo não se perder.
+if (app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'Xerife TeleDisco'));
+
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 // Versão portátil: guarda tudo ao lado do .exe
@@ -115,7 +118,7 @@ function aplicarIdioma() {
   i18n.setIdioma(config.idioma && config.idioma !== 'auto' ? config.idioma : i18n.doSistema(app.getLocale()));
 }
 
-/** Onde a unidade aparece: letra no Windows (T:), pasta no Mac (~/TeleDisco). */
+/** Onde a unidade aparece: letra no Windows (T:), pasta no Mac (~/T-Disk). */
 const alvo = (m) => (MAC ? m.letter : `${m.letter}:\\`);
 const nomeUnidade = (m) => (MAC ? m.letter : `${m.letter}:`);
 
@@ -125,7 +128,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1040, height: 700, minWidth: 760, minHeight: 540,
     backgroundColor: '#070b12',
-    title: 'Xerife TeleDisco',
+    title: 'T-Disk',
     icon: iconPath,
     autoHideMenuBar: true,
     show: !(process.argv.includes('--oculto') || (MAC && app.getLoginItemSettings().wasOpenedAsHidden)),
@@ -149,8 +152,8 @@ function createWindow() {
     win.hide();
     if (!config.trayHintShown && tray) {
       const msg = MAC ? t('Continua rodando aqui na barra de menus. A unidade segue montada.') : t('Continua rodando aqui na bandeja. A unidade segue montada.');
-      if (MAC) { if (Notification.isSupported()) new Notification({ title: 'Xerife TeleDisco', body: msg }).show(); }
-      else tray.displayBalloon({ title: 'Xerife TeleDisco', content: msg, iconType: 'info' });
+      if (MAC) { if (Notification.isSupported()) new Notification({ title: 'T-Disk', body: msg }).show(); }
+      else tray.displayBalloon({ title: 'T-Disk', content: msg, iconType: 'info' });
       config.trayHintShown = true; saveConfig(config);
     }
     if (!config.ytOpened) { config.ytOpened = true; saveConfig(config); shell.openExternal(YT_URL); }
@@ -160,9 +163,9 @@ function createWindow() {
 function updateTray(state) {
   if (!tray) return;
   const m = state && state.mounted;
-  tray.setToolTip(m ? t('Xerife TeleDisco — unidade {u} montada', { u: nomeUnidade(m) }) : 'Xerife TeleDisco');
+  tray.setToolTip(m ? t('T-Disk — unidade {u} montada', { u: nomeUnidade(m) }) : 'T-Disk');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: t('Abrir Xerife TeleDisco'), click: () => { win.show(); win.focus(); } },
+    { label: t('Abrir T-Disk'), click: () => { win.show(); win.focus(); } },
     m ? { label: MAC ? t('Abrir unidade no Finder') : t('Abrir unidade {u}', { u: nomeUnidade(m) }), click: () => shell.openPath(alvo(m)) } : { label: t('Montar unidade'), enabled: state && state.status === 'conectado', click: () => doMount() },
     m ? { label: t('Desmontar'), click: () => engine.unmount() } : { type: 'separator' },
     { type: 'separator' },
@@ -264,7 +267,7 @@ function traduz(e) {
     PHONE_CODE_INVALID: 'Código incorreto.',
     PHONE_CODE_EXPIRED: 'Código expirou. Peça outro.',
     PASSWORD_HASH_INVALID: 'Senha de verificação em duas etapas incorreta.',
-    API_ID_INVALID: 'Esta cópia do TeleDisco está com a chave do app inválida. Baixe a versão mais nova.',
+    API_ID_INVALID: 'Esta cópia do T-Disk está com a chave do app inválida. Baixe a versão mais nova.',
     FLOOD_WAIT: 'Muitas tentativas. Aguarde alguns minutos.',
     PHONE_NUMBER_BANNED: 'Esse número está banido pelo Telegram.',
   };
@@ -335,11 +338,11 @@ ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   return true;
 }));
 ipcMain.handle('escolherPastaCache', wrap(async () => {
-  const r = await dialog.showOpenDialog(win, { title: t('Pasta do cache do TeleDisco'), properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
+  const r = await dialog.showOpenDialog(win, { title: t('Pasta do cache do T-Disk'), properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   const dentro = MAC ? engine.mounter.letter && (p + '/').startsWith(engine.mounter.letter + '/') : engine.mounter.letter && p.toUpperCase().startsWith(engine.mounter.letter + ':');
-  if (dentro) throw new Error(t('O cache não pode ficar dentro da própria unidade do TeleDisco.'));
+  if (dentro) throw new Error(t('O cache não pode ficar dentro da própria unidade do T-Disk.'));
   return path.join(p, 'TeleDisco-cache');
 }));
 ipcMain.handle('cifraLigar', wrap((senha) => engine.ligarCifra(senha)));
@@ -349,7 +352,7 @@ ipcMain.handle('cifraTrocar', wrap((atual, nova) => engine.trocarSenhaCifra(atua
 
 // ---------- Mac: pasta onde a unidade aparece ----------
 ipcMain.handle('escolherPontoMontagem', wrap(async () => {
-  const r = await dialog.showOpenDialog(win, { title: t('Pasta da unidade do TeleDisco'), message: t('Escolha uma pasta vazia: a unidade aparece dentro dela.'), properties: ['openDirectory', 'createDirectory'], defaultPath: config.pontoMontagem || app.getPath('home') });
+  const r = await dialog.showOpenDialog(win, { title: t('Pasta da unidade do T-Disk'), message: t('Escolha uma pasta vazia: a unidade aparece dentro dela.'), properties: ['openDirectory', 'createDirectory'], defaultPath: config.pontoMontagem || app.getPath('home') });
   if (r.canceled || !r.filePaths[0]) return null;
   if (engine.mounter.letter) throw new Error(t('Desmonte a unidade antes de trocar a pasta.'));
   config.pontoMontagem = r.filePaths[0];
@@ -368,7 +371,7 @@ ipcMain.handle('atualizacaoInstalar', wrap(async () => {
     return { feito: 'dmg' };
   }
   if (portableDir) { shell.showItemInFolder(arq); return { feito: 'pasta' }; } // portátil: só troca o .exe
-  const r = await dialog.showMessageBox(win, { type: 'question', buttons: [t('Instalar agora'), t('Depois')], defaultId: 0, cancelId: 1, title: t('Atualização pronta'), message: t('O TeleDisco vai fechar (a unidade é desmontada) e o instalador da versão nova vai abrir.') });
+  const r = await dialog.showMessageBox(win, { type: 'question', buttons: [t('Instalar agora'), t('Depois')], defaultId: 0, cancelId: 1, title: t('Atualização pronta'), message: t('O T-Disk vai fechar (a unidade é desmontada) e o instalador da versão nova vai abrir.') });
   if (r.response !== 0) return { feito: 'adiado' };
   spawn(arq, [], { detached: true, stdio: 'ignore' }).unref();
   setTimeout(() => { quitting = true; engine.shutdown().catch(() => {}).finally(() => app.quit()); }, 500);

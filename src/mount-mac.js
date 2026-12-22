@@ -1,5 +1,5 @@
 'use strict';
-// macOS: monta o servidor WebDAV local como uma pasta (padrão ~/TeleDisco), que aparece no Finder.
+// macOS: monta o servidor WebDAV local como uma pasta (padrão ~/T-Disk), que aparece no Finder.
 // Modo principal: rclone mount + macFUSE/FUSE-T (envio direto, igual ao Windows com WinFsp).
 // Modo sem driver: rclone nfsmount, usa o cliente NFS do próprio macOS (não precisa instalar nada nem
 // senha de administrador). O NFS do rclone só grava com cache, então nesse modo a cópia passa pelo disco.
@@ -16,7 +16,7 @@ const FUSE = [
 ];
 function fuseInstalled() { return FUSE.some((p) => fs.existsSync(p)); }
 
-const pontoPadrao = () => path.join(os.homedir(), 'TeleDisco');
+const pontoPadrao = () => path.join(os.homedir(), 'T-Disk');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -72,7 +72,7 @@ class Mounter {
       '--low-level-retries=20',
       '--transfers=2',
       `--cache-dir=${this.cacheDir}`,
-      `--volname=${label || 'TeleDisco'}`,
+      `--volname=${label || 'T-Disk'}`,
       ...(fuse ? ['--noappledouble', '--noapplexattr'] : []),
       '--log-level=NOTICE',
       '--no-checksum',

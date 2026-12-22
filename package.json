@@ -1,7 +1,7 @@
 {
   "name": "xerife-teledisco",
-  "version": "0.11.0",
-  "description": "Xerife TeleDisco - use o Telegram como uma unidade de disco ilimitada no Windows e no macOS",
+  "version": "0.11.1",
+  "description": "T-Disk - use o Telegram como uma unidade de disco ilimitada no Windows e no macOS (fork do Xerife TeleDisco)",
   "main": "main.js",
   "author": "Xerife Tech",
   "license": "MIT",
@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "tech.xerife.teledisco",
-    "productName": "Xerife TeleDisco",
+    "productName": "T-Disk",
     "copyright": "Criado por Xerife Tech",
     "files": [
       "main.js",
@@ -54,7 +54,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Xerife TeleDisco",
+      "shortcutName": "T-Disk",
       "artifactName": "T-Disk.${ext}"
     },
     "portable": {
@@ -68,7 +68,7 @@
         "zip"
       ],
       "identity": null,
-      "artifactName": "Xerife-TeleDisco-${version}-mac-${arch}.${ext}",
+      "artifactName": "T-Disk-${version}-mac-${arch}.${ext}",
       "extraResources": [
         {
           "from": "vendor",
@@ -81,9 +81,10 @@
       ]
     },
     "dmg": {
-      "title": "Xerife TeleDisco ${version}"
+      "title": "T-Disk ${version}"
     },
-    "afterPack": "build/assinar-adhoc-mac.js"
+    "afterPack": "build/assinar-adhoc-mac.js",
+    "publish": null
   },
   "dependencies": {
     "big-integer": "^1.6.52",
