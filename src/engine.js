@@ -499,7 +499,10 @@ class Engine {
   _iniciarTimers() {
     this._pararTimers();
     this._parando = false;
-    this._tBusca = setInterval(() => { if (!this._sync) this.buscarMudancas().catch((e) => this.log(t('Busca de mudanças falhou:'), e.message)); }, 60 * 1000);
+    // outro computador salvou o índice: o Telegram avisa na hora; a busca a cada 20 s é só a reserva
+    const buscar = () => { if (!this._sync && !this._backingUp) this.buscarMudancas().catch((e) => this.log(t('Busca de mudanças falhou:'), e.message)); };
+    this._tBusca = setInterval(buscar, 20 * 1000);
+    if (this.tg) this._pararAvisoIndice = this.tg.aoNovoIndice((id) => { if (id !== this.config.lastBackupMsgId) setTimeout(buscar, 1000); });
     // sincronização automática: a cada X minutos ou todo dia num horário (Sincronizar > agenda)
     this._inicioTimers = Date.now();
     const auto = () => {
@@ -545,6 +548,7 @@ class Engine {
 
   _pararTimers() {
     this._parando = true;
+    if (this._pararAvisoIndice) { this._pararAvisoIndice(); this._pararAvisoIndice = null; }
     clearInterval(this._tBusca); clearInterval(this._tSync); clearTimeout(this._tSync1); clearInterval(this._tPastas); clearTimeout(this._tPastas1);
   }
 
@@ -672,9 +676,15 @@ class Engine {
     return remontar && !!this.mounter.letter;
   }
 
+  /**
+   * Salva o índice no canal poucos segundos depois da última mudança, para os outros computadores verem logo.
+   * Numa cópia longa (mudanças sem parar), salva pelo menos a cada 30 s.
+   */
   _scheduleBackup() {
     clearTimeout(this._backupTimer);
-    this._backupTimer = setTimeout(() => this.backupNow().catch((e) => this.log(t('Falha no backup do índice:'), e.message)), 30000);
+    if (!this._primeiraMudanca) this._primeiraMudanca = Date.now();
+    const espera = Math.max(0, Math.min(4000, this._primeiraMudanca + 30000 - Date.now()));
+    this._backupTimer = setTimeout(() => { this._primeiraMudanca = null; this.backupNow().catch((e) => this.log(t('Falha no backup do índice:'), e.message)); }, espera);
   }
 
   backupNow() {
@@ -689,12 +699,13 @@ class Engine {
       const old = this.config.lastBackupMsgId;
       const json = this.index.toJSON();
       const id = await this.tg.backupIndex(json);
-      clearTimeout(this._backupTimer); this._backupTimer = null;
+      clearTimeout(this._backupTimer); this._backupTimer = null; this._primeiraMudanca = null;
       this.config.lastBackupMsgId = id;
       this.saveConfig(this.config);
       this._gravarBase(json);
       if (old && old !== id) await this.tg.deleteMessages([old]).catch(() => {});
       this.log(t('Índice salvo no Telegram (rev'), this.index.rev + ').');
+      if (this.index.rev !== json.rev) this._scheduleBackup(); // mudou enquanto enviava: salva de novo
     }).finally(() => { this._backingUp = false; });
   }
 

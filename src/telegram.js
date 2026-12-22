@@ -622,6 +622,19 @@ class TelegramStorage {
     }
   }
 
+  /** Chama fn(msgId) quando chega no canal principal um índice novo (salvo por este ou por outro computador). */
+  aoNovoIndice(fn) {
+    const handler = (u) => {
+      if (!(u instanceof Api.UpdateNewChannelMessage) || !this.peer) return;
+      const m = u.message;
+      if (!m || !m.peerId || String(m.peerId.channelId) !== String(this.peer.channelId)) return;
+      const nome = m.media?.document?.attributes?.find((a) => a.fileName)?.fileName;
+      if (nome === INDEX_FILE_NAME) fn(m.id);
+    };
+    this.client.addEventHandler(handler);
+    return () => this.client.removeEventHandler(handler);
+  }
+
   // ---------- Backup do índice dentro do próprio canal ----------
   async backupIndex(json) {
     const buf = Buffer.from(JSON.stringify(json));

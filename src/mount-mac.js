@@ -73,7 +73,8 @@ class Mounter {
       '--transfers=2',
       `--cache-dir=${this.cacheDir}`,
       `--volname=${label || 'T-Disk'}`,
-      ...(fuse ? ['--noappledouble', '--noapplexattr'] : []),
+      // NFS: travas (locks) locais, senão o hdiutil (Time Machine) e apps como o Office não abrem os arquivos
+      ...(fuse ? ['--noappledouble', '--noapplexattr'] : ['-o', 'locallocks']),
       '--log-level=NOTICE',
       '--no-checksum',
       `--config=${this._emptyConf()}`,
