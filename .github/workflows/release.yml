@@ -22,7 +22,8 @@ jobs:
       - run: npm ci
       - run: sh build/baixar-rclone-mac.sh
       - name: Chave do app no Telegram
-        run: if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID: o app vai pedir a chave"; fi
+        run: |
+          if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID, o app vai pedir a chave"; fi
       - run: npm run dist:mac
       - name: Publicar
         if: startsWith(github.ref, 'refs/tags/')
@@ -43,7 +44,8 @@ jobs:
           unzip -q rclone.zip -d rc && cp rc/*/rclone.exe vendor/rclone.exe
           gh release download --repo winfsp/winfsp --pattern "*.msi" --output vendor/winfsp.msi
       - name: Chave do app no Telegram
-        run: if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID: o app vai pedir a chave"; fi
+        run: |
+          if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID, o app vai pedir a chave"; fi
       - run: npm run dist
       - name: Publicar
         if: startsWith(github.ref, 'refs/tags/')
