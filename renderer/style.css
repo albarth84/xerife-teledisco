@@ -3,7 +3,7 @@
   --texto: #e6f1ff; --suave: #8ea3bf; --ciano: #22e1ff; --verde: #3dff9a; --rosa: #ff4d7d; --amarelo: #ffd34d;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font: 14px/1.45 "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 body { display: flex; overflow: hidden; }
 a { color: var(--ciano); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -43,7 +43,7 @@ input:focus, select:focus { border-color: var(--ciano); box-shadow: 0 0 0 3px #2
 .chave input { width: 18px; height: 18px; accent-color: var(--verde); }
 .dica { color: var(--suave); font-size: 12px; margin: 0; }
 .acoes { display: flex; gap: 10px; flex-wrap: wrap; }
-button.prim, button.sec, button.perigo { border: 0; border-radius: 10px; padding: 10px 18px; font: 600 14px "Segoe UI", sans-serif; cursor: pointer; transition: .15s; }
+button.prim, button.sec, button.perigo { border: 0; border-radius: 10px; padding: 10px 18px; font: 600 14px "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; transition: .15s; }
 button.prim { background: linear-gradient(135deg, var(--ciano), var(--verde)); color: #04121a; box-shadow: 0 0 18px #22e1ff44; }
 button.prim:hover { filter: brightness(1.1); box-shadow: 0 0 26px #3dff9a66; }
 button.sec { background: var(--painel2); color: var(--texto); border: 1px solid var(--borda); }
@@ -88,7 +88,7 @@ details summary { cursor: pointer; color: var(--ciano); font-size: 13px; margin-
 }
 
 .abas { display: flex; gap: 6px; background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; padding: 5px; align-self: flex-start; }
-.aba { background: none; border: 0; color: var(--suave); padding: 8px 18px; border-radius: 8px; font: 600 14px "Segoe UI", sans-serif; cursor: pointer; }
+.aba { background: none; border: 0; color: var(--suave); padding: 8px 18px; border-radius: 8px; font: 600 14px "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; }
 .aba.ativo { background: linear-gradient(135deg, #22e1ff33, #3dff9a22); color: var(--texto); box-shadow: inset 0 0 0 1px #22e1ff55; }
 .qrcartao { flex-direction: row; align-items: center; gap: 28px; flex-wrap: wrap; }
 .qrbox { width: 240px; height: 240px; border-radius: 16px; background: #fff; display: grid; place-items: center; box-shadow: 0 0 30px #22e1ff33; position: relative; flex: none; }
@@ -122,3 +122,7 @@ details summary { cursor: pointer; color: var(--ciano); font-size: 13px; margin-
 #avisoWinfsp span { flex: 1 1 320px; }
 #listaPastas .conv { cursor: default; }
 #listaPastas button { padding: 6px 12px; font-size: 12px; }
+
+/* Windows x Mac: textos e controles que só valem em um dos sistemas */
+html:not(.plat-win32) .so-win, html:not(.plat-darwin) .so-mac { display: none !important; }
+.log.notas { min-height: 0; max-height: 180px; white-space: pre-wrap; }

@@ -1,11 +1,17 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { Engine } = require('./src/engine');
 const { spawn } = require('child_process');
 const { winfspInstalled } = require('./src/mount');
+const i18n = require('./src/i18n');
+const { t } = i18n;
+const { Atualizador } = require('./src/atualizacao');
+
+const MAC = process.platform === 'darwin';
+const REPO = (/github\.com[/:]([^/]+\/[^/.#]+)/.exec(require('./package.json').repository?.url || '') || [])[1] || 'KronosHub/xerife-teledisco';
 
 const YT_URL = 'https://www.youtube.com/@xerifetech';
 
@@ -16,8 +22,9 @@ const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
 const dataDir = portableDir ? path.join(portableDir, 'TeleDisco-dados') : path.join(app.getPath('userData'), 'dados');
 fs.mkdirSync(dataDir, { recursive: true });
 const configFile = path.join(dataDir, 'config.json');
-const rclonePath = app.isPackaged ? path.join(process.resourcesPath, 'vendor', 'rclone.exe') : path.join(__dirname, 'vendor', 'rclone.exe');
-const iconPath = path.join(__dirname, 'assets', 'icon.ico');
+const rcloneExe = MAC ? 'rclone' : 'rclone.exe';
+const rclonePath = app.isPackaged ? path.join(process.resourcesPath, 'vendor', rcloneExe) : path.join(__dirname, 'vendor', rcloneExe);
+const iconPath = path.join(__dirname, 'assets', MAC ? 'icon.png' : 'icon.ico');
 const winfspMsi = app.isPackaged ? path.join(process.resourcesPath, 'vendor', 'winfsp.msi') : path.join(__dirname, 'vendor', 'winfsp.msi');
 
 // ---------- Config com segredos cifrados (safeStorage / DPAPI do Windows) ----------
@@ -35,7 +42,7 @@ function registrar(line) {
     const st = fs.statSync(arqRegistro);
     if (st.size > 1024 * 1024) fs.renameSync(arqRegistro, arqRegistro + '.1');
   } catch {}
-  try { fs.appendFileSync(arqRegistro, line + '\r\n'); } catch {}
+  try { fs.appendFileSync(arqRegistro, line + (MAC ? '\n' : '\r\n')); } catch {}
 }
 
 function chaveLocal() {
@@ -101,6 +108,16 @@ let tray = null;
 let engine = null;
 let quitting = false;
 let config = {};
+let atualizador = null;
+
+// ---------- Idioma: automático (do sistema) ou escolhido em Opções ----------
+function aplicarIdioma() {
+  i18n.setIdioma(config.idioma && config.idioma !== 'auto' ? config.idioma : i18n.doSistema(app.getLocale()));
+}
+
+/** Onde a unidade aparece: letra no Windows (T:), pasta no Mac (~/TeleDisco). */
+const alvo = (m) => (MAC ? m.letter : `${m.letter}:\\`);
+const nomeUnidade = (m) => (MAC ? m.letter : `${m.letter}:`);
 
 function send(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
 
@@ -111,7 +128,7 @@ function createWindow() {
     title: 'Xerife TeleDisco',
     icon: iconPath,
     autoHideMenuBar: true,
-    show: !process.argv.includes('--oculto'),
+    show: !(process.argv.includes('--oculto') || (MAC && app.getLoginItemSettings().wasOpenedAsHidden)),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -119,6 +136,9 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   if (process.env.TELEDISCO_SHOT && !app.isPackaged) { // teste: salva print da janela e fecha
     win.webContents.on('did-finish-load', () => setTimeout(async () => {
+      // TELEDISCO_TELA=telaOpcoes: mostra essa tela mesmo sem login (só para o print)
+      const tela = JSON.stringify(process.env.TELEDISCO_TELA || '');
+      if (process.env.TELEDISCO_TELA) await win.webContents.executeJavaScript(`setInterval(() => { document.querySelectorAll('.tela').forEach((s) => s.classList.toggle('oculto', s.id !== ${tela})); document.querySelector('nav').classList.remove('oculto'); }, 30); new Promise((r) => setTimeout(r, 800))`);
       fs.writeFileSync(process.env.TELEDISCO_SHOT, (await win.webContents.capturePage()).toPNG());
       quitting = true; app.exit(0);
     }, 2500));
@@ -128,7 +148,9 @@ function createWindow() {
     e.preventDefault();
     win.hide();
     if (!config.trayHintShown && tray) {
-      tray.displayBalloon({ title: 'Xerife TeleDisco', content: 'Continua rodando aqui na bandeja. A unidade segue montada.', iconType: 'info' });
+      const msg = MAC ? t('Continua rodando aqui na barra de menus. A unidade segue montada.') : t('Continua rodando aqui na bandeja. A unidade segue montada.');
+      if (MAC) { if (Notification.isSupported()) new Notification({ title: 'Xerife TeleDisco', body: msg }).show(); }
+      else tray.displayBalloon({ title: 'Xerife TeleDisco', content: msg, iconType: 'info' });
       config.trayHintShown = true; saveConfig(config);
     }
     if (!config.ytOpened) { config.ytOpened = true; saveConfig(config); shell.openExternal(YT_URL); }
@@ -138,30 +160,31 @@ function createWindow() {
 function updateTray(state) {
   if (!tray) return;
   const m = state && state.mounted;
-  tray.setToolTip(m ? `Xerife TeleDisco — unidade ${m.letter}: montada` : 'Xerife TeleDisco');
+  tray.setToolTip(m ? t('Xerife TeleDisco — unidade {u} montada', { u: nomeUnidade(m) }) : 'Xerife TeleDisco');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir Xerife TeleDisco', click: () => { win.show(); win.focus(); } },
-    m ? { label: `Abrir unidade ${m.letter}:`, click: () => shell.openPath(`${m.letter}:\\`) } : { label: 'Montar unidade', enabled: state && state.status === 'conectado', click: () => doMount() },
-    m ? { label: 'Desmontar', click: () => engine.unmount() } : { type: 'separator' },
+    { label: t('Abrir Xerife TeleDisco'), click: () => { win.show(); win.focus(); } },
+    m ? { label: MAC ? t('Abrir unidade no Finder') : t('Abrir unidade {u}', { u: nomeUnidade(m) }), click: () => shell.openPath(alvo(m)) } : { label: t('Montar unidade'), enabled: state && state.status === 'conectado', click: () => doMount() },
+    m ? { label: t('Desmontar'), click: () => engine.unmount() } : { type: 'separator' },
     { type: 'separator' },
-    { label: 'Sair', click: () => quitApp() },
+    { label: t('Sair'), click: () => quitApp() },
   ]));
 }
 
 // ---------- WinFsp (vem junto no app): sem ele a unidade fica limitada a arquivos de 50 MB ----------
 let instalandoWinfsp = null;
 function instalarWinfsp() {
+  if (MAC) { shell.openExternal('https://www.fuse-t.org/'); return Promise.resolve(true); } // no Mac: página do FUSE-T (opcional)
   if (winfspInstalled()) return Promise.resolve(true);
   if (!fs.existsSync(winfspMsi)) return Promise.resolve(false);
   if (instalandoWinfsp) return instalandoWinfsp;
-  engine.log('Instalando o WinFsp (componente da unidade). Confirme a permissão do Windows...');
+  engine.log(t('Instalando o WinFsp (componente da unidade). Confirme a permissão do Windows...'));
   instalandoWinfsp = new Promise((resolve) => {
     const p = spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'msiexec.exe'), ['/i', winfspMsi, '/passive', '/norestart'], { windowsHide: false });
     p.on('error', () => resolve(-1));
     p.on('exit', (code) => resolve(code));
   }).then((code) => {
     const ok = winfspInstalled();
-    engine.log(ok ? 'WinFsp instalado: unidade sem limite de tamanho.' : `O WinFsp não foi instalado (código ${code}). A unidade vai funcionar no modo limitado.`);
+    engine.log(ok ? t('WinFsp instalado: unidade sem limite de tamanho.') : t('O WinFsp não foi instalado (código {c}). A unidade vai funcionar no modo limitado.', { c: code }));
     instalandoWinfsp = null;
     engine._emit();
     return ok;
@@ -177,13 +200,13 @@ async function doMount(letter) {
     await instalarWinfsp();
   }
   try { return await engine.mount(letter); }
-  catch (e) { engine.log('Erro ao montar:', e.message); throw e; }
+  catch (e) { engine.log(t('Erro ao montar:'), e.message); throw e; }
 }
 
 async function quitApp() {
   const busy = engine && engine.server && [...engine.server.active.values()].some((a) => a.type === 'enviando' || a.type === 'recebendo');
   if (busy) {
-    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Esperar', 'Sair mesmo assim'], defaultId: 0, cancelId: 0, title: 'Envio em andamento', message: 'Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Windows avisa que não terminaram: é só copiar de novo depois.' });
+    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Esperar'), t('Sair mesmo assim')], defaultId: 0, cancelId: 0, title: t('Envio em andamento'), message: MAC ? t('Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Finder avisa que não terminaram: é só copiar de novo depois.') : t('Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Windows avisa que não terminaram: é só copiar de novo depois.') });
     if (r.response === 0) return;
   }
   quitting = true;
@@ -194,17 +217,27 @@ async function quitApp() {
 app.whenReady().then(async () => {
   app.setAppUserModelId('tech.xerife.teledisco');
   config = loadConfig();
+  aplicarIdioma();
   engine = new Engine({
     dataDir, rclonePath, config,
     saveConfig: (c) => { config = c; saveConfig(c); },
     log: (line) => { console.log(line); registrar(line); },
-    onState: (s) => { send('estado', s); updateTray(s); },
+    onState: (s) => { send('estado', { ...s, atualizacao: atualizador && atualizador.info() }); updateTray(s); },
   });
+  atualizador = new Atualizador({
+    repo: REPO, versao: app.getVersion(), pasta: app.getPath('downloads'), portatil: !!portableDir,
+    log: engine.log, onChange: () => engine._emit(),
+  });
+  // confere sozinho ao abrir (depois de 1 minuto) e a cada 6 horas, se a pessoa não desligou
+  const conferir = () => { if (config.atualizarAuto !== false && app.isPackaged) atualizador.verificar().catch(() => {}); };
+  setTimeout(conferir, 60 * 1000);
+  setInterval(conferir, 6 * 3600 * 1000);
   // depois de qualquer login (QR, telefone ou reconexão) monta a unidade sozinho
   engine.onLoggedIn = () => { if (config.autoMount !== false) doMount().then(() => engine.refreshLetters()).catch(() => {}); };
   createWindow();
-  tray = new Tray(nativeImage.createFromPath(iconPath));
-  tray.on('click', () => { win.show(); win.focus(); });
+  // Mac: ícone pequeno na barra de menus (o clique abre o menu, como os outros apps de lá)
+  tray = new Tray(MAC ? nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 }) : nativeImage.createFromPath(iconPath));
+  if (!MAC) tray.on('click', () => { win.show(); win.focus(); });
   updateTray(engine.state());
   engine.refreshLetters();
 
@@ -216,6 +249,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+app.on('activate', () => { if (win) { win.show(); win.focus(); } }); // Mac: clique no ícone do Dock
 app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); quitApp(); } });
 
 // ---------- IPC (só invoke; o renderer não tem Node) ----------
@@ -234,11 +268,11 @@ function traduz(e) {
     FLOOD_WAIT: 'Muitas tentativas. Aguarde alguns minutos.',
     PHONE_NUMBER_BANNED: 'Esse número está banido pelo Telegram.',
   };
-  for (const k of Object.keys(map)) if (m.includes(k)) return map[k];
+  for (const k of Object.keys(map)) if (m.includes(k)) return t(map[k]);
   return m;
 }
 
-ipcMain.handle('estado', wrap(async () => engine.state()));
+ipcMain.handle('estado', wrap(async () => ({ ...engine.state(), atualizacao: atualizador.info() })));
 ipcMain.handle('enviarCodigo', wrap((phone) => engine.sendCode(phone)));
 ipcMain.handle('entrar', wrap((code) => engine.signIn(code)));
 ipcMain.handle('senha', wrap((pw) => engine.checkPassword(pw)));
@@ -250,12 +284,12 @@ ipcMain.handle('montar', wrap((letter) => doMount(letter)));
 ipcMain.handle('desmontar', wrap(() => engine.unmount()));
 ipcMain.handle('instalarWinfsp', wrap(async () => {
   const ok = await instalarWinfsp();
-  if (!ok) throw new Error('O WinFsp não foi instalado. Tente de novo e clique em "Sim" quando o Windows pedir permissão.');
+  if (!ok) throw new Error(t('O WinFsp não foi instalado. Tente de novo e clique em "Sim" quando o Windows pedir permissão.'));
   // estava no modo limitado: remonta no modo completo
-  if (engine.mounter.letter && engine.mounter.mode !== 'rclone') { const L = engine.mounter.letter; await engine.unmount(); await doMount(L); }
+  if (!MAC && engine.mounter.letter && engine.mounter.mode !== 'rclone') { const L = engine.mounter.letter; await engine.unmount(); await doMount(L); }
   return true;
 }));
-ipcMain.handle('abrirUnidade', wrap(() => { if (engine.mounter.letter) shell.openPath(`${engine.mounter.letter}:\\`); }));
+ipcMain.handle('abrirUnidade', wrap(() => { if (engine.mounter.letter) shell.openPath(alvo(engine.mounter)); }));
 ipcMain.handle('letras', wrap(() => engine.refreshLetters()));
 ipcMain.handle('backup', wrap(() => engine.backupNow()));
 ipcMain.handle('conversas', wrap(() => engine.listarConversas()));
@@ -269,6 +303,10 @@ ipcMain.handle('abrirDados', wrap(() => shell.openPath(dataDir)));
 ipcMain.handle('opcoes', wrap(() => ({
   autoMount: config.autoMount !== false,
   autoStart: app.getLoginItemSettings().openAtLogin,
+  idioma: config.idioma || 'auto',
+  idiomas: i18n.IDIOMAS,
+  atualizarAuto: config.atualizarAuto !== false,
+  pontoMontagem: MAC ? (config.pontoMontagem || require('./src/mount-mac').pontoPadrao()) : null,
   cacheSizeGB: config.cacheSizeGB || 10,
   miniaturas: config.miniaturas !== false,
   modoEnvio: config.modoEnvio === 'cache' ? 'cache' : 'direto',
@@ -281,7 +319,9 @@ ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   if ('autoMount' in o) config.autoMount = !!o.autoMount;
   if ('cacheSizeGB' in o) engine.setCacheSize(o.cacheSizeGB);
   if ('miniaturas' in o) engine.setMiniaturas(o.miniaturas);
-  if ('autoStart' in o) app.setLoginItemSettings({ openAtLogin: !!o.autoStart, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--oculto'] });
+  if ('autoStart' in o) app.setLoginItemSettings(MAC ? { openAtLogin: !!o.autoStart, openAsHidden: true } : { openAtLogin: !!o.autoStart, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--oculto'] });
+  if ('atualizarAuto' in o) config.atualizarAuto = !!o.atualizarAuto;
+  if ('idioma' in o && o.idioma !== (config.idioma || 'auto')) { config.idioma = o.idioma; aplicarIdioma(); updateTray(engine.state()); engine._emit(); }
   saveConfig(config);
   const remontar = engine.setOpcoesCache({ modoEnvio: o.modoEnvio, cachePreviasMB: o.cachePreviasMB, pastaCache: o.pastaCache });
   if (remontar) {
@@ -295,13 +335,42 @@ ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   return true;
 }));
 ipcMain.handle('escolherPastaCache', wrap(async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Pasta do cache do TeleDisco', properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
+  const r = await dialog.showOpenDialog(win, { title: t('Pasta do cache do TeleDisco'), properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
-  if (engine.mounter.letter && p.toUpperCase().startsWith(engine.mounter.letter + ':')) throw new Error('O cache não pode ficar dentro da própria unidade do TeleDisco.');
+  const dentro = MAC ? engine.mounter.letter && (p + '/').startsWith(engine.mounter.letter + '/') : engine.mounter.letter && p.toUpperCase().startsWith(engine.mounter.letter + ':');
+  if (dentro) throw new Error(t('O cache não pode ficar dentro da própria unidade do TeleDisco.'));
   return path.join(p, 'TeleDisco-cache');
 }));
 ipcMain.handle('cifraLigar', wrap((senha) => engine.ligarCifra(senha)));
 ipcMain.handle('cifraDesligar', wrap(() => engine.desligarCifra()));
 ipcMain.handle('cifraDesbloquear', wrap((senha) => engine.desbloquearCifra(senha)));
 ipcMain.handle('cifraTrocar', wrap((atual, nova) => engine.trocarSenhaCifra(atual, nova)));
+
+// ---------- Mac: pasta onde a unidade aparece ----------
+ipcMain.handle('escolherPontoMontagem', wrap(async () => {
+  const r = await dialog.showOpenDialog(win, { title: t('Pasta da unidade do TeleDisco'), message: t('Escolha uma pasta vazia: a unidade aparece dentro dela.'), properties: ['openDirectory', 'createDirectory'], defaultPath: config.pontoMontagem || app.getPath('home') });
+  if (r.canceled || !r.filePaths[0]) return null;
+  if (engine.mounter.letter) throw new Error(t('Desmonte a unidade antes de trocar a pasta.'));
+  config.pontoMontagem = r.filePaths[0];
+  saveConfig(config);
+  return config.pontoMontagem;
+}));
+
+// ---------- Atualizações (Releases do GitHub) ----------
+ipcMain.handle('atualizacaoVerificar', wrap(() => atualizador.verificar()));
+ipcMain.handle('atualizacaoPagina', wrap(() => { const n = atualizador.info().nova; shell.openExternal(n ? n.pagina : `https://github.com/${REPO}/releases`); }));
+ipcMain.handle('atualizacaoInstalar', wrap(async () => {
+  const arq = atualizador.info().baixado || await atualizador.baixar();
+  if (MAC) {
+    // abre o .dmg: a pessoa arrasta o app para Aplicativos e abre de novo
+    await shell.openPath(arq);
+    return { feito: 'dmg' };
+  }
+  if (portableDir) { shell.showItemInFolder(arq); return { feito: 'pasta' }; } // portátil: só troca o .exe
+  const r = await dialog.showMessageBox(win, { type: 'question', buttons: [t('Instalar agora'), t('Depois')], defaultId: 0, cancelId: 1, title: t('Atualização pronta'), message: t('O TeleDisco vai fechar (a unidade é desmontada) e o instalador da versão nova vai abrir.') });
+  if (r.response !== 0) return { feito: 'adiado' };
+  spawn(arq, [], { detached: true, stdio: 'ignore' }).unref();
+  setTimeout(() => { quitting = true; engine.shutdown().catch(() => {}).finally(() => app.quit()); }, 500);
+  return { feito: 'instalando' };
+}));

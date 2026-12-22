@@ -17,3 +17,7 @@ artigo/
 
 # configurações locais
 .claude/
+
+# macOS
+vendor/rclone
+.DS_Store

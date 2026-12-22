@@ -1,6 +1,6 @@
 'use strict';
 // Teste de ponta a ponta SEM Telegram: armazenamento falso em pasta local,
-// servidor WebDAV real e montagem real com rclone + WinFsp.
+// servidor WebDAV real e montagem real com rclone + WinFsp (no Mac: rclone + FUSE ou NFS).
 // Uso: node test/test-drive.js
 const fs = require('fs');
 const fsp = fs.promises; // na unidade montada use SEMPRE async: o mesmo processo serve os arquivos
@@ -54,13 +54,14 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
   console.log('OK: HTTP (PROPFIND, MKCOL, PUT, Range, MOVE, token)');
 
   // 2) montagem real
-  const letter = (await freeLetters()).reverse()[0];
-  const mounter = new Mounter({ rclonePath: path.join(__dirname, '..', 'vendor', 'rclone.exe'), cacheDir: path.join(base, 'cache'), log: (...a) => console.log(...a) });
+  const MAC = process.platform === 'darwin';
+  const letter = MAC ? path.join(base, 'unidade') : (await freeLetters()).reverse()[0];
+  const mounter = new Mounter({ rclonePath: path.join(__dirname, '..', 'vendor', MAC ? 'rclone' : 'rclone.exe'), cacheDir: path.join(base, 'cache'), log: (...a) => console.log(...a) });
   const m = await mounter.mount({ letter, port, token, label: 'TeleDiscoTeste', cacheSizeGB: 1 });
   console.log('montado', m);
   try {
-    const root = `${letter}:\\`;
-    const ls = await fsp.readdir(root);
+    const root = MAC ? letter : `${letter}:\\`;
+    const ls = (await fsp.readdir(root)).filter((x) => !x.startsWith('.'));
     assert.deepStrictEqual(ls, ['Pasta A']);
     const got = await fsp.readFile(path.join(root, 'Pasta A', 'renomeado.bin'));
     assert.strictEqual(sha(got), sha(data), 'leitura pela unidade difere');
@@ -86,14 +87,27 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
     assert.ok(index.get('/Nova Pasta/nota-movida.txt'), 'renomear entre pastas falhou');
     console.log('OK: escrita, pastas e mover pela unidade');
 
+    if (MAC) {
+      // arquivos que o Finder cria sozinho: funcionam na unidade, mas nunca vão para o Telegram
+      const antes = storage.uploads;
+      await fsp.writeFile(path.join(root, 'Nova Pasta', '._grande.dat'), Buffer.alloc(4096, 1));
+      await fsp.writeFile(path.join(root, 'Nova Pasta', '.DS_Store'), Buffer.alloc(6148, 2));
+      await sleep(6000); // write-back do rclone
+      assert.strictEqual((await fsp.readFile(path.join(root, 'Nova Pasta', '.DS_Store'))).length, 6148, '.DS_Store não ficou legível');
+      assert.ok(!index.get('/Nova Pasta/._grande.dat') && !index.get('/Nova Pasta/.DS_Store'), 'arquivo do macOS entrou no índice');
+      assert.strictEqual(storage.uploads, antes, 'arquivo do macOS foi enviado ao Telegram');
+      console.log('OK: ._* e .DS_Store ficam só na memória');
+    }
     await fsp.rm(path.join(root, 'Nova Pasta'), { recursive: true, force: true });
     for (let i = 0; i < 40 && index.get('/Nova Pasta'); i++) await sleep(500);
     assert.ok(!index.get('/Nova Pasta'), 'apagar pasta falhou');
     console.log('OK: apagar pasta; mensagens apagadas:', storage.deleted.length);
     assert.ok(!fs.existsSync(path.join(base, 'temp')), 'envio direto não pode criar pasta temporária');
     const cacheBytes = fs.existsSync(path.join(base, 'cache')) ? fs.readdirSync(path.join(base, 'cache'), { recursive: true }).map((f) => { try { const st = fs.statSync(path.join(base, 'cache', f)); return st.isFile() ? st.size : 0; } catch { return 0; } }).reduce((a, b) => a + b, 0) : 0;
-    assert.strictEqual(cacheBytes, 0, 'modo direto não pode guardar cache no disco');
-    console.log('OK: nada gravado no disco local (sem temp e sem cache)');
+    if (mounter.mode !== 'nfs') { // NFS (Mac sem FUSE) só grava com cache
+      assert.strictEqual(cacheBytes, 0, 'modo direto não pode guardar cache no disco');
+      console.log('OK: nada gravado no disco local (sem temp e sem cache)');
+    }
   } finally {
     await mounter.unmount();
     await server.close();

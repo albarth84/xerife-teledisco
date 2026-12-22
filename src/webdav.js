@@ -1,11 +1,12 @@
 'use strict';
 // Servidor WebDAV local (127.0.0.1) que expõe o índice + Telegram como sistema de arquivos.
-// O rclone (com WinFsp) monta este servidor como letra de unidade no Windows.
+// O rclone (com WinFsp) monta este servidor como letra de unidade no Windows; no Mac, como pasta (FUSE ou NFS).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { norm, parentOf, baseOf, tagParte: tagMsg } = require('./index-store');
+const { t: tr } = require('./i18n');
 
 const PART_SIZE = 1900 * 1024 * 1024; // abaixo do limite de 2 GB por arquivo do Telegram
 const FAKE_TOTAL = 1024 ** 5; // 1 PB: o Windows mostra a unidade como "infinita"
@@ -17,6 +18,13 @@ const hrefOf = (p, isDir) => {
 };
 
 const MIME = { '.txt': 'text/plain', '.html': 'text/html', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.mp4': 'video/mp4', '.mkv': 'video/x-matroska', '.mp3': 'audio/mpeg', '.pdf': 'application/pdf', '.zip': 'application/zip' };
+
+// Arquivos que o macOS cria sozinho (._*, .DS_Store, ...): ficam só na memória, nunca vão para o Telegram.
+// .metadata_never_index na raiz avisa o Spotlight para não indexar (senão ele baixaria a unidade inteira).
+const LIXO_MAC = /^(\._.*|\.DS_Store|\.localized|\.hidden|\.apdisk|\.VolumeIcon\.icns|\.metadata_never_index(_unless_rootfs)?)$/;
+const PASTAS_MAC = /^(\.Trashes|\.fseventsd|\.Spotlight-V100|\.TemporaryItems|\.DocumentRevisions-V100)$/;
+const ehLixoMac = (p) => LIXO_MAC.test(baseOf(p));
+const LIXO_MAX_ARQ = 8 * 1024 * 1024, LIXO_MAX_TOTAL = 64 * 1024 * 1024;
 
 const tagParte = (x) => (x.chat ? `${x.chat.type[0]}${x.chat.id || ''}.${x.msgId}` : x.msgId);
 
@@ -39,7 +47,19 @@ class DriveServer {
     this.port = 0;
     this.carenciaApagar = 2 * 60 * 1000; // versão antiga de um arquivo substituído: apaga depois de 2 min
     this.active = new Map(); // id -> {type, name, done, total}
+    this.memoria = new Map(); // arquivos do macOS (LIXO_MAC): caminho minúsculo -> nó com .buf
+    this._guardarLixo('/.metadata_never_index', Buffer.alloc(0));
   }
+
+  _guardarLixo(p, buf) {
+    this.memoria.delete(p.toLowerCase());
+    this.memoria.set(p.toLowerCase(), { type: 'file', path: p, size: buf.length, mtime: Date.now(), parts: [], buf });
+    let total = 0;
+    for (const n of this.memoria.values()) total += n.size;
+    for (const [k, n] of this.memoria) { if (total <= LIXO_MAX_TOTAL) break; if (n.path === '/.metadata_never_index') continue; total -= n.size; this.memoria.delete(k); }
+  }
+  _lixo(p) { return this.memoria.get(p.toLowerCase()) || null; }
+  _lixoEm(dir) { const d = norm(dir); return [...this.memoria.values()].filter((n) => parentOf(n.path) === d && this.index.get(d)); }
 
   listen(port = 0) {
     return new Promise((resolve, reject) => {
@@ -86,6 +106,7 @@ class DriveServer {
     const p = this._pathOf(req);
     res.setHeader('DAV', '1,2');
     res.setHeader('MS-Author-Via', 'DAV');
+    if (ehLixoMac(p) && req.method !== 'OPTIONS') return this._handleLixo(req, res, p);
     switch (req.method) {
       case 'OPTIONS':
         res.writeHead(200, { Allow: 'OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, MKCOL, MOVE, COPY, LOCK, UNLOCK' });
@@ -100,6 +121,57 @@ class DriveServer {
       case 'LOCK': return this._lock(req, res, p);
       case 'UNLOCK': res.writeHead(204); return res.end();
       default: res.writeHead(405); return res.end();
+    }
+  }
+
+  /** Arquivos do macOS (._*, .DS_Store): respondem como arquivos comuns, mas só existem na memória. */
+  async _handleLixo(req, res, p) {
+    const n = this._lixo(p);
+    switch (req.method) {
+      case 'PROPFIND': {
+        await this._readBody(req);
+        if (!n) { res.writeHead(404); return res.end(); }
+        res.writeHead(207, { 'Content-Type': 'application/xml; charset=utf-8' });
+        return res.end(`<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:">${this._propXml(n)}</D:multistatus>`);
+      }
+      case 'GET': case 'HEAD': {
+        if (!n) { res.writeHead(404); return res.end(); }
+        let b = n.buf, status = 200;
+        const headers = { 'Content-Type': 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Last-Modified': new Date(n.mtime).toUTCString() };
+        const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        if (m && b.length) {
+          const ini = m[1] === '' ? Math.max(b.length - Number(m[2]), 0) : Number(m[1]);
+          const fim = m[1] !== '' && m[2] !== '' ? Math.min(Number(m[2]), b.length - 1) : b.length - 1;
+          if (ini >= b.length || ini > fim) { res.writeHead(416, { 'Content-Range': `bytes */${b.length}` }); return res.end(); }
+          headers['Content-Range'] = `bytes ${ini}-${fim}/${b.length}`; b = b.subarray(ini, fim + 1); status = 206;
+        }
+        headers['Content-Length'] = b.length;
+        res.writeHead(status, headers);
+        return res.end(req.method === 'HEAD' ? undefined : b);
+      }
+      case 'PUT': {
+        const parent = this.index.get(parentOf(p));
+        const ch = []; let tam = 0;
+        for await (const c of req) { tam += c.length; if (tam <= LIXO_MAX_ARQ) ch.push(c); }
+        if (!parent || parent.type !== 'dir') { res.writeHead(409); return res.end(); }
+        if (tam > LIXO_MAX_ARQ) { res.writeHead(507); return res.end(); }
+        this._guardarLixo(p, Buffer.concat(ch));
+        res.writeHead(n ? 204 : 201); return res.end();
+      }
+      case 'DELETE': this.memoria.delete(p.toLowerCase()); res.writeHead(204); return res.end();
+      case 'MOVE': case 'COPY': {
+        let dest;
+        try { dest = norm(decodeURIComponent(new URL(req.headers.destination, 'http://x').pathname)); } catch { res.writeHead(400); return res.end(); }
+        if (!n) { res.writeHead(404); return res.end(); }
+        if (!ehLixoMac(dest)) { res.writeHead(403); return res.end(); }
+        if (req.method === 'MOVE') this.memoria.delete(p.toLowerCase());
+        this._guardarLixo(dest, n.buf);
+        res.writeHead(201); return res.end();
+      }
+      case 'LOCK': return this._lock(req, res, p);
+      case 'PROPPATCH': await this._readBody(req); res.writeHead(n ? 207 : 404, { 'Content-Type': 'application/xml; charset=utf-8' }); return res.end(n ? '<?xml version="1.0" encoding="utf-8"?><D:multistatus xmlns:D="DAV:"/>' : undefined);
+      case 'UNLOCK': res.writeHead(204); return res.end();
+      default: await this._readBody(req); res.writeHead(403); return res.end();
     }
   }
 
@@ -137,6 +209,7 @@ class DriveServer {
     if (depth > 0 && node.type === 'dir') {
       const filhos = this.index.list(p);
       for (const c of filhos) xml += this._propXml(c);
+      for (const c of this._lixoEm(p)) xml += this._propXml(c);
       if (this.ganchos.aoListar) { try { this.ganchos.aoListar(filhos.filter((c) => c.type === 'file')); } catch {} }
     }
     xml += '</D:multistatus>';
@@ -176,7 +249,7 @@ class DriveServer {
       }
     }
     if ((node.parts || []).some((x) => x.cx) && this.ganchos.podeAbrirCifrado && !this.ganchos.podeAbrirCifrado()) {
-      this.log('Arquivo cifrado sem a senha neste PC:', node.path, '(digite a senha em Opções > Criptografia)');
+      this.log(tr('Arquivo cifrado sem a senha neste PC:'), node.path, tr('(digite a senha em Opções > Criptografia)'));
       res.writeHead(403); return res.end('Arquivo cifrado: falta a senha de criptografia neste PC');
     }
     const ext = path.extname(node.path).toLowerCase();
@@ -213,7 +286,7 @@ class DriveServer {
       }
       res.end();
     } catch (e) {
-      this.log('Falha ao ler', node.path, e.message);
+      this.log(tr('Falha ao ler'), node.path, e.message);
       res.destroy(e);
     } finally { this._untrack(t); }
   }
@@ -284,7 +357,7 @@ class DriveServer {
     const size = parts.reduce((a, x) => a + x.size, 0);
     const old = this.index.putFile(p, { size, parts });
     const seg = Math.max((Date.now() - t.started) / 1000, 0.1);
-    this.log(`Enviado ao Telegram: ${p} (${(size / 1048576).toFixed(1).replace('.', ',')} MB em ${Math.round(seg)} s${chave ? ', cifrado' : ''})`);
+    this.log(tr('Enviado ao Telegram: {p} ({mb} MB em {s} s{c})', { p, mb: tr.num(size / 1048576, 1), s: Math.round(seg), c: chave ? tr(', cifrado') : '' }));
     await this._deleteOrphans(old, this.carenciaApagar);
     res.writeHead(existing ? 204 : 201);
     res.end();
@@ -308,7 +381,7 @@ class DriveServer {
       grupos.get(k).add(x.msgId);
     }
     for (const [k, ids] of grupos) {
-      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log('Não consegui apagar mensagens antigas', e.message); }
+      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log(tr('Não consegui apagar mensagens antigas'), e.message); }
     }
   }
 
@@ -322,6 +395,7 @@ class DriveServer {
 
   async _mkcol(req, res, p) {
     await this._readBody(req);
+    if (PASTAS_MAC.test(baseOf(p))) { res.writeHead(403); return res.end(); } // lixeira, Spotlight... do macOS
     if (this.index.get(p)) { res.writeHead(405); return res.end(); }
     const parent = this.index.get(parentOf(p));
     if (!parent) { res.writeHead(409); return res.end(); }
@@ -348,7 +422,7 @@ class DriveServer {
   async _lock(req, res, p) {
     await this._readBody(req);
     const token = 'opaquelocktoken:' + crypto.randomUUID();
-    if (!this.index.get(p)) {
+    if (!this.index.get(p) && !ehLixoMac(p)) {
       // Windows cria arquivo vazio com LOCK antes do PUT
       const parent = this.index.get(parentOf(p));
       if (parent && parent.type === 'dir') this.index.putFile(p, { size: 0, parts: [] });

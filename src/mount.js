@@ -5,6 +5,7 @@
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { t } = require('./i18n');
 
 function winfspInstalled() {
   const candidates = [
@@ -81,9 +82,9 @@ class Mounter {
 
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     letter = String(letter || 'T').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1) || 'T';
-    if (await driveExists(letter)) throw new Error(`A letra ${letter}: já está em uso. Escolha outra.`);
+    if (await driveExists(letter)) throw new Error(t('A letra {l}: já está em uso. Escolha outra.', { l: letter }));
     if (this.hasRclone() && winfspInstalled()) return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
-    if (!winfspInstalled()) this.log('WinFsp não encontrado — usando modo nativo do Windows (limite de 50 MB por arquivo).');
+    if (!winfspInstalled()) this.log(t('WinFsp não encontrado — usando modo nativo do Windows (limite de 50 MB por arquivo).'));
     return this._mountNetUse({ letter, port });
   }
 
@@ -113,7 +114,7 @@ class Mounter {
       '--no-checksum',
       `--config=${this._emptyConf()}`,
     ];
-    this.log('Montando com rclone em', `${letter}:`, comCache ? '(com cache no disco)' : '(envio direto, sem cache no disco)');
+    this.log(t('Montando com rclone em'), `${letter}:`, comCache ? t('(com cache no disco)') : t('(envio direto, sem cache no disco)'));
     const proc = spawn(this.rclonePath, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     this.proc = proc;
     let lastErr = '';
@@ -123,14 +124,14 @@ class Mounter {
     proc.stdout.on('data', onData);
     proc.stderr.on('data', onData);
     let exited = false;
-    proc.on('exit', (code) => { exited = true; this.log('rclone saiu com código', code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
+    proc.on('exit', (code) => { exited = true; this.log(t('rclone saiu com código'), code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
     for (let i = 0; i < 60; i++) {
-      if (exited) throw new Error('rclone não conseguiu montar: ' + lastErr);
+      if (exited) throw new Error(t('rclone não conseguiu montar: ') + lastErr);
       if (await driveExists(letter)) { this.mode = 'rclone'; this.letter = letter; return { mode: 'rclone', letter }; }
       await sleep(500);
     }
     this.unmount();
-    throw new Error('Tempo esgotado esperando a unidade aparecer. ' + lastErr);
+    throw new Error(t('Tempo esgotado esperando a unidade aparecer. ') + lastErr);
   }
 
   _run(cmd, args) {
@@ -140,7 +141,7 @@ class Mounter {
   async _mountNetUse({ letter, port }) {
     await this._run('sc', ['start', 'WebClient']);
     const r = await this._run('net', ['use', `${letter}:`, `http://127.0.0.1:${port}/`, '/persistent:no']);
-    if (!r.ok) throw new Error('Falha no modo nativo (net use): ' + r.out.trim() + '\nInstale o WinFsp (winfsp.dev) para o modo completo.');
+    if (!r.ok) throw new Error(t('Falha no modo nativo (net use): ') + r.out.trim() + '\n' + t('Instale o WinFsp (winfsp.dev) para o modo completo.'));
     this.mode = 'netuse'; this.letter = letter;
     return { mode: 'netuse', letter };
   }
@@ -159,4 +160,8 @@ class Mounter {
   }
 }
 
-module.exports = { Mounter, winfspInstalled, freeLetters, driveExists, limparCacheAntigo };
+// No Mac a montagem é outra (pasta + FUSE ou NFS): ver mount-mac.js. A limpeza do cache é a mesma.
+if (process.platform === 'darwin') {
+  const mac = require('./mount-mac');
+  module.exports = { Mounter: mac.Mounter, winfspInstalled: () => true, fuseInstalled: mac.fuseInstalled, freeLetters: mac.freeLetters, driveExists, limparCacheAntigo };
+} else module.exports = { Mounter, winfspInstalled, fuseInstalled: () => false, freeLetters, driveExists, limparCacheAntigo };

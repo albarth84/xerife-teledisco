@@ -1,7 +1,7 @@
 {
   "name": "xerife-teledisco",
-  "version": "0.10.0",
-  "description": "Xerife TeleDisco - use o Telegram como uma unidade de disco ilimitada no Windows",
+  "version": "0.11.0",
+  "description": "Xerife TeleDisco - use o Telegram como uma unidade de disco ilimitada no Windows e no macOS",
   "main": "main.js",
   "author": "Xerife Tech",
   "license": "MIT",
@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-pastas.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-drive.js",
-    "dist": "node build/limpar-dist.js && electron-builder --win nsis portable && node build/limpar-dist.js"
+    "dist": "node build/limpar-dist.js && electron-builder --win nsis portable && node build/limpar-dist.js",
+    "dist:mac": "electron-builder --mac dmg zip --arm64 --x64"
   },
   "build": {
     "appId": "tech.xerife.teledisco",
@@ -20,18 +21,8 @@
       "preload.js",
       "src/**",
       "renderer/**",
-      "assets/**"
-    ],
-    "extraResources": [
-      {
-        "from": "vendor",
-        "to": "vendor",
-        "filter": [
-          "rclone.exe",
-          "winfsp.msi",
-          "LICENSE*"
-        ]
-      }
+      "assets/**",
+      "package.json"
     ],
     "compression": "maximum",
     "npmRebuild": false,
@@ -43,6 +34,17 @@
       "target": [
         "nsis",
         "portable"
+      ],
+      "extraResources": [
+        {
+          "from": "vendor",
+          "to": "vendor",
+          "filter": [
+            "rclone.exe",
+            "winfsp.msi",
+            "LICENSE*"
+          ]
+        }
       ]
     },
     "nsis": {
@@ -57,7 +59,31 @@
     },
     "portable": {
       "artifactName": "Xerife-TeleDisco-${version}-portatil.${ext}"
-    }
+    },
+    "mac": {
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.utilities",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "identity": null,
+      "artifactName": "Xerife-TeleDisco-${version}-mac-${arch}.${ext}",
+      "extraResources": [
+        {
+          "from": "vendor",
+          "to": "vendor",
+          "filter": [
+            "rclone",
+            "LICENSE*"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Xerife TeleDisco ${version}"
+    },
+    "afterPack": "build/assinar-adhoc-mac.js"
   },
   "dependencies": {
     "big-integer": "^1.6.52",
@@ -67,5 +93,9 @@
   "devDependencies": {
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KronosHub/xerife-teledisco.git"
   }
 }
