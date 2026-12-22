@@ -1,4 +1,5 @@
-# Compila o TeleDisco para Mac e Windows e publica no Releases a cada tag "v*" (ex.: v0.11.0).
+# Compila o T-Disk para Windows e publica no Releases a cada tag "v*" (ex.: v0.11.0).
+# O Mac é compilado localmente: sh build/publicar-mac.sh (os Macs do GitHub ficam sem vaga e o job era cancelado).
 # O app procura atualizações nesta página de Releases (Opções > Atualizações).
 # Segredos do repositório (Settings > Secrets > Actions): TELEDISCO_API_ID e TELEDISCO_API_HASH (my.telegram.org).
 name: Release
@@ -13,23 +14,6 @@ env:
   TELEDISCO_API_HASH: ${{ secrets.TELEDISCO_API_HASH }}
   GH_TOKEN: ${{ github.token }}
 jobs:
-  mac:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: sh build/baixar-rclone-mac.sh && test -x vendor/rclone
-      - name: Chave do app no Telegram
-        run: |
-          if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID, o app vai pedir a chave"; fi
-      - run: npm run dist:mac
-      - name: Publicar
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          gh release create "$GITHUB_REF_NAME" --title "T-Disk ${GITHUB_REF_NAME#v}" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.zip --clobber
   win:
     runs-on: windows-latest
     defaults: { run: { shell: bash } }

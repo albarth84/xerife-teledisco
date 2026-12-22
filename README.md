@@ -233,7 +233,7 @@ node build/chaves-idiomas.js
 
 ### Publicar versões (atualizações)
 
-A action `.github/workflows/release.yml` compila Mac e Windows e publica no Releases a cada tag `v*` (ex.: `git tag v0.11.0 && git push --tags`). Cadastre em *Settings › Secrets › Actions* os segredos `TELEDISCO_API_ID` e `TELEDISCO_API_HASH`. O app procura a versão nova no repositório indicado em `repository` no `package.json`.
+A action `.github/workflows/release.yml` compila o Windows e publica no Releases a cada tag `v*` (ex.: `git tag v0.11.0 && git push --tags`). O Mac é compilado neste Mac e enviado para a mesma release com `sh build/publicar-mac.sh` (os Macs do GitHub costumam ficar sem vaga). Cadastre em *Settings › Secrets › Actions* os segredos `TELEDISCO_API_ID` e `TELEDISCO_API_HASH`. O app procura a versão nova no repositório indicado em `repository` no `package.json`.
 
 ## Estrutura do projeto
 
