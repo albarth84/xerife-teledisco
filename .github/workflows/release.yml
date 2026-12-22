@@ -1,0 +1,52 @@
+# Compila o TeleDisco para Mac e Windows e publica no Releases a cada tag "v*" (ex.: v0.11.0).
+# O app procura atualizações nesta página de Releases (Opções > Atualizações).
+# Segredos do repositório (Settings > Secrets > Actions): TELEDISCO_API_ID e TELEDISCO_API_HASH (my.telegram.org).
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  TELEDISCO_API_ID: ${{ secrets.TELEDISCO_API_ID }}
+  TELEDISCO_API_HASH: ${{ secrets.TELEDISCO_API_HASH }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: sh build/baixar-rclone-mac.sh
+      - name: Chave do app no Telegram
+        run: if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID: o app vai pedir a chave"; fi
+      - run: npm run dist:mac
+      - name: Publicar
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "Xerife TeleDisco ${GITHUB_REF_NAME#v}" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" dist/*.dmg dist/*.zip --clobber
+  win:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: rclone e WinFsp
+        run: |
+          curl -fsSL -o rclone.zip https://downloads.rclone.org/rclone-current-windows-amd64.zip
+          unzip -q rclone.zip -d rc && cp rc/*/rclone.exe vendor/rclone.exe
+          gh release download --repo winfsp/winfsp --pattern "*.msi" --output vendor/winfsp.msi
+      - name: Chave do app no Telegram
+        run: if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID: o app vai pedir a chave"; fi
+      - run: npm run dist
+      - name: Publicar
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "Xerife TeleDisco ${GITHUB_REF_NAME#v}" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber

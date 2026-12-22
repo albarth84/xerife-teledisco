@@ -1,0 +1,120 @@
+'use strict';
+// macOS: monta o servidor WebDAV local como uma pasta (padrão ~/TeleDisco), que aparece no Finder.
+// Modo principal: rclone mount + macFUSE/FUSE-T (envio direto, igual ao Windows com WinFsp).
+// Modo sem driver: rclone nfsmount, usa o cliente NFS do próprio macOS (não precisa instalar nada nem
+// senha de administrador). O NFS do rclone só grava com cache, então nesse modo a cópia passa pelo disco.
+const { spawn, execFile } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { t } = require('./i18n');
+
+const FUSE = [
+  '/Library/Filesystems/macfuse.fs', // macFUSE
+  '/usr/local/lib/libfuse-t.dylib', // FUSE-T (instalador oficial)
+  '/opt/homebrew/lib/libfuse-t.dylib', // FUSE-T (Homebrew)
+];
+function fuseInstalled() { return FUSE.some((p) => fs.existsSync(p)); }
+
+const pontoPadrao = () => path.join(os.homedir(), 'TeleDisco');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, (err, stdout, stderr) => resolve({ ok: !err, out: String(stdout) + String(stderr) })));
+
+/** Pasta montada agora? (pelo "mount", sem tocar na pasta: este processo serve a unidade) */
+async function estaMontado(p) {
+  const r = await run('/sbin/mount', []);
+  const real = (() => { try { return fs.realpathSync(p); } catch { return p; } })();
+  return r.out.split('\n').some((l) => l.includes(` on ${p} (`) || l.includes(` on ${real} (`));
+}
+
+class Mounter {
+  constructor({ rclonePath, cacheDir, log }) {
+    this.rclonePath = rclonePath;
+    this.cacheDir = cacheDir;
+    this.log = log || (() => {});
+    this.proc = null;
+    this.mode = null; // 'rclone' (FUSE) | 'nfs'
+    this.letter = null; // no Mac: a pasta onde a unidade está montada (mesmo papel da letra no Windows)
+  }
+
+  _emptyConf() { const p = path.join(this.cacheDir, 'rclone-vazio.conf'); if (!fs.existsSync(p)) fs.writeFileSync(p, ''); return p; }
+
+  hasRclone() { return fs.existsSync(this.rclonePath); }
+
+  async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
+    const alvo = letter && path.isAbsolute(letter) ? letter : pontoPadrao();
+    if (!this.hasRclone()) throw new Error(t('O rclone não foi encontrado em {p}.', { p: this.rclonePath }));
+    // sobra de uma sessão que fechou à força: o rclone já morreu, mas o macOS ainda mostra a pasta montada
+    if (await estaMontado(alvo)) { await run('/sbin/umount', ['-f', alvo]); await sleep(500); }
+    if (await estaMontado(alvo)) throw new Error(t('A pasta {p} já tem algo montado. Escolha outra.', { p: alvo }));
+    fs.mkdirSync(alvo, { recursive: true });
+    if (fs.readdirSync(alvo).filter((n) => n !== '.DS_Store').length) throw new Error(t('A pasta {p} não está vazia. Escolha uma pasta vazia para montar a unidade.', { p: alvo }));
+    fs.mkdirSync(this.cacheDir, { recursive: true });
+    const fuse = fuseInstalled();
+    // NFS só grava com cache: no "envio direto" usa o modo writes (só o que está sendo copiado vai para o disco)
+    const cache = comCache ? 'full' : (fuse ? 'off' : 'writes');
+    const args = [
+      fuse ? 'mount' : 'nfsmount', ':webdav:', alvo,
+      `--webdav-url=http://127.0.0.1:${port}/`,
+      `--webdav-bearer-token=${token}`,
+      '--webdav-vendor=other',
+      `--vfs-cache-mode=${cache}`,
+      ...(cache !== 'off' ? [`--vfs-cache-max-size=${cacheSizeGB || 10}G`, '--vfs-cache-max-age=168h', '--vfs-write-back=3s'] : []),
+      '--vfs-read-chunk-size=16M',
+      '--vfs-read-chunk-size-limit=256M',
+      '--buffer-size=1M',
+      '--dir-cache-time=10s',
+      '--poll-interval=0',
+      '--timeout=2h',
+      '--contimeout=30s',
+      '--low-level-retries=20',
+      '--transfers=2',
+      `--cache-dir=${this.cacheDir}`,
+      `--volname=${label || 'TeleDisco'}`,
+      ...(fuse ? ['--noappledouble', '--noapplexattr'] : []),
+      '--log-level=NOTICE',
+      '--no-checksum',
+      `--config=${this._emptyConf()}`,
+    ];
+    this.log(t('Montando com rclone em'), alvo, fuse ? '(FUSE)' : t('(NFS, sem driver)'), cache === 'off' ? t('(envio direto, sem cache no disco)') : t('(com cache no disco)'));
+    const proc = spawn(this.rclonePath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    this.proc = proc;
+    let lastErr = '';
+    const RUIDO = /can't change size without --vfs-cache-mode|is recommended for this remote|symlinks not supported|have no hashes in common|NFS Server running/i;
+    const onData = (d) => { for (const s of d.toString().split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) { if (RUIDO.test(s)) continue; lastErr = s; this.log('[rclone]', s); } };
+    proc.stdout.on('data', onData);
+    proc.stderr.on('data', onData);
+    let exited = false;
+    proc.on('exit', (code) => { exited = true; this.log(t('rclone saiu com código'), code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
+    for (let i = 0; i < 60; i++) {
+      if (exited) throw new Error(t('rclone não conseguiu montar: ') + lastErr);
+      if (await estaMontado(alvo)) { this.mode = fuse ? 'rclone' : 'nfs'; this.letter = alvo; return { mode: this.mode, letter: alvo }; }
+      await sleep(500);
+    }
+    await this.unmount();
+    throw new Error(t('Tempo esgotado esperando a unidade aparecer. ') + lastErr);
+  }
+
+  async unmount() {
+    const alvo = this.letter;
+    const p = this.proc;
+    this.proc = null; this.mode = null; this.letter = null;
+    if (alvo) {
+      // desmonta antes de matar o rclone: senão o Finder fica com a pasta "presa"
+      let r = await run('/sbin/umount', [alvo]);
+      if (!r.ok) r = await run('/usr/sbin/diskutil', ['unmount', 'force', alvo]);
+      if (!r.ok) this.log(t('Não consegui desmontar {p}: {e}', { p: alvo, e: r.out.trim() }));
+    }
+    if (p) {
+      try { p.kill('SIGTERM'); } catch {}
+      const saiu = await Promise.race([new Promise((r) => p.once('exit', () => r(true))), sleep(5000).then(() => false)]);
+      if (!saiu) { try { p.kill('SIGKILL'); } catch {} }
+    }
+  }
+}
+
+async function freeLetters() { return []; }
+
+module.exports = { Mounter, fuseInstalled, freeLetters, pontoPadrao, estaMontado };

@@ -31,6 +31,15 @@
 >
 > Use, teste, conte o que achou e ajude a deixar ele pronto para o dia a dia. Quando ele sair do beta, este aviso some.
 
+> [!NOTE]
+> ### 🍎 Fork com versão para macOS, idiomas e atualizações
+> Este repositório é um fork do [Xerife TeleDisco original](https://github.com/XerifeTech-code/xerife-teledisco), criado pela **Xerife Tech**. Ele acrescenta:
+> - **macOS** (Apple Silicon e Intel): a unidade aparece como pasta no Finder (padrão `~/TeleDisco`). Funciona **sem instalar nada** usando o cliente NFS do próprio macOS; com o [FUSE-T](https://www.fuse-t.org/) ou o macFUSE instalado, usa o envio direto, igual ao Windows com WinFsp. Os arquivos que o Finder cria sozinho (`._*`, `.DS_Store`) ficam só na memória e nunca vão para o Telegram, e o Spotlight não indexa a unidade.
+> - **Idiomas:** português, **italiano** e inglês, escolhidos em **Opções › Geral** (ou automático, pelo idioma do sistema), no Windows e no Mac.
+> - **Atualizações:** em **Opções › Atualizações** o app procura versões novas neste repositório, baixa e abre o instalador (ou o `.dmg` no Mac). Pode procurar sozinho ao abrir e a cada 6 horas.
+>
+> **🇮🇹 In italiano:** questo è un fork del progetto originale di Xerife Tech con la **versione per macOS** (l'unità appare come cartella nel Finder, senza driver grazie a NFS, oppure con FUSE-T/macFUSE per l'invio diretto), l'interfaccia in **italiano/inglese/portoghese** selezionabile da **Impostazioni › Generali** su Windows e Mac, e la gestione degli **aggiornamenti** da **Impostazioni › Aggiornamenti**.
+
 ![Xerife TeleDisco: Telegram vira um HD ilimitado no seu PC](docs/imagens/00-capa.png)
 
 ---
@@ -71,6 +80,15 @@ O Telegram não limita o espaço total que você guarda, só o tamanho de cada a
 4. Escaneie o QR Code com o Telegram do celular. Pronto: a unidade aparece sozinha.
 
 **Requisitos:** Windows 10 ou 11 (64 bits) e uma conta do Telegram.
+
+### macOS
+
+Baixe o `.dmg` do seu Mac na página de [Releases](../../releases) (`mac-arm64` para Apple Silicon, `mac-x64` para Intel), abra e arraste o **Xerife TeleDisco** para **Aplicativos**.
+
+- O app não tem assinatura paga da Apple. Na primeira vez, clique com o botão direito no app › **Abrir** (no macOS 15 ou mais novo: **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim**).
+- A unidade aparece em `~/TeleDisco` (dá para trocar a pasta na tela Unidade) e na barra lateral do Finder.
+- Sem nada instalado, a unidade usa o **modo NFS** do macOS: cada cópia passa antes por um cache no disco. Para o **envio direto**, instale o [FUSE-T](https://www.fuse-t.org/) (grátis, sem extensão de kernel) ou o macFUSE e monte de novo.
+- **Requisitos:** macOS 12 ou mais novo.
 
 ## Recursos
 
@@ -169,7 +187,7 @@ O Xerife TeleDisco tem a **sua própria chave oficial**, registrada no my.telegr
 
 ## Compilar a partir do código
 
-Precisa de **Node.js 20+** e Windows.
+Precisa de **Node.js 20+**. Windows abaixo; para o Mac, veja [Compilar no macOS](#compilar-no-macos).
 
 ```powershell
 git clone https://github.com/XerifeTech-code/xerife-teledisco.git
@@ -190,6 +208,31 @@ npm install
    - `npm test` — testes (o teste de unidade real precisa do WinFsp)
    - `build.bat` — gera o instalador e o portátil em `dist\`
 
+### Compilar no macOS
+
+```sh
+npm install
+node build/definir-chave.js <api_id> <api_hash>   # chave própria do my.telegram.org
+sh build/baixar-rclone-mac.sh                      # rclone oficial (arm64 + Intel) em vendor/rclone
+npm start                                          # modo desenvolvimento
+node test/test-drive.js                            # teste de ponta a ponta com montagem real (NFS ou FUSE)
+npm run dist:mac                                   # gera dist/*.dmg e *.zip (arm64 e x64)
+```
+
+Os `.dmg` saem com assinatura ad-hoc (sem conta de desenvolvedor Apple). Para distribuir sem o aviso do Gatekeeper é preciso assinar e notarizar com um Developer ID.
+
+### Idiomas
+
+O texto em português é a própria chave da tradução: na tela, `data-t` marca o que é traduzido; no código, `t('texto')` (`src/i18n.js`). As traduções ficam em `src/idiomas/it.js` e `src/idiomas/en.js`. Para ver o que falta traduzir:
+
+```sh
+node build/chaves-idiomas.js
+```
+
+### Publicar versões (atualizações)
+
+A action `.github/workflows/release.yml` compila Mac e Windows e publica no Releases a cada tag `v*` (ex.: `git tag v0.11.0 && git push --tags`). Cadastre em *Settings › Secrets › Actions* os segredos `TELEDISCO_API_ID` e `TELEDISCO_API_HASH`. O app procura a versão nova no repositório indicado em `repository` no `package.json`.
+
 ## Estrutura do projeto
 
 | Pasta / arquivo | O que é |
@@ -198,6 +241,9 @@ npm install
 | `renderer/` | interface (HTML, CSS, JS) |
 | `src/engine.js` | liga tudo: login, índice, servidor, montagem, sincronização |
 | `src/telegram.js` | conexão com o Telegram (GramJS), envio e leitura em pedaços, cache de prévias |
+| `src/mount-mac.js` | montagem no macOS (rclone + FUSE ou NFS) |
+| `src/i18n.js`, `src/idiomas/` | idiomas (português, italiano, inglês) |
+| `src/atualizacao.js` | procura e baixa versões novas nos Releases do GitHub |
 | `src/webdav.js` | servidor WebDAV local que a unidade usa |
 | `src/index-store.js` | índice de pastas e arquivos |
 | `src/mount.js` | montagem com rclone + WinFsp (ou `net use`) |

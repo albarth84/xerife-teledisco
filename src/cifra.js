@@ -6,6 +6,7 @@
 //   (scrypt + AES-256-GCM): sem a senha ninguém abre. Trocar a senha só reembrulha a chave.
 // - Neste PC a chave-mestra fica guardada cifrada pelo Windows (DPAPI), para não pedir a senha toda vez.
 const crypto = require('crypto');
+const { t } = require('./i18n');
 
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
@@ -23,7 +24,7 @@ function criarCofre(senha) {
 }
 
 function embrulhar(chave, senha) {
-  if (!senha || String(senha).length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.');
+  if (!senha || String(senha).length < 6) throw new Error(t('A senha precisa ter pelo menos 6 caracteres.'));
   const sal = crypto.randomBytes(16), iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', derivar(senha, sal), iv);
   const emb = Buffer.concat([c.update(chave), c.final()]);
@@ -36,7 +37,7 @@ function abrirCofre(cofre, senha) {
     const d = crypto.createDecipheriv('aes-256-gcm', derivar(senha, Buffer.from(cofre.sal, 'base64')), Buffer.from(cofre.iv, 'base64'));
     d.setAuthTag(Buffer.from(cofre.tag, 'base64'));
     return Buffer.concat([d.update(Buffer.from(cofre.chave, 'base64')), d.final()]);
-  } catch { throw Object.assign(new Error('Senha de criptografia incorreta.'), { code: 'SENHA' }); }
+  } catch { throw Object.assign(new Error(t('Senha de criptografia incorreta.')), { code: 'SENHA' }); }
 }
 
 /** Contador do CTR no byte 'offset' (múltiplo de 16 ou não). */

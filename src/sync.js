@@ -6,6 +6,7 @@
 //  2) mescla o índice entre computadores (merge de 3 vias: base, local, remoto).
 const path = require('path');
 const { keyOf } = require('./index-store');
+const { t } = require('./i18n');
 
 const PASTA_RAIZ = '/Telegram';
 
@@ -83,7 +84,7 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
     c.lastId = maior;
     c.sinc = Date.now();
     index.changed();
-    if (log) log(`Sincronização: ${c.title} -> ${novos} arquivo(s) novo(s).`);
+    if (log) log(t('Sincronização: {a} -> {b} arquivo(s) novo(s).', { a: c.title, b: novos }));
   }
   return total;
 }
