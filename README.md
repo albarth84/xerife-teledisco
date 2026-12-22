@@ -219,6 +219,8 @@ node test/test-drive.js                            # teste de ponta a ponta com 
 npm run dist:mac                                   # gera dist/*.dmg e *.zip (arm64 e x64)
 ```
 
+Se a pasta do projeto estiver no iCloud Drive (ex.: `~/Documents` sincronizado), a assinatura falha ("resource fork, Finder information, or similar detritus"): gere fora dele com `npx electron-builder --mac dmg zip --arm64 --x64 -c.directories.output=/tmp/teledisco-dist`.
+
 Os `.dmg` saem com assinatura ad-hoc (sem conta de desenvolvedor Apple). Para distribuir sem o aviso do Gatekeeper é preciso assinar e notarizar com um Developer ID.
 
 ### Idiomas

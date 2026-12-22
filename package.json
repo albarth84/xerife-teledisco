@@ -67,9 +67,7 @@
         "dmg",
         "zip"
       ],
-      "identity": "-",
-      "hardenedRuntime": false,
-      "gatekeeperAssess": false,
+      "identity": null,
       "artifactName": "Xerife-TeleDisco-${version}-mac-${arch}.${ext}",
       "extraResources": [
         {
@@ -84,7 +82,8 @@
     },
     "dmg": {
       "title": "Xerife TeleDisco ${version}"
-    }
+    },
+    "afterPack": "build/assinar-adhoc-mac.js"
   },
   "dependencies": {
     "big-integer": "^1.6.52",
