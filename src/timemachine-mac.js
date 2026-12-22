@@ -2,12 +2,15 @@
 // Mac: backup do Time Machine dentro da unidade. O Time Machine não grava em pastas de rede comuns, então o
 // T-Disk cria uma imagem de disco APFS (sparsebundle) na pasta "Time Machine" da unidade, monta essa imagem
 // como disco e a registra como destino do Time Machine.
+// O hdiutil não cria nem abre imagens no FUSE-T: por isso a pasta "Time Machine" ganha uma montagem própria,
+// sempre em NFS (com cache e travas locais), escondida na pasta de dados do app. A unidade continua no FUSE.
 // IMPORTANTE: tudo que toca a unidade roda em outro processo (hdiutil, mkdir) e de forma assíncrona,
 // porque este processo é o servidor da unidade (uma chamada síncrona trava tudo).
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { t } = require('./i18n');
+const { Mounter } = require('./mount');
 
 const PASTA = 'Time Machine';
 const VOLUME = 'T-Disk Time Machine';
@@ -28,17 +31,31 @@ class TimeMachine {
   /**
    * @param {object} o
    * @param {() => string|null} o.unidade  pasta onde a unidade está montada (null = desmontada)
+   * @param {() => {port:number, token:string}} o.servidor  servidor local da unidade
+   * @param {string} o.rclonePath
+   * @param {string} o.dirDados  onde ficam a montagem própria e o cache dela
    * @param {object} o.config  config.timeMachine = { ligado, tamanhoGB }
    */
-  constructor({ unidade, config, saveConfig, log }) {
-    Object.assign(this, { unidade, config, saveConfig, log: log || (() => {}) });
+  constructor({ unidade, servidor, rclonePath, dirDados, config, saveConfig, log }) {
+    Object.assign(this, { unidade, servidor, config, saveConfig, log: log || (() => {}) });
+    this.ponto = path.join(dirDados, 'timemachine-nfs');
+    this.montagem = new Mounter({ rclonePath, cacheDir: path.join(dirDados, 'cache-timemachine'), log: this.log });
     this.volume = null; // onde a imagem está montada (/Volumes/T-Disk Time Machine)
     this.ocupado = false;
   }
 
   _imagem() {
     const nome = (os.hostname().replace(/\.local$/, '').replace(/[^\w .-]/g, '_') || 'Mac');
-    return path.join(this.unidade(), PASTA, `${nome}.sparsebundle`);
+    return path.join(this.ponto, `${nome}.sparsebundle`);
+  }
+
+  /** Monta só a pasta "Time Machine" da unidade, em NFS (criando a pasta pela unidade, para virar canal). */
+  async _montarPasta() {
+    if (this.montagem.letter) return;
+    if (!this.unidade()) throw new Error(t('Monte a unidade antes de ativar o Time Machine.'));
+    await run('/bin/mkdir', ['-p', path.join(this.unidade(), PASTA)]);
+    const s = this.servidor();
+    await this.montagem.mount({ letter: this.ponto, port: s.port, token: s.token, label: VOLUME, cacheSizeGB: 20, comCache: true, forcarNfs: true, subpasta: PASTA });
   }
 
   info() {
@@ -65,8 +82,8 @@ class TimeMachine {
 
   /** Cria a imagem de disco na pasta "Time Machine" da unidade, se ainda não existir. */
   async criarImagem(gb) {
+    await this._montarPasta();
     const img = this._imagem();
-    await run('/bin/mkdir', ['-p', path.dirname(img)]);
     if ((await run('/bin/test', ['-d', img])).ok) return img;
     this.log(t('Criando a imagem do Time Machine ({g} GB no máximo)...', { g: gb }));
     const r = await run('/usr/bin/hdiutil', ['create', '-size', `${gb}g`, '-type', 'SPARSEBUNDLE', '-fs', 'APFS', '-volname', VOLUME, '-imagekey', `sparse-band-size=${BANDA}`, img]);
@@ -104,6 +121,7 @@ class TimeMachine {
   /** Monta a imagem como disco (chamado depois de montar a unidade, se o Time Machine estiver ligado). */
   async anexar() {
     if (this.volume) return this.volume;
+    await this._montarPasta();
     const r = await run('/usr/bin/hdiutil', ['attach', '-nobrowse', '-owners', 'on', '-plist', this._imagem()]);
     const m = /<key>mount-point<\/key>\s*<string>([^<]+)<\/string>/.exec(r.out);
     if (!r.ok || !m) throw new Error(t('Não consegui montar a imagem do Time Machine: {e}', { e: r.out.trim().slice(-300) }));
@@ -113,7 +131,7 @@ class TimeMachine {
 
   /** Desmonta a imagem antes de desmontar a unidade (senão o backup pode ficar danificado). */
   async desanexar() {
-    if (!this.volume) return;
+    if (!this.volume) { await this.montagem.unmount(); return; }
     const vol = this.volume;
     let r = await run('/usr/bin/hdiutil', ['detach', vol]);
     if (!r.ok) {
@@ -124,6 +142,7 @@ class TimeMachine {
     }
     if (!r.ok) this.log(t('Não consegui desmontar {p}: {e}', { p: vol, e: r.out.trim() }));
     this.volume = null;
+    await this.montagem.unmount();
   }
 }
 

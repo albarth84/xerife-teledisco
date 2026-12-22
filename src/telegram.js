@@ -647,9 +647,13 @@ class TelegramStorage {
 
   /** Procura o backup de índice mais recente no canal. Se for o mesmo de 'conhecido', não baixa. */
   async findLatestIndex(conhecido) {
-    const msgs = await this.client.getMessages(this.peer, { limit: 30, search: INDEX_FILE_NAME });
+    // a busca do Telegram pode demorar a achar mensagens novas: olha também as últimas mensagens do canal
+    const [achados, recentes] = await Promise.all([
+      this.client.getMessages(this.peer, { limit: 30, search: INDEX_FILE_NAME }),
+      this.client.getMessages(this.peer, { limit: 50 }),
+    ]);
     let best = null;
-    for (const m of msgs) {
+    for (const m of [...achados, ...recentes]) {
       const name = m.media?.document?.attributes?.find((a) => a.fileName)?.fileName;
       if (name !== INDEX_FILE_NAME) continue;
       if (!best || m.id > best.id) best = m;

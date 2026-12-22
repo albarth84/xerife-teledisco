@@ -43,7 +43,11 @@ class Mounter {
 
   hasRclone() { return fs.existsSync(this.rclonePath); }
 
-  async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
+  /**
+   * forcarNfs: usa o NFS mesmo com FUSE instalado (o hdiutil não cria imagens de disco no FUSE-T).
+   * subpasta: monta só essa pasta da unidade (ex.: "Time Machine").
+   */
+  async mount({ letter, port, token, label, cacheSizeGB, comCache, forcarNfs, subpasta }) {
     const alvo = letter && path.isAbsolute(letter) ? letter : pontoPadrao();
     if (!this.hasRclone()) throw new Error(t('O rclone não foi encontrado em {p}.', { p: this.rclonePath }));
     // sobra de uma sessão que fechou à força: o rclone já morreu, mas o macOS ainda mostra a pasta montada
@@ -52,11 +56,13 @@ class Mounter {
     fs.mkdirSync(alvo, { recursive: true });
     if (fs.readdirSync(alvo).filter((n) => n !== '.DS_Store').length) throw new Error(t('A pasta {p} não está vazia. Escolha uma pasta vazia para montar a unidade.', { p: alvo }));
     fs.mkdirSync(this.cacheDir, { recursive: true });
-    const fuse = fuseInstalled();
+    // o rclone cria uma pasta de cache nova a cada montagem: guarda as que já existiam para achar a desta
+    this._cacheAntigo = new Set(await fs.promises.readdir(path.join(this.cacheDir, 'vfsMeta')).catch(() => []));
+    const fuse = !forcarNfs && fuseInstalled();
     // NFS só grava com cache: no "envio direto" usa o modo writes (só o que está sendo copiado vai para o disco)
     const cache = comCache ? 'full' : (fuse ? 'off' : 'writes');
     const args = [
-      fuse ? 'mount' : 'nfsmount', ':webdav:', alvo,
+      fuse ? 'mount' : 'nfsmount', `:webdav:${subpasta || ''}`, alvo,
       `--webdav-url=http://127.0.0.1:${port}/`,
       `--webdav-bearer-token=${token}`,
       '--webdav-vendor=other',
@@ -98,7 +104,33 @@ class Mounter {
     throw new Error(t('Tempo esgotado esperando a unidade aparecer. ') + lastErr);
   }
 
+  /** Arquivos que o rclone ainda não enviou (marcados "Dirty" no cache desta montagem). */
+  async _pendentes() {
+    const meta = path.join(this.cacheDir, 'vfsMeta');
+    let n = 0;
+    for (const d of await fs.promises.readdir(meta).catch(() => [])) {
+      if (this._cacheAntigo && this._cacheAntigo.has(d)) continue;
+      for (const e of await fs.promises.readdir(path.join(meta, d), { withFileTypes: true, recursive: true }).catch(() => [])) {
+        if (!e.isFile()) continue;
+        const txt = await fs.promises.readFile(path.join(e.parentPath || e.path, e.name), 'utf8').catch(() => '');
+        if (/"Dirty":\s*true/.test(txt)) n++;
+      }
+    }
+    return n;
+  }
+
+  /** Espera o rclone terminar de enviar o que está no cache (senão esses arquivos ficariam para trás). */
+  async esperarEnvios(maxMs = 10 * 60 * 1000) {
+    const fim = Date.now() + maxMs;
+    let n = await this._pendentes();
+    if (n) this.log(t('Esperando o envio de {n} arquivo(s) antes de desmontar...', { n }));
+    while (n && Date.now() < fim && this.proc) { await sleep(1000); n = await this._pendentes(); }
+    if (n) this.log(t('{n} arquivo(s) não terminaram de ser enviados e ficaram no cache do disco.', { n }));
+    return n;
+  }
+
   async unmount() {
+    if (this.proc) await this.esperarEnvios();
     const alvo = this.letter;
     const p = this.proc;
     this.proc = null; this.mode = null; this.letter = null;

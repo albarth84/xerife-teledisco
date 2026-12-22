@@ -72,7 +72,7 @@ class Engine {
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
     this.pastas = new Pastas(this);
     // Mac: backup do Time Machine numa imagem de disco dentro da unidade
-    if (MAC) this.timeMachine = new (require('./timemachine-mac').TimeMachine)({ unidade: () => this.mounter.letter, config: this.config, saveConfig: (c) => this.saveConfig(c), log: this.log });
+    if (MAC) this.timeMachine = new (require('./timemachine-mac').TimeMachine)({ unidade: () => this.mounter.letter, servidor: () => ({ port: this.server.port, token: this.token }), rclonePath: this.mounter.rclonePath, dirDados: dataDir, config: this.config, saveConfig: (c) => this.saveConfig(c), log: this.log });
   }
 
   /** Onde ficam os caches (padrão: pasta de dados; a pessoa pode escolher outro disco em Opções). */
@@ -378,8 +378,18 @@ class Engine {
 
   /** Junta o índice que outro computador salvou no canal com o deste computador. */
   _aplicarRemoto(remoto) {
-    const { json, igualAoRemoto } = mesclarIndices(this._lerBase(), this.index.toJSON(), remoto.data);
+    // Só vale o que o outro computador apagou se o índice dele foi feito a partir do último que este conhece.
+    // Senão (os dois salvaram quase juntos), junta tudo sem apagar nada: melhor um arquivo voltar que sumir.
+    const descende = !!this.config.lastBackupMsgId && remoto.data && remoto.data.baseId === this.config.lastBackupMsgId;
+    const { json, igualAoRemoto } = mesclarIndices(descende ? this._lerBase() : null, this.index.toJSON(), remoto.data);
     const antes = this.index.stats().files;
+    // registra quais arquivos entraram e saíram (ajuda a achar quem apagou o quê entre os computadores)
+    const caminhos = (nodes) => new Set(nodes.filter((n) => n.type === 'file').map((n) => n.path));
+    const eram = caminhos([...this.index.nodes.values()]), ficam = caminhos(json.nodes);
+    const sairam = [...eram].filter((p) => !ficam.has(p)), entraram = [...ficam].filter((p) => !eram.has(p));
+    const lista = (ps) => ps.slice(0, 10).join(', ') + (ps.length > 10 ? ` (+${ps.length - 10})` : '');
+    if (sairam.length) this.log(t('Apagados em outro computador: {l}', { l: lista(sairam) }));
+    if (entraram.length) this.log(t('Novos de outro computador: {l}', { l: lista(entraram) }));
     this.index.fromJSON(json);
     this.index.saveNow();
     this._gravarBase(remoto.data);
@@ -708,6 +718,7 @@ class Engine {
       } catch (e) { this.log(t('Não consegui conferir o índice do canal:'), e.message); }
       const old = this.config.lastBackupMsgId;
       const json = this.index.toJSON();
+      json.baseId = old || null; // de qual índice do canal esta versão partiu (ver _aplicarRemoto)
       const id = await this.tg.backupIndex(json);
       clearTimeout(this._backupTimer); this._backupTimer = null; this._primeiraMudanca = null;
       this.config.lastBackupMsgId = id;

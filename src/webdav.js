@@ -388,6 +388,7 @@ class DriveServer {
   async _delete(req, res, p) {
     const manter = this.ganchos.antesDeApagar ? this.ganchos.antesDeApagar(p) : false;
     const removed = this.index.remove(p);
+    this.log(tr('Apagado pela unidade:'), p);
     if (!manter) await this._deleteOrphans(removed);
     res.writeHead(204);
     res.end();

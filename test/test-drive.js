@@ -89,8 +89,9 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
 
     if (MAC) {
       // arquivos que o Finder cria sozinho: funcionam na unidade, mas nunca vão para o Telegram
+      // no modo FUSE o próprio rclone recusa os ._* (--noappledouble); no NFS eles chegam ao servidor e ficam na memória
       const antes = storage.uploads;
-      await fsp.writeFile(path.join(root, 'Nova Pasta', '._grande.dat'), Buffer.alloc(4096, 1));
+      await fsp.writeFile(path.join(root, 'Nova Pasta', '._grande.dat'), Buffer.alloc(4096, 1)).catch((e) => { if (!(mounter.mode === 'rclone' && e.code === 'EACCES')) throw e; });
       await fsp.writeFile(path.join(root, 'Nova Pasta', '.DS_Store'), Buffer.alloc(6148, 2));
       await sleep(6000); // write-back do rclone
       assert.strictEqual((await fsp.readFile(path.join(root, 'Nova Pasta', '.DS_Store'))).length, 6148, '.DS_Store não ficou legível');

@@ -30,12 +30,14 @@ const sh = (c, a) => new Promise((ok, falha) => execFile(c, a, (e, so, se) => (e
   const port = await server.listen(0);
   const mounter = new Mounter({ rclonePath: path.join(__dirname, '..', 'vendor', 'rclone'), cacheDir: path.join(base, 'cache'), log: () => {} });
   const alvo = path.join(base, 'unidade');
+  // a unidade como o usuário usa (FUSE com envio direto, se o FUSE-T estiver instalado); a pasta Time Machine ganha montagem NFS própria
   await mounter.mount({ letter: alvo, port, token: 'tok', cacheSizeGB: 2 });
+  console.log('unidade no modo', mounter.mode);
   const config = {};
-  const tm = new TimeMachine({ unidade: () => mounter.letter, config, saveConfig: () => {}, log: () => {} });
+  const tm = new TimeMachine({ unidade: () => mounter.letter, servidor: () => ({ port, token: 'tok' }), rclonePath: mounter.rclonePath, dirDados: path.join(base, 'dados'), config, saveConfig: () => {}, log: () => {} });
   try {
     const img = await tm.criarImagem(50);
-    assert.ok(img.startsWith(path.join(alvo, 'Time Machine')), 'imagem fora da pasta Time Machine');
+    assert.ok((await sh('/bin/ls', [path.join(alvo, 'Time Machine')])).includes('.sparsebundle'), 'a imagem não apareceu na pasta Time Machine da unidade');
     const vol = await tm.anexar();
     const info = await sh('/usr/sbin/diskutil', ['info', vol]);
     assert.ok(/APFS/.test(info), 'a imagem não é APFS');
