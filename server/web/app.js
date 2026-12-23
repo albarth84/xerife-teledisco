@@ -8,15 +8,12 @@ const fmt = (b) => {
   const i = Math.min(Math.floor(Math.log(b) / Math.log(1024)), u.length - 1);
   return t.num(b / 1024 ** i, i ? 1 : 0) + ' ' + u[i];
 };
-const quando = (ms) => new Date(ms).toLocaleString(t.locale(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
 const mostrar = (id, sim) => $(id).classList.toggle('oculto', !sim);
 
 // ---------- idioma (mesmo esquema do app: o texto em português é a chave) ----------
 const originais = new WeakMap();
 let idiomaAtual = null;
-const diasMarcados = () => [...document.querySelectorAll('#pveDias input:checked')].map((i) => Number(i.value));
-const marcarDias = (dias) => { for (const i of document.querySelectorAll('#pveDias input')) i.checked = dias.includes(Number(i.value)); };
 function aplicarIdioma(l) {
   if (l === idiomaAtual) return;
   idiomaAtual = window.I18N.setIdioma(l);
@@ -25,15 +22,6 @@ function aplicarIdioma(l) {
     e.innerHTML = t(originais.get(e));
   }
   document.documentElement.lang = t.locale();
-  const dias = diasMarcados(), hora = $('pveHora').value;
-  // 7/1/2024 foi domingo
-  $('pveDias').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => {
-    const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = d; i.checked = dias.includes(d);
-    l.append(i, new Date(2024, 0, 7 + d).toLocaleDateString(t.locale(), { weekday: 'long' }));
-    return l;
-  }));
-  $('pveHora').replaceChildren(...Array.from({ length: 24 }, (_, h) => new Option(`${String(h).padStart(2, '0')}:00`, h)));
-  if (hora) $('pveHora').value = hora;
 }
 
 function toast(msg, erro) {
@@ -94,7 +82,6 @@ function preencher(s) {
   $('idioma').replaceChildren(...s.idiomas.map(([v, nome]) => new Option(nome, v)));
   $('idioma').value = s.idioma;
   $('dispositivo').value = s.dispositivo;
-  if (s.proxmox) { $('pveLigado').checked = s.proxmox.ligado; marcarDias(s.proxmox.dias); $('pveHora').value = s.proxmox.hora; $('pveManter').value = s.proxmox.manter; }
 }
 
 const NOMES_STATUS = () => ({ conectado: t('conectado'), reconectando: t('reconectando...'), 'aguardando-qr': t('aguardando o QR Code'), 'aguardando-senha': t('aguardando a senha') });
@@ -127,7 +114,7 @@ function desenhar(s) {
     return d;
   }) : [el('p', 'vazio', t('Nenhuma transferência agora.'))]));
 
-  desenharProxmox(s.proxmox, ligado);
+  desenharBackups(s.backups);
   const c = s.cifra;
   $('cifraTexto').textContent = c.ligado ? t('Ligada: os próximos envios vão cifrados.') : c.existe ? t('Desligada. Esta conta já tem uma senha de criptografia: use a mesma.') : t('Desligada: os arquivos vão para o seu canal privado sem criptografia extra.');
   mostrar('cifraNova', !c.ligado && !c.desbloqueada); mostrar('cifraRepete', !c.existe);
@@ -140,27 +127,14 @@ function desenhar(s) {
 const duracao = (seg) => { const m = Math.round(seg / 60); return m < 60 ? t('faltam {m} min', { m }) : t('faltam {h} h {m} min', { h: Math.floor(m / 60), m: m % 60 }); };
 
 let assinatura = '';
-function desenharProxmox(p, ligado) {
-  document.querySelector('[data-tela=proxmox]').classList.toggle('oculto', !p);
-  if (!p) return;
-  const linhas = [];
-  if (p.emCurso) linhas.push(p.progresso ? t('Copiando o backup {a} de {b}.', { a: p.progresso.feitos + 1, b: p.progresso.total }) : t('Preparando a cópia...'));
-  linhas.push(p.ultima ? t('Última cópia completa: {d}.', { d: quando(p.ultima) }) : t('Nenhuma cópia completa ainda.'));
-  if (!p.emCurso) linhas.push(p.proxima ? t('Próxima: {d}.', { d: quando(p.proxima) }) : t('A cópia automática está desligada.'));
-  $('pveTexto').textContent = linhas.join('\n');
-  mostrar('pveBarra', p.emCurso && !!p.progresso);
-  if (p.progresso) $('pveBarra').firstElementChild.style.width = `${p.progresso.feitos / p.progresso.total * 100}%`;
-  mostrar('pveFalhas', !p.emCurso && p.falhas.length); $('pveFalhas').textContent = p.falhas.join('\n');
-  mostrar('btCopiar', !p.emCurso); $('btCopiar').disabled = !ligado; mostrar('btParar', p.emCurso);
-
-  const nova = idiomaAtual + JSON.stringify(p.backups);
+function desenharBackups(backups) {
+  const nova = idiomaAtual + JSON.stringify(backups);
   if (nova === assinatura) return;
   assinatura = nova;
   const grupos = new Map();
-  for (const b of p.backups) { const k = `${b.tipo} ${b.id}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(b); }
+  for (const b of backups) { const k = `${b.tipo} ${b.id}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(b); }
   $('backups').replaceChildren(...(grupos.size ? [...grupos].map(([k, bs]) => {
-    const d = el('div', 'maquina'), h = el('h3', '', bs[0].maquina || k);
-    if (bs[0].maquina) h.append(el('small', '', k));
+    const d = el('div', 'maquina'), h = el('h3', '', k);
     d.append(h);
     for (const b of bs) {
       const l = el('div', 'bk'), a = el('a', '', t('Baixar'));
@@ -175,10 +149,6 @@ function desenharProxmox(p, ligado) {
 
 // ---------- comandos ----------
 $('form2fa').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'senha-telegram', { senha: $('senha2fa').value })) $('form2fa').reset(); };
-$('btCopiar').onclick = (ev) => mandar(ev.target, 'copia-avvia', null, t('Cópia iniciada.'));
-$('btParar').onclick = (ev) => { if (confirm(t('Parar a cópia? O backup que está sendo enviado recomeça do zero na próxima vez.'))) mandar(ev.target, 'copia-ferma', null, t('Cópia interrompida.')); };
-$('btTodos').onclick = () => marcarDias([0, 1, 2, 3, 4, 5, 6]);
-$('formPve').onsubmit = (ev) => { ev.preventDefault(); mandar(ev.submitter, 'copia-opzioni', { ligado: $('pveLigado').checked, dias: diasMarcados(), hora: Number($('pveHora').value), manter: Number($('pveManter').value) }, t('Programação salva.')); };
 $('formNome').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'dispositivo', { nome: $('dispositivo').value }, t('Nome do dispositivo salvo.'))) { preenchido = false; atualizar(); } };
 $('idioma').onchange = (ev) => mandar(ev.target, 'idioma', { idioma: ev.target.value });
 $('formCifra').onsubmit = async (ev) => {

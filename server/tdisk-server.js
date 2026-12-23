@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // T-Disk Server: o mesmo motor do app, sem janela, para servidores Linux (contêiner LXC no Proxmox, Docker).
-// Copia nos dias marcados os backups do Proxmox para a unidade e serve a unidade por WebDAV (token obrigatório).
-// Tudo se configura na página web (login no Telegram, cópias, criptografia...).
+// Serve a unidade por WebDAV (token obrigatório): o host do Proxmox monta a pasta /Proxmox como storage de backup
+// (server/host) e o vzdump grava direto no Telegram. Login, criptografia e o resto ficam na página web.
 //
 //   tdisk-server          serviço (systemd)
 //   tdisk-server pagina   endereço da página, com um código para criar (ou trocar) a senha dela
@@ -10,8 +10,8 @@
 //   tdisk-server token    endereço e token da unidade (WebDAV)
 //
 // Variáveis: TDISK_DADOS (/var/lib/tdisk), TDISK_IDIOMA (it/en/pt), TDISK_PORTA (8092) e TDISK_ENDERECO (127.0.0.1) da
-// unidade, TDISK_PAGINA_PORTA (8093) e TDISK_PAGINA_ENDERECO (0.0.0.0), TDISK_PVE_DUMP (pasta dump do Proxmox),
-// TDISK_PVE_DESTINO (/Proxmox), TELEDISCO_API_ID e TELEDISCO_API_HASH (se não houver src/chave-api.dat).
+// unidade, TDISK_SOCKET (socket Unix da unidade, para o host do Proxmox), TDISK_PAGINA_PORTA (8093) e
+// TDISK_PAGINA_ENDERECO (0.0.0.0), TELEDISCO_API_ID e TELEDISCO_API_HASH (se não houver src/chave-api.dat).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -20,7 +20,6 @@ const crypto = require('crypto');
 const i18n = require('../src/i18n');
 const { t } = i18n;
 const { Engine } = require('../src/engine');
-const { CopiaProxmox } = require('./copia-proxmox');
 const { Pagina } = require('./pagina');
 const VERSAO = require('../package.json').version;
 
@@ -65,25 +64,15 @@ async function servico() {
     log: (linha) => console.log(linha), onState: () => {},
   });
   engine.nomePadrao = 'T-Disk Server';
-  engine.opcoesServidor = { host: ENDERECO, port: PORTA, token: config.servidorToken };
+  engine.opcoesServidor = { host: ENDERECO, port: PORTA, socket: process.env.TDISK_SOCKET, token: config.servidorToken };
   engine.log(`T-Disk Server ${VERSAO} (${DADOS})`);
 
-  let copia = null;
-  if (process.env.TDISK_PVE_DUMP) {
-    const o = { ligado: true, dias: [0], hora: 6, manter: 4, ...config.proxmoxOpcoes };
-    copia = new CopiaProxmox({
-      engine, log: engine.log, origem: process.env.TDISK_PVE_DUMP, destino: process.env.TDISK_PVE_DESTINO || '/Proxmox', ...o,
-      lerEstado: () => config.proxmox || {}, salvarEstado: (e) => { config.proxmox = e; salvarConfig(config); },
-      avisar: (txt) => engine.tg.client.sendMessage('me', { message: txt }), // Mensagens Salvas da própria conta
-    });
-    copia.iniciar();
-  }
-  const pagina = new Pagina({ engine, copia, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
+  const pagina = new Pagina({ engine, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
   await pagina.listen(PAGINA_PORTA, PAGINA_ENDERECO);
   engine.log(t('Página do T-Disk Server: http://{h}:{p}/', { h: visivel(PAGINA_ENDERECO), p: PAGINA_PORTA }));
 
   let saindo = false;
-  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Encerrando...')); if (copia) copia.parar(); pagina.close(); await engine.shutdown().catch(() => {}); process.exit(0); };
+  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Encerrando...')); pagina.close(); await engine.shutdown().catch(() => {}); process.exit(0); };
   process.on('SIGTERM', sair);
   process.on('SIGINT', sair);
   await engine.resume(); // sem login salvo: entra pela página

@@ -93,7 +93,7 @@ class Mounter {
       'mount', ':webdav:', `${letter}:`,
       `--webdav-url=http://127.0.0.1:${port}/`,
       `--webdav-bearer-token=${token}`,
-      '--webdav-vendor=other',
+      '--webdav-vendor=rclone', // não usar 'other': sem envio em fluxo, o rclone guarda o arquivo inteiro na pasta temporária antes
       // Padrão: envio direto (cache desligado). A cópia do Windows vai direto para o Telegram, sem gravar
       // nada no disco local. "Com cache" (opção) guarda cópias no disco e permite editar arquivos na unidade.
       ...(comCache ? ['--vfs-cache-mode=full', `--vfs-cache-max-size=${cacheSizeGB || 10}G`, '--vfs-cache-max-age=168h', '--vfs-write-back=3s'] : ['--vfs-cache-mode=off']),

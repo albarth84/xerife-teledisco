@@ -73,7 +73,16 @@ class DriveServer {
     });
   }
 
-  close() { return new Promise((r) => (this.server ? this.server.close(() => r()) : r())); }
+  /** Também em um socket Unix (T-Disk Server: o host do Proxmox chega à unidade sem abrir porta na rede). */
+  async listenSocket(arq) {
+    await fs.promises.rm(arq, { force: true }); // sobra de quando o serviço caiu
+    this.servidorSocket = http.createServer((req, res) => this._handle(req, res).catch((e) => this._fail(res, e)));
+    Object.assign(this.servidorSocket, { requestTimeout: 0, headersTimeout: 60000, keepAliveTimeout: 30000 });
+    await new Promise((ok, falha) => { this.servidorSocket.on('error', falha); this.servidorSocket.listen(arq, ok); });
+  }
+
+  close() { if (this.servidorSocket) { this.servidorSocket.close(); this.servidorSocket.closeAllConnections(); this.servidorSocket = null; } return this._fecharPorta(); }
+  _fecharPorta() { return new Promise((r) => (this.server ? this.server.close(() => r()) : r())); }
 
   _fail(res, e) {
     const map = { ENOENT: 404, EEXIST: 412, EISDIR: 405, ENOTDIR: 409, EPERM: 403, EACCES: 403, EINVAL: 400 };

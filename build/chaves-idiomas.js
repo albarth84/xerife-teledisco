@@ -19,7 +19,7 @@ for (const m of html.matchAll(/<(\w+)\b[^>]*\sdata-t(?=[\s>])[^>]*>/g)) {
 }
 for (const m of html.matchAll(/data-t-ph[^>]*placeholder="([^"]*)"/g)) chaves.add(m[1]);
 
-const js = ['main.js', 'renderer/app.js', ...fs.readdirSync(path.join(raiz, 'src')).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => 'src/' + f), 'server/tdisk-server.js', 'server/copia-proxmox.js', 'server/pagina.js', 'server/web/app.js'];
+const js = ['main.js', 'renderer/app.js', ...fs.readdirSync(path.join(raiz, 'src')).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => 'src/' + f), 'server/tdisk-server.js', 'server/pagina.js', 'server/web/app.js'];
 for (const f of js) {
   const s = fs.readFileSync(path.join(raiz, f), 'utf8');
   for (const m of s.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1].replace(/\\'/g, "'"));

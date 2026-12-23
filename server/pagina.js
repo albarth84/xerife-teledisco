@@ -1,5 +1,5 @@
 'use strict';
-// Página web do T-Disk Server (rede local): estado, cópia dos backups do Proxmox e configurações.
+// Página web do T-Disk Server (rede local): estado, backups do Proxmox e configurações.
 // Acesso com senha própria; a primeira senha só pode ser criada com o código de "tdisk-server pagina".
 const crypto = require('crypto');
 const fs = require('fs');
@@ -7,8 +7,9 @@ const http = require('http');
 const path = require('path');
 const i18n = require('../src/i18n');
 const { t } = i18n;
-const { NOME } = require('../src/proxmox');
-const { nomesDasMaquinas } = require('./copia-proxmox');
+// vzdump-qemu-100-2026_12_23-01_00_02.vma.zst (+ .log, .vma.zst.notes), vzdump-lxc-101-....tar.zst
+const BACKUP = /^vzdump-(qemu|lxc)-(\d+)-(\d{4}_\d\d_\d\d-\d\d_\d\d_\d\d)\.(vma|tar|tgz)(\.(zst|gz|lzo))?$/;
+const PASTA_PVE = '/Proxmox/dump';
 
 const RAIZ = path.join(__dirname, '..');
 const ARQUIVOS = {
@@ -26,8 +27,8 @@ const hash = (senha, sal) => crypto.scryptSync(String(senha), Buffer.from(sal, '
 const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
 class Pagina {
-  constructor({ engine, copia, config, salvarConfig, token, versao, unidade }) {
-    Object.assign(this, { engine, copia, config, salvarConfig, token, versao, unidade });
+  constructor({ engine, config, salvarConfig, token, versao, unidade }) {
+    Object.assign(this, { engine, config, salvarConfig, token, versao, unidade });
     this.sessoes = new Map(); // cookie -> validade
     this.convite = null;
     this.erros = 0; this.bloqueio = 0;
@@ -118,23 +119,12 @@ class Pagina {
   }
 
   _acoes() {
-    const { engine, copia, config } = this;
-    const precisa = () => { if (!copia) throw new Error(t('Defina TDISK_PVE_DUMP para copiar os backups do Proxmox.')); return copia; };
+    const { engine, config } = this;
     return {
       stato: () => this._estado(),
       qr: () => { engine.startQr().catch((e) => engine.log(e.errorMessage || e.message)); },
       'senha-telegram': (o) => engine.checkPassword(String(o.senha || '')),
-      disconnetti: async () => { if (copia) copia.interromper(); await engine.logout(); },
-      'copia-avvia': () => { if (engine.status !== 'conectado') throw new Error(t('Conecte ao Telegram primeiro.')); precisa().copiar().catch((e) => engine.log(e.message)); },
-      'copia-ferma': () => precisa().interromper(),
-      'copia-opzioni': (o) => {
-        const int = (v, min, max) => { const x = Number(v); if (!Number.isInteger(x) || x < min || x > max) throw new Error(t('Valor inválido.')); return x; };
-        const dias = [...new Set(Array.isArray(o.dias) ? o.dias.map((d) => int(d, 0, 6)) : [])].sort();
-        if (o.ligado && !dias.length) throw new Error(t('Escolha pelo menos um dia.'));
-        const novo = { ligado: !!o.ligado, dias: dias.length ? dias : precisa().dias, hora: int(o.hora, 0, 23), manter: int(o.manter, 1, 52) };
-        Object.assign(precisa(), novo);
-        config.proxmoxOpcoes = novo; this.salvarConfig();
-      },
+      disconnetti: () => engine.logout(),
       'cifra-liga': (o) => engine.ligarCifra(String(o.senha || '')),
       'cifra-desliga': () => engine.desligarCifra(),
       dispositivo: (o) => engine.setNomeDispositivo(o.nome),
@@ -142,22 +132,19 @@ class Pagina {
     };
   }
 
-  async _estado() {
-    const { engine, copia } = this;
+  _backups() {
+    return this.engine.index.list(PASTA_PVE).map((x) => {
+      const nome = path.posix.basename(x.path), m = x.type === 'file' && BACKUP.exec(nome);
+      return m && { nome, caminho: x.path, tipo: m[1] === 'qemu' ? 'VM' : 'CT', id: Number(m[2]), data: m[3], byte: x.size, cifrato: x.parts.some((p) => p.cx) };
+    }).filter(Boolean).sort((a, b) => a.id - b.id || (a.data < b.data ? 1 : -1));
+  }
+
+  _estado() {
+    const { engine } = this;
     const s = engine.state();
-    let proxmox = null;
-    if (copia) {
-      if (!this._nomes || Date.now() - this._nomes.at > 600000) this._nomes = { at: Date.now(), v: await nomesDasMaquinas(copia.origem) };
-      const backups = engine.index.list(copia.destino).filter((x) => x.type === 'file' && !/\.(notes|log)$/.test(x.path)).map((x) => {
-        const nome = path.posix.basename(x.path), m = NOME.exec(nome);
-        return m && { nome, caminho: x.path, tipo: m[1] === 'qemu' ? 'VM' : 'CT', id: Number(m[2]), maquina: this._nomes.v[m[2]] || '', data: m[3], byte: x.size, cifrato: x.parts.some((p) => p.cx) };
-      }).filter(Boolean).sort((a, b) => a.id - b.id || (a.data < b.data ? 1 : -1));
-      const e = copia.lerEstado();
-      proxmox = { emCurso: !!copia.rodando, progresso: copia.progresso || null, ultima: e.ultima || null, falhas: e.falhas || [], proxima: copia.proxima(), ligado: copia.ligado, dias: copia.dias, hora: copia.hora, manter: copia.manter, destino: copia.destino, backups };
-    }
     return {
       versao: this.versao, idioma: i18n.idioma(), idiomas: i18n.IDIOMAS, status: s.status, semRede: s.semRede, utente: s.user && { nome: s.user.name, username: s.user.username }, qr: s.qr && s.qr.dataUrl,
-      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, proxmox,
+      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(),
     };
   }
 

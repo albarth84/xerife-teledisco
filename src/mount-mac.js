@@ -73,7 +73,7 @@ class Mounter {
       fuse ? 'mount' : 'nfsmount', ':webdav:', alvo,
       `--webdav-url=http://127.0.0.1:${port}/`,
       `--webdav-bearer-token=${token}`,
-      '--webdav-vendor=other',
+      '--webdav-vendor=rclone', // não usar 'other': sem envio em fluxo, o rclone guarda o arquivo inteiro na pasta temporária antes
       `--vfs-cache-mode=${cache}`,
       ...(cache !== 'off' ? [`--vfs-cache-max-size=${cacheSizeGB || 10}G`, '--vfs-cache-max-age=168h', '--vfs-write-back=3s'] : []),
       '--vfs-read-chunk-size=16M',

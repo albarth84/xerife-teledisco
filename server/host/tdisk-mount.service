@@ -1,0 +1,16 @@
+[Unit]
+Description=Unita T-Disk per i backup di Proxmox (rclone, CT T-Disk Server)
+After=network-online.target
+
+[Service]
+Type=notify
+# mode off: o backup vai direto para o Telegram, nada passa pelo disco do host
+ExecStart=/usr/local/bin/rclone mount tdisk:Proxmox /mnt/tdisk --config /etc/tdisk/rclone.conf \
+  --vfs-cache-mode off --dir-cache-time 5s --poll-interval 0 --buffer-size 16M --vfs-read-chunk-size 64M --vfs-read-chunk-size-limit 512M \
+  --timeout 1h --contimeout 20s --low-level-retries 3 --file-perms 0600 --dir-perms 0700 --allow-non-empty=false --log-level NOTICE
+ExecStop=/usr/bin/fusermount3 -uz /mnt/tdisk
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

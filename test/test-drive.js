@@ -28,6 +28,11 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
   const index = new IndexStore(path.join(base, 'indice.json'));
   const storage = new FakeStorage(path.join(base, 'fake-telegram'));
   const token = 'tok' + Date.now();
+  // o rclone não pode guardar o arquivo na pasta temporária antes de enviar (acontecia com --webdav-vendor=other)
+  const tempRclone = path.join(base, 'temp-rclone'); fs.mkdirSync(tempRclone);
+  Object.assign(process.env, { TMPDIR: tempRclone, TMP: tempRclone, TEMP: tempRclone });
+  let maiorTemp = 0;
+  setInterval(() => { for (const f of fs.readdirSync(tempRclone)) { try { maiorTemp = Math.max(maiorTemp, fs.statSync(path.join(tempRclone, f)).size); } catch {} } }, 20).unref();
   const server = new DriveServer({ index, storage, tmpDir: path.join(base, 'temp'), token, log: console.log });
   const port = await server.listen(0);
   console.log('servidor na porta', port);
@@ -106,6 +111,7 @@ const sha = (b) => crypto.createHash('sha1').update(b).digest('hex');
     assert.ok(!fs.existsSync(path.join(base, 'temp')), 'envio direto não pode criar pasta temporária');
     const cacheBytes = fs.existsSync(path.join(base, 'cache')) ? fs.readdirSync(path.join(base, 'cache'), { recursive: true }).map((f) => { try { const st = fs.statSync(path.join(base, 'cache', f)); return st.isFile() ? st.size : 0; } catch { return 0; } }).reduce((a, b) => a + b, 0) : 0;
     if (mounter.mode !== 'nfs') { // NFS (Mac sem FUSE) só grava com cache
+      assert.strictEqual(maiorTemp, 0, 'o rclone guardou o arquivo na pasta temporária');
       assert.strictEqual(cacheBytes, 0, 'modo direto não pode guardar cache no disco');
       console.log('OK: nada gravado no disco local (sem temp e sem cache)');
     }

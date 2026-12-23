@@ -61,23 +61,9 @@
   <section class="tela oculto" id="tela-proxmox">
     <h1 data-t>Backups do Proxmox</h1>
     <div class="cartao">
-      <h2 data-t>Cópia para o Telegram</h2>
-      <p id="pveTexto" class="pve-texto"></p>
-      <div class="barra oculto" id="pveBarra"><i></i></div>
-      <p class="erro-inline oculto" id="pveFalhas"></p>
-      <div class="acoes"><button class="prim" id="btCopiar" data-t>Copiar agora</button><button class="perigo oculto" id="btParar" data-t>Parar a cópia</button></div>
+      <h2 data-t>Como funciona</h2>
+      <p data-t>O Proxmox grava os backups direto no T-Disk, sem passar pelo disco do servidor. Dias, horários, VMs e quantas cópias manter se escolhem no Proxmox, em <b>Datacenter › Backup</b>, com o storage <b>T-Disk</b>. Para restaurar: storage <b>T-Disk › Backups</b>.</p>
     </div>
-    <form class="cartao" id="formPve">
-      <h2 data-t>Programação</h2>
-      <label class="chave"><input type="checkbox" id="pveLigado"> <span data-t>Copiar sozinho nos dias marcados</span></label>
-      <fieldset class="dias"><legend data-t>Dias</legend><div id="pveDias"></div><button type="button" class="link" id="btTodos" data-t>Todos os dias</button></fieldset>
-      <div class="linha">
-        <label><span data-t>Hora</span><select id="pveHora"></select></label>
-        <label><span data-t>Backups guardados de cada VM</span><input type="number" id="pveManter" min="1" max="52" required></label>
-      </div>
-      <p class="dica" data-t>A cada cópia vai o backup mais recente de cada VM e contêiner: com todos os dias marcados e 7 guardados, você tem a última semana. Os que passam do limite são apagados do Telegram depois de uma cópia sem erros; os do disco do Proxmox nunca são tocados.</p>
-      <div class="acoes"><button class="prim" data-t>Salvar</button></div>
-    </form>
     <div class="cartao"><h2 data-t>Backups no Telegram</h2><div id="backups"></div></div>
   </section>
 
