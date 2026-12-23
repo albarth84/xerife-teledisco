@@ -7,7 +7,7 @@ const path = require('path');
 const { IndexStore } = require('../src/index-store');
 const { DriveServer } = require('../src/webdav');
 const { Pagina } = require('../server/pagina');
-const { Relatorios } = require('../server/relatorios');
+const { Agentes, marcado } = require('../server/agentes');
 
 const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (para olhar no navegador)
 (async () => {
@@ -26,8 +26,9 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
     nomeDispositivo: () => 'T-Disk Server', setNomeDispositivo: async (n) => { chamou = ['nome', n]; }, ligarCifra: async (s) => { chamou = ['cifra', s]; }, logout: async () => { chamou = ['logout']; },
     state: () => ({ status: 'conectado', user: { name: 'Prova' }, stats: { files: 12, bytes: 45e9 }, activity: DEMO ? [{ type: 'enviando', name: nome, done: 6.2e9, total: 18.7e9, started: Date.now() - 1500e3 }] : [], cifra: { ligado: false, existe: false, desbloqueada: false }, log: ['[10:00:00] Proxmox: esempio'] }),
   };
-  const config = {};
-  const pag = new Pagina({ engine, config, salvarConfig: () => {}, token: 'segredo', versao: '0', unidade: {} });
+  const config = {}, avisos = [];
+  const agentes = new Agentes({ config, salvarConfig: () => {}, avisar: (m) => { avisos.push(m); } });
+  const pag = new Pagina({ engine, agentes, config, salvarConfig: () => {}, token: 'segredo', versao: '0', unidade: {} });
   const porta = await pag.listen(DEMO ? 18093 : 0, '127.0.0.1');
   const base = `http://127.0.0.1:${porta}`;
   let cookie = '';
@@ -67,16 +68,29 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   assert.strictEqual(await dav('PROPFIND', '/Backup/immich'), 401, 'outro IP');
   console.log('OK: acesso limitado à pasta e ao IP');
 
-  // relatório do backup: aviso único quando falha ou para
-  const avisos = [], rel = new Relatorios({ engine, avisar: (m) => { avisos.push(m); } });
-  let rj = { ok: false, fim: 1, mensagem: 'sem espaço' };
-  server.storage.readRange = async function* () { yield Buffer.from(JSON.stringify(rj)); };
-  const grava = (mtime) => { const n = Buffer.byteLength(JSON.stringify(rj)); index.putFile('/Backup/immich/stato.json', { size: n, parts: [{ msgId: 9, size: n }], mtime }); };
-  grava(1000); await rel.verificar(2000); await rel.verificar(3000);
+  // agente do computador com backup: programação, comandos e avisos
+  server.acessos[0].ip = '127.0.0.1';
+  const agente = async (o, token = ac.token) => (await api('agente', o, { Authorization: `Bearer ${token}`, cookie: '' }));
+  assert.strictEqual((await agente({}, 'errado')).http, 401);
+  assert.strictEqual((await agente({ cartelle: ['/foto'] })).data.fai, null, 'novo computador começa desligado');
+  assert.strictEqual((await api('backup-avvia', { nome: 'nessuno' })).ok, false);
+  await api('backup-avvia', { nome: 'immich' });
+  assert.strictEqual((await agente({})).data.fai, 'avvia'); assert.strictEqual((await agente({ emCurso: true, progresso: { percento: 0.5, fatti: 1, totali: 2 } })).data.fai, null);
+  assert.strictEqual((await api('stato')).data.computadores[0].progresso.percento, 0.5);
+  await api('backup-ferma', { nome: 'immich' }); assert.strictEqual((await agente({ emCurso: true })).data.fai, 'ferma');
+  await agente({ ultimo: { ok: false, interrotto: true, fim: 5 } }); assert.strictEqual(avisos.length, 0, 'parar não é falha');
+  await agente({ ultimo: { ok: false, fim: 6, mensagem: 'sem espaço' } }); await agente({ ultimo: { ok: false, fim: 6, mensagem: 'sem espaço' } });
   assert.ok(avisos.length === 1 && avisos[0].includes('sem espaço'));
-  rj = { ok: true, fim: 2, arquivos: 3 }; grava(5000); await rel.verificar(6000); assert.strictEqual(avisos.length, 1); assert.strictEqual(rel.estado()[0].ok, true);
-  await rel.verificar(5000 + 4 * 24 * 3600e3); await rel.verificar(5000 + 5 * 24 * 3600e3); assert.strictEqual(avisos.length, 2);
-  console.log('OK: aviso quando um backup falha ou para');
+  assert.strictEqual((await api('backup-opzioni', { nome: 'immich', attivo: true, giorni: [], ora: 4, tieni: [7, 5, 12] })).ok, false);
+  assert.strictEqual((await api('backup-opzioni', { nome: 'immich', attivo: true, giorni: [0, 1, 2, 3, 4, 5, 6], ora: 4, tieni: [7, 5, 12] })).ok, true);
+  assert.strictEqual((await agente({})).data.fai, null, 'ligar a programação não dispara na hora');
+  const d = config.agentes.immich, amanha = marcado(d, new Date(), 1) + 60000;
+  assert.strictEqual(agentes.contato('immich', {}, amanha).fai, 'avvia'); assert.strictEqual(agentes.contato('immich', {}, amanha + 60000).fai, null, 'uma vez por horário');
+  assert.strictEqual(marcado({ giorni: [3], ora: 6 }, new Date(2026, 11, 23, 5)), new Date(2026, 11, 16, 6).getTime());
+  avisos.length = 0; agentes.vigiar(Date.now() + 2 * 864e5); assert.strictEqual(avisos.length, 0);
+  agentes.vigiar(Date.now() + 5 * 864e5); agentes.vigiar(Date.now() + 6 * 864e5); await new Promise((r) => setTimeout(r, 10)); assert.strictEqual(avisos.length, 1);
+  console.log('OK: programação, comandos e avisos do backup dos computadores');
+  if (DEMO) { d.ultimo = null; const bate = () => agentes.contato('immich', { emCurso: true, progresso: { percento: 0.34, fatti: 67e9, totali: 197e9 }, cartelle: ['/mnt/foto/Photos/Immich/library', '/mnt/foto/Photos/iCloud'] }); bate(); setInterval(bate, 5000); }
 
   const antigo = cookie;
   assert.strictEqual((await api('senha-pagina', { atual: 'errada', nova: 'nova-senha-1' })).ok, false);

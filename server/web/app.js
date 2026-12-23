@@ -15,9 +15,11 @@ const mostrar = (id, sim) => $(id).classList.toggle('oculto', !sim);
 // ---------- idioma (mesmo esquema do app: o texto em português é a chave) ----------
 const originais = new WeakMap();
 let idiomaAtual = null;
+const cartoes = new Map(); // nome do computador -> cartão
 function aplicarIdioma(l) {
   if (l === idiomaAtual) return;
   idiomaAtual = window.I18N.setIdioma(l);
+  $('computadores').replaceChildren(); cartoes.clear(); // redesenhados no idioma novo
   for (const e of document.querySelectorAll('[data-t]')) {
     if (!originais.has(e)) originais.set(e, e.innerHTML.replace(/\s+/g, ' ').trim());
     e.innerHTML = t(originais.get(e));
@@ -116,15 +118,7 @@ function desenhar(s) {
   }) : [el('p', 'vazio', t('Nenhuma transferência agora.'))]));
 
   desenharBackups(s.backups);
-  mostrar('cartaoComputadores', s.computadores.length);
-  $('computadores').replaceChildren(...s.computadores.map((c) => {
-    const d = el('div', 'maquina');
-    d.append(el('h3', '', c.nome), el('p', c.ok && !c.parado ? 'bom' : 'ruim', c.ok ? t('Último backup: {d}', { d: quando(c.fim) }) : t('O último backup falhou ({d})', { d: quando(c.fim) })));
-    if (c.parado) d.append(el('p', 'ruim', t('Nenhum backup há mais de 3 dias.')));
-    if (!c.ok) { d.append(el('p', 'dica', c.mensagem)); if (c.ultimoBom) d.append(el('p', 'dica', t('Último backup: {d}', { d: quando(c.ultimoBom) }))); }
-    if (c.arquivos) d.append(el('p', 'dica', t('{a} arquivos, {b} no total; {c} novos na última vez.', { a: c.arquivos.toLocaleString(t.locale()), b: fmt(c.total), c: fmt(c.novos) })));
-    return d;
-  }));
+  desenharComputadores(s.computadores);
   const c = s.cifra;
   $('cifraTexto').textContent = c.ligado ? t('Ligada: os próximos envios vão cifrados.') : c.existe ? t('Desligada. Esta conta já tem uma senha de criptografia: use a mesma.') : t('Desligada: os arquivos vão para o seu canal privado sem criptografia extra.');
   mostrar('cifraNova', !c.ligado && !c.desbloqueada); mostrar('cifraRepete', !c.existe);
@@ -135,6 +129,47 @@ function desenhar(s) {
   if (log.textContent !== txt) { log.textContent = txt; if (noFim) log.scrollTop = log.scrollHeight; }
 }
 const duracao = (seg) => { const m = Math.round(seg / 60); return m < 60 ? t('faltam {m} min', { m }) : t('faltam {h} h {m} min', { h: Math.floor(m / 60), m: m % 60 }); };
+
+/** Um cartão por computador; o formulário só é preenchido ao criar, para não apagar o que a pessoa digita. */
+function desenharComputadores(lista) {
+  for (const [nome, x] of cartoes) if (!lista.some((c) => c.nome === nome)) { x.remove(); cartoes.delete(nome); }
+  for (const c of lista) {
+    if (!cartoes.has(c.nome)) { const x = criarCartao(c); cartoes.set(c.nome, x); $('computadores').append(x); }
+    const x = cartoes.get(c.nome), q = (s) => x.querySelector(s), ver = (s, sim) => q(s).classList.toggle('oculto', !sim);
+    const linhas = [], u = c.ultimo, p = c.progresso;
+    if (!c.conectado) linhas.push(t('Este computador não está conectado agora.'));
+    else if (c.comando === 'avvia') linhas.push(t('Iniciando...'));
+    else if (c.comando === 'ferma') linhas.push(t('Parando...'));
+    else if (c.emCurso) linhas.push(p && p.totali ? t('Backup em andamento: {a} de {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Backup em andamento...'));
+    linhas.push(c.ultimoBom ? t('Último backup: {d}', { d: quando(c.ultimoBom) }) : t('Nenhum backup completo ainda.'));
+    if (u && u.ok && u.arquivos) linhas.push(t('{a} arquivos, {b} no total; {c} novos na última vez.', { a: u.arquivos.toLocaleString(t.locale()), b: fmt(u.total), c: fmt(u.novos) }));
+    if (u && u.interrotto && !c.emCurso) linhas.push(t('O último foi interrompido: o próximo continua do que já foi enviado.'));
+    linhas.push(c.proximo ? t('Próximo: {d}', { d: quando(c.proximo) }) : t('O backup automático está desligado.'));
+    q('.c-texto').textContent = linhas.join('\n');
+    const corre = c.conectado && c.emCurso;
+    ver('.c-barra', corre && p && p.totali); if (p) q('.c-barra i').style.width = `${p.percento * 100}%`;
+    const falhou = u && !u.ok && !u.interrotto && !c.emCurso;
+    ver('.c-erro', falhou); if (falhou) q('.c-erro').textContent = `${t('O último backup falhou ({d})', { d: quando(u.fim) })}\n${u.mensagem}`;
+    ver('.c-avvia', !corre); ver('.c-ferma', corre);
+    q('.c-avvia').disabled = !c.conectado || !!c.comando; q('.c-ferma').disabled = !!c.comando;
+    q('.c-pastas').textContent = c.cartelle.join('\n'); ver('details', c.cartelle.length);
+  }
+}
+function criarCartao(c) {
+  const x = $('modeloComputador').content.firstElementChild.cloneNode(true), q = (s) => x.querySelector(s), f = q('.c-form');
+  for (const e of x.querySelectorAll('[data-t]')) { originais.set(e, e.innerHTML.replace(/\s+/g, ' ').trim()); e.innerHTML = t(originais.get(e)); }
+  q('.c-nome').textContent = c.nome[0].toUpperCase() + c.nome.slice(1);
+  // 7/1/2024 foi domingo
+  q('.c-dias').append(...[1, 2, 3, 4, 5, 6, 0].map((d) => { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = d; i.checked = c.giorni.includes(d); l.append(i, new Date(2024, 0, 7 + d).toLocaleDateString(t.locale(), { weekday: 'long' })); return l; }));
+  f.elements.ora.append(...Array.from({ length: 24 }, (_, h) => new Option(`${String(h).padStart(2, '0')}:00`, h)));
+  f.elements.attivo.checked = c.attivo; f.elements.ora.value = c.ora;
+  ['g', 's', 'm'].forEach((k, i) => { f.elements[k].value = c.tieni[i]; });
+  q('.c-todos').onclick = () => x.querySelectorAll('.c-dias input').forEach((i) => { i.checked = true; });
+  q('.c-avvia').onclick = (ev) => mandar(ev.target, 'backup-avvia', { nome: c.nome });
+  q('.c-ferma').onclick = (ev) => { if (confirm(t('Parar o backup? O que já foi enviado não se perde.'))) mandar(ev.target, 'backup-ferma', { nome: c.nome }); };
+  f.onsubmit = (ev) => { ev.preventDefault(); mandar(ev.submitter, 'backup-opzioni', { nome: c.nome, attivo: f.elements.attivo.checked, giorni: [...x.querySelectorAll('.c-dias input:checked')].map((i) => Number(i.value)), ora: Number(f.elements.ora.value), tieni: ['g', 's', 'm'].map((k) => Number(f.elements[k].value)) }, t('Programação salva.')); };
+  return x;
+}
 
 let assinatura = '';
 function desenharBackups(backups) {

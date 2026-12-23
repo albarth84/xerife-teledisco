@@ -27,8 +27,8 @@ const hash = (senha, sal) => crypto.scryptSync(String(senha), Buffer.from(sal, '
 const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
 class Pagina {
-  constructor({ engine, relatorios, config, salvarConfig, token, versao, unidade }) {
-    Object.assign(this, { engine, relatorios, config, salvarConfig, token, versao, unidade });
+  constructor({ engine, agentes, config, salvarConfig, token, versao, unidade }) {
+    Object.assign(this, { engine, agentes, config, salvarConfig, token, versao, unidade });
     this.sessoes = new Map(); // cookie -> validade
     this.convite = null;
     this.erros = 0; this.bloqueio = 0;
@@ -92,6 +92,11 @@ class Pagina {
     try {
       const o = JSON.parse(corpo || '{}');
       if (m[1] === 'entrar') return this._entrar(res, o);
+      if (m[1] === 'agente') { // computador com backup nesta unidade: mesmo token e IP do acesso WebDAV dele
+        const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+        const a = this.config.acessos.find((x) => x.ip === ip && igual(req.headers.authorization || '', `Bearer ${x.token}`));
+        return a ? this._json(res, 200, { ok: true, data: this.agentes.contato(a.nome, o) }) : this._json(res, 401, { ok: false, error: '401' });
+      }
       if (!sessao) return this._json(res, 401, { ok: false, temSenha: !!this.config.paginaSenha, idioma: i18n.idioma() });
       if (m[1] === 'convite') { if (sessao !== 'token') return this._json(res, 403, { ok: false, error: '403' }); this.convite = { codigo: crypto.randomBytes(12).toString('hex'), ate: Date.now() + 3600000 }; return this._json(res, 200, { ok: true, data: { codigo: this.convite.codigo } }); }
       if (m[1] === 'accesso') {
@@ -129,12 +134,15 @@ class Pagina {
   }
 
   _acoes() {
-    const { engine, config } = this;
+    const { engine, config, agentes } = this;
     return {
       stato: () => this._estado(),
       qr: () => { engine.startQr().catch((e) => engine.log(e.errorMessage || e.message)); },
       'senha-telegram': (o) => engine.checkPassword(String(o.senha || '')),
       disconnetti: () => engine.logout(),
+      'backup-avvia': (o) => agentes.comandar(o.nome, 'avvia'),
+      'backup-ferma': (o) => agentes.comandar(o.nome, 'ferma'),
+      'backup-opzioni': (o) => agentes.opcoes(o.nome, o),
       'cifra-liga': (o) => engine.ligarCifra(String(o.senha || '')),
       'cifra-desliga': () => engine.desligarCifra(),
       dispositivo: (o) => engine.setNomeDispositivo(o.nome),
@@ -154,7 +162,7 @@ class Pagina {
     const s = engine.state();
     return {
       versao: this.versao, idioma: i18n.idioma(), idiomas: i18n.IDIOMAS, status: s.status, semRede: s.semRede, utente: s.user && { nome: s.user.name, username: s.user.username }, qr: s.qr && s.qr.dataUrl,
-      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.relatorios ? this.relatorios.estado() : [],
+      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.agentes.estado(),
     };
   }
 

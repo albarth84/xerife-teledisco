@@ -22,7 +22,7 @@ const i18n = require('../src/i18n');
 const { t } = i18n;
 const { Engine } = require('../src/engine');
 const { Pagina } = require('./pagina');
-const { Relatorios } = require('./relatorios');
+const { Agentes } = require('./agentes');
 const VERSAO = require('../package.json').version;
 
 const DADOS = process.env.TDISK_DADOS || '/var/lib/tdisk';
@@ -70,14 +70,14 @@ async function servico() {
   engine.opcoesServidor = { acessos: config.acessos, host: ENDERECO, port: PORTA, socket: process.env.TDISK_SOCKET, token: config.servidorToken };
   engine.log(`T-Disk Server ${VERSAO} (${DADOS})`);
 
-  const relatorios = new Relatorios({ engine });
-  relatorios.iniciar();
-  const pagina = new Pagina({ engine, relatorios, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
+  const agentes = new Agentes({ config, salvarConfig: () => salvarConfig(config), log: engine.log, avisar: (txt) => engine.tg.client.sendMessage('me', { message: txt }) }); // Mensagens Salvas da própria conta
+  agentes.iniciar();
+  const pagina = new Pagina({ engine, agentes, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
   await pagina.listen(PAGINA_PORTA, PAGINA_ENDERECO);
   engine.log(t('Página do T-Disk Server: http://{h}:{p}/', { h: visivel(PAGINA_ENDERECO), p: PAGINA_PORTA }));
 
   let saindo = false;
-  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Encerrando...')); relatorios.parar(); pagina.close(); await engine.shutdown().catch(() => {}); process.exit(0); };
+  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Encerrando...')); agentes.parar(); pagina.close(); await engine.shutdown().catch(() => {}); process.exit(0); };
   process.on('SIGTERM', sair);
   process.on('SIGINT', sair);
   await engine.resume(); // sem login salvo: entra pela página
@@ -91,7 +91,7 @@ const comandos = {
   },
   async accesso() {
     const { token, raiz } = await pedir('accesso', { nome: process.argv[3], ip: process.argv[4] });
-    console.log(`url = http://${visivel(ENDERECO)}:${PORTA}${raiz}\nbearer_token = ${token}`);
+    console.log(`url = http://${visivel(ENDERECO)}:${PORTA}${raiz}\nbearer_token = ${token}\n# pagina = http://${visivel(PAGINA_ENDERECO)}:${PAGINA_PORTA}`);
   },
   async stato() { console.log(JSON.stringify(await pedir('stato'), null, 2)); },
   token() {

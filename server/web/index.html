@@ -60,7 +60,29 @@
 
   <section class="tela oculto" id="tela-proxmox">
     <h1>Backup</h1>
-    <div class="cartao oculto" id="cartaoComputadores"><h2 data-t>Computadores e serviços</h2><div id="computadores"></div></div>
+    <div id="computadores" class="pilha"></div>
+    <template id="modeloComputador">
+      <div class="cartao">
+        <h2 class="c-nome"></h2>
+        <p class="c-texto pre"></p>
+        <div class="barra c-barra oculto"><i></i></div>
+        <p class="erro-inline c-erro oculto"></p>
+        <div class="acoes"><button class="prim c-avvia" data-t>Fazer backup agora</button><button class="perigo c-ferma oculto" data-t>Parar o backup</button></div>
+        <form class="c-form">
+          <label class="chave"><input type="checkbox" name="attivo"> <span data-t>Backup automático nos dias marcados</span></label>
+          <fieldset class="dias"><legend data-t>Dias</legend><div class="c-dias"></div><button type="button" class="link c-todos" data-t>Todos os dias</button></fieldset>
+          <div class="linha">
+            <label><span data-t>Hora</span><select name="ora"></select></label>
+            <label><span data-t>Dias guardados</span><input type="number" name="g" min="1" max="365" required></label>
+            <label><span data-t>Semanas guardadas</span><input type="number" name="s" min="0" max="520" required></label>
+            <label><span data-t>Meses guardados</span><input type="number" name="m" min="0" max="120" required></label>
+          </div>
+          <p class="dica" data-t>Guarda um backup por dia, por semana e por mês, até esses números. Só vai para o Telegram o que mudou.</p>
+          <button class="sec" data-t>Salvar</button>
+        </form>
+        <details><summary data-t>Pastas incluídas</summary><p class="dica pre c-pastas"></p></details>
+      </div>
+    </template>
     <div class="cartao">
       <h2>Proxmox</h2>
       <p data-t>O Proxmox grava os backups direto no T-Disk, sem passar pelo disco do servidor. Dias, horários, VMs e quantas cópias manter se escolhem no Proxmox, em <b>Datacenter › Backup</b>, com o storage <b>T-Disk</b>. Para restaurar: storage <b>T-Disk › Backups</b>.</p>

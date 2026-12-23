@@ -1,0 +1,44 @@
+#!/usr/bin/python3
+"""Liga este computador à página do T-Disk Server: conta como está o backup e faz o que a página manda."""
+import json, os, re, subprocess, time, urllib.request
+
+E = '/var/lib/tdisk-backup'
+CONF = open('/etc/tdisk-backup/rclone.conf').read()
+PAGINA = re.search(r'^# pagina = (\S+)', CONF, re.M).group(1)
+TOKEN = re.search(r'^bearer_token = (\S+)', CONF, re.M).group(1)
+
+
+def ler(arq):
+    try:
+        with open(arq) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def systemctl(*a):
+    return subprocess.run(['systemctl', *a, 'tdisk-backup'], capture_output=True, text=True).stdout.strip()
+
+
+cartelle = subprocess.run(['bash', '-c', '. /etc/tdisk-backup/config; printf "%s\\n" "${PASTAS[@]}"'], capture_output=True, text=True).stdout.split('\n')
+cartelle = [c for c in cartelle if c]
+erro = None
+while True:
+    corre = systemctl('is-active') in ('active', 'activating', 'deactivating')
+    corpo = {'emCurso': corre, 'progresso': ler('/run/tdisk-backup/progresso') if corre else None, 'cartelle': cartelle, 'ultimo': ler(E + '/ultimo.json')}
+    try:
+        r = urllib.request.Request(PAGINA + '/api/agente', json.dumps(corpo).encode(), {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOKEN})
+        o = json.load(urllib.request.urlopen(r, timeout=20))['data']
+        with open(E + '/tieni', 'w') as f:
+            f.write(' '.join(str(int(x)) for x in o['tieni']) + '\n')
+        if o['fai'] == 'avvia':
+            systemctl('reset-failed')
+            systemctl('start', '--no-block')
+        elif o['fai'] == 'ferma':
+            systemctl('stop', '--no-block')
+        erro = None
+    except (OSError, ValueError, KeyError) as e:
+        if str(e) != erro:
+            erro = str(e)
+            print('página:', e, flush=True)
+    time.sleep(5)

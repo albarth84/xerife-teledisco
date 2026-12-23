@@ -32,5 +32,14 @@ button:focus-visible, .link:focus-visible, a:focus-visible, .log:focus-visible {
   .item { grid-template-columns: 1fr auto; }
   .item .tipo { display: none; }
 }
-.bom { color: var(--verde); }
-.ruim { color: var(--rosa); }
+.pre { white-space: pre-line; overflow-wrap: anywhere; }
+.pilha { display: flex; flex-direction: column; gap: 16px; }
+.pilha:empty { display: none; }
+.c-form { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--borda); padding-top: 14px; }
+.c-form > button { align-self: flex-start; }
+.dias { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dias legend { padding: 0; margin-bottom: 6px; color: var(--suave); font-size: 13px; }
+.dias div { display: flex; flex-wrap: wrap; gap: 8px; }
+.dias label { flex-direction: row; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 9px; background: var(--fundo); color: var(--texto); cursor: pointer; }
+.dias label:has(:checked) { border-color: var(--ciano); background: #22e1ff14; }
+.dias input { width: 16px; height: 16px; margin: 0; accent-color: var(--verde); }

@@ -1,0 +1,14 @@
+[Unit]
+Description=Collega i backup alla pagina di T-Disk Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/tdisk-agente
+Restart=always
+RestartSec=15
+StateDirectory=tdisk-backup
+MemoryMax=100M
+
+[Install]
+WantedBy=multi-user.target

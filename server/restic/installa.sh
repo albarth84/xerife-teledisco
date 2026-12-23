@@ -12,7 +12,10 @@ install -d -m 700 $D; umask 077
 [ -s $D/password ] || head -c 24 /dev/urandom | base64 | tr '+/' '-_' > $D/password
 [ -f $D/config ] || cp "$QUI/config.esempio" $D/config
 if [ -n "${1:-}" ]; then { printf '[tdisk]\ntype = webdav\nvendor = rclone\n'; cat "$1"; } > $D/rclone.conf; fi
-install -m 755 "$QUI/tdisk-backup" /usr/local/bin/tdisk-backup
-install -m 644 "$QUI/tdisk-backup.service" "$QUI/tdisk-backup.timer" /etc/systemd/system/
+install -m 755 "$QUI/tdisk-backup" "$QUI/tdisk-agente" /usr/local/bin/
+install -m 644 "$QUI/tdisk-backup.service" "$QUI/tdisk-agente.service" /etc/systemd/system/
+# versões anteriores usavam um timer
+if [ -f /etc/systemd/system/tdisk-backup.timer ]; then systemctl disable -q --now tdisk-backup.timer; rm /etc/systemd/system/tdisk-backup.timer; fi
 systemctl daemon-reload
+if grep -q '^# pagina = ' $D/rclone.conf 2>/dev/null; then systemctl enable -q tdisk-agente; systemctl restart tdisk-agente; fi
 echo "$(restic version | cut -d' ' -f1,2), $(/usr/local/bin/rclone version | head -1)"

@@ -16,7 +16,9 @@ IOSchedulingClass=idle
 # le foto sono montate in sola lettura per questo servizio
 ProtectSystem=strict
 CacheDirectory=tdisk-backup
-ReadWritePaths=/var/lib /run
+StateDirectory=tdisk-backup
+ReadWritePaths=/run
 ReadOnlyPaths=-/mnt
 PrivateTmp=yes
 TimeoutStartSec=infinity
+SuccessExitStatus=143
