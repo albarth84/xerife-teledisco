@@ -171,7 +171,7 @@ class Backup {
         await this._restic(['unlock']); // travas de processos que já morreram
         this._pare();
         let resumo = null; const naoLidos = [];
-        const r = await this._restic(['backup', '--tag', 'tdisk', '--host', o.nome, '--one-file-system', '--exclude-caches', ...(o.nuvola === false ? ['--exclude-cloud-files'] : []),
+        const r = await this._restic(['backup', '--tag', 'tdisk', '--host', o.nome, ...(WIN ? [] : ['--one-file-system']), '--exclude-caches', ...(o.nuvola === false ? ['--exclude-cloud-files'] : []),
           ...ESCLUDI.map((x) => `--exclude=${x}`), `--exclude=${this.dirDados}`, ...o.pastas.filter((p) => !faltam.includes(p))], { aoLer: (j) => {
           if (j.message_type === 'status') {
             this.progresso = { percento: j.percent_done || 0, fatti: j.bytes_done || 0, totali: j.total_bytes || 0 };
