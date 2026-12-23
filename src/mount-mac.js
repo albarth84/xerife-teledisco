@@ -55,11 +55,7 @@ class Mounter {
 
   hasRclone() { return fs.existsSync(this.rclonePath); }
 
-  /**
-   * forcarNfs: usa o NFS mesmo com FUSE instalado (o hdiutil não cria imagens de disco no FUSE-T).
-   * subpasta: monta só essa pasta da unidade (ex.: "Time Machine").
-   */
-  async mount({ letter, port, token, label, cacheSizeGB, comCache, forcarNfs, subpasta }) {
+  async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     const alvo = letter && path.isAbsolute(letter) ? letter : pontoPadrao();
     if (!this.hasRclone()) throw new Error(t('O rclone não foi encontrado em {p}.', { p: this.rclonePath }));
     await desmontarSobra(alvo);
@@ -70,11 +66,11 @@ class Mounter {
     await fs.promises.mkdir(this.cacheDir, { recursive: true });
     // o rclone cria uma pasta de cache nova a cada montagem: guarda as que já existiam para achar a desta
     this._cacheAntigo = new Set(await fs.promises.readdir(path.join(this.cacheDir, 'vfsMeta')).catch(() => []));
-    const fuse = !forcarNfs && fuseInstalled();
+    const fuse = fuseInstalled();
     // NFS só grava com cache: no "envio direto" usa o modo writes (só o que está sendo copiado vai para o disco)
     const cache = comCache ? 'full' : (fuse ? 'off' : 'writes');
     const args = [
-      fuse ? 'mount' : 'nfsmount', `:webdav:${subpasta || ''}`, alvo,
+      fuse ? 'mount' : 'nfsmount', ':webdav:', alvo,
       `--webdav-url=http://127.0.0.1:${port}/`,
       `--webdav-bearer-token=${token}`,
       '--webdav-vendor=other',
@@ -91,7 +87,7 @@ class Mounter {
       '--transfers=2',
       `--cache-dir=${this.cacheDir}`,
       `--volname=${label || 'T-Disk'}`,
-      // NFS: travas (locks) locais, senão o hdiutil (Time Machine) e apps como o Office não abrem os arquivos
+      // NFS: travas (locks) locais, senão apps como o Office não abrem os arquivos
       // intr + deadtimeout: se o rclone morrer, o macOS desmonta sozinho em vez de travar o Finder e o app
       ...(fuse ? ['--noappledouble', '--noapplexattr'] : ['-o', 'locallocks', '-o', 'intr', '-o', 'deadtimeout=30']),
       '--log-level=NOTICE',
@@ -163,4 +159,4 @@ class Mounter {
 
 async function freeLetters() { return []; }
 
-module.exports = { Mounter, fuseInstalled, freeLetters, pontoPadrao, estaMontado, desmontarSobra };
+module.exports = { Mounter, fuseInstalled, freeLetters, pontoPadrao, estaMontado };

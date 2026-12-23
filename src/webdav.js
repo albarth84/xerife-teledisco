@@ -61,14 +61,15 @@ class DriveServer {
   _lixo(p) { return this.memoria.get(p.toLowerCase()) || null; }
   _lixoEm(dir) { const d = norm(dir); return [...this.memoria.values()].filter((n) => parentOf(n.path) === d && this.index.get(d)); }
 
-  listen(port = 0) {
+  /** host: '127.0.0.1' no app; no T-Disk Server (Proxmox, Immich) a rede local. */
+  listen(port = 0, host = '127.0.0.1') {
     return new Promise((resolve, reject) => {
       this.server = http.createServer((req, res) => this._handle(req, res).catch((e) => this._fail(res, e)));
       this.server.requestTimeout = 0;
       this.server.headersTimeout = 60000;
       this.server.keepAliveTimeout = 30000;
       this.server.on('error', reject);
-      this.server.listen(port, '127.0.0.1', () => { this.port = this.server.address().port; resolve(this.port); });
+      this.server.listen(port, host, () => { this.port = this.server.address().port; resolve(this.port); });
     });
   }
 
@@ -91,6 +92,14 @@ class DriveServer {
   }
   _untrack(t) { this.active.delete(t.id); this.onActivity(); }
 
+  /** Bearer <token> (rclone) ou Basic com o token como senha (curl, davfs2, rclone webdav com usuário). */
+  _autorizado(auth) {
+    const igual = (a) => { const x = Buffer.from(a), y = Buffer.from(this.token); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+    if (auth.startsWith('Bearer ')) return igual(auth.slice(7));
+    if (auth.startsWith('Basic ')) { const d = Buffer.from(auth.slice(6), 'base64').toString(); return igual(d.slice(d.indexOf(':') + 1)); }
+    return false;
+  }
+
   _pathOf(req) {
     const u = new URL(req.url, 'http://x');
     let p;
@@ -99,11 +108,13 @@ class DriveServer {
   }
 
   async _handle(req, res) {
-    if (this.token) {
-      const auth = req.headers.authorization || '';
-      if (auth !== `Bearer ${this.token}`) { res.writeHead(401, { 'WWW-Authenticate': 'Bearer' }); return res.end(); }
+    if (this.token && !this._autorizado(req.headers.authorization || '')) {
+      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="T-Disk"' });
+      return res.end();
     }
     const p = this._pathOf(req);
+    // API do T-Disk Server (ex.: limpeza dos backups do Proxmox); não é um caminho da unidade
+    if (this.ganchos.api && (p === '/.tdisk' || p.startsWith('/.tdisk/'))) return this.ganchos.api(req, res, p.slice('/.tdisk'.length) || '/');
     res.setHeader('DAV', '1,2');
     res.setHeader('MS-Author-Via', 'DAV');
     if (ehLixoMac(p) && req.method !== 'OPTIONS') return this._handleLixo(req, res, p);

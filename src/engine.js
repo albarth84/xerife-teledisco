@@ -71,8 +71,6 @@ class Engine {
     this._backingUp = false;
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
     this.pastas = new Pastas(this);
-    // Mac: backup do Time Machine numa imagem de disco dentro da unidade
-    if (MAC) this.timeMachine = new (require('./timemachine-mac').TimeMachine)({ unidade: () => this.mounter.letter, servidor: () => ({ port: this.server.port, token: this.token }), rclonePath: this.mounter.rclonePath, dirDados: dataDir, config: this.config, saveConfig: (c) => this.saveConfig(c), log: this.log });
   }
 
   /** Onde ficam os caches (padrão: pasta de dados; a pessoa pode escolher outro disco em Opções). */
@@ -114,7 +112,6 @@ class Engine {
       sync: this._syncInfo(),
       previas: this.tg && this.tg.previas ? this.tg.previas.info() : null,
       miniaturas: { ...this.miniaturas.info(), ligado: this.config.miniaturas !== false },
-      timeMachine: this.timeMachine ? this.timeMachine.info() : null,
     };
   }
 
@@ -233,7 +230,7 @@ class Engine {
       const r = await this.tg.qrLogin(async (url, expires) => {
         if (cancel.cancelled) return;
         const dataUrl = await QRCode.toDataURL(url, { margin: 1, width: 320, color: { dark: '#04121a', light: '#ffffff' } });
-        this.qr = { dataUrl, expires };
+        this.qr = { dataUrl, expires, url }; // url: o T-Disk Server desenha o QR no terminal
         this._emit();
       }, cancel);
       this.qr = null;
@@ -567,13 +564,15 @@ class Engine {
 
   async _startServer() {
     if (this.server) return;
-    this.token = crypto.randomBytes(24).toString('hex');
+    // T-Disk Server: porta, endereço e token fixos (os scripts do Proxmox/Immich usam sempre os mesmos)
+    const o = this.opcoesServidor || {};
+    this.token = o.token || crypto.randomBytes(24).toString('hex');
     const pa = this.pastas;
     this.server = new DriveServer({
       index: this.index, storage: this.tg, token: this.token, log: this.log, onActivity: () => this._emit(),
-      ganchos: { chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
+      ganchos: { api: o.api, chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
     });
-    await this.server.listen(0);
+    await this.server.listen(o.port || 0, o.host);
     this.log(t('Servidor local pronto na porta'), this.server.port);
   }
 
@@ -594,9 +593,6 @@ class Engine {
     this._limparDisco(r.mode === 'nfs' || (r.mode === 'rclone' && this.config.modoEnvio === 'cache'));
     const modo = r.mode === 'rclone' ? t('modo completo') : r.mode === 'nfs' ? t('modo NFS') : t('modo nativo');
     this.log(MAC ? t('Unidade montada em {a} ({b}).', { a: r.letter, b: modo }) : t('Unidade {a}: montada ({b}).', { a: r.letter, b: modo }));
-    if (this.timeMachine && this.config.timeMachine && this.config.timeMachine.ligado) {
-      this.timeMachine.anexar().then((v) => { this.log(t('Disco do Time Machine montado em {p}.', { p: v })); this._emit(); }).catch((e) => this.log(e.message));
-    }
     this._emit();
     return this.state();
   }
@@ -623,15 +619,12 @@ class Engine {
 
   async unmount() {
     this.miniaturas.parar();
-    if (this.timeMachine) await this.timeMachine.desanexar();
     await this.mounter.unmount();
     if (this.status === 'montado') this.status = 'conectado';
     this.log(t('Unidade desmontada.'));
     this._emit();
   }
 
-  async ativarTimeMachine(tamanhoGB) { try { return await this.timeMachine.ativar(tamanhoGB); } finally { this._emit(); } }
-  async desativarTimeMachine() { try { return await this.timeMachine.desativar(); } finally { this._emit(); } }
 
   async limparPrevias() {
     if (this.tg && this.tg.previas) await this.tg.previas.limpar();
@@ -746,7 +739,6 @@ class Engine {
   async shutdown() {
     this._pararTimers();
     this.miniaturas.parar();
-    if (this.timeMachine) await this.timeMachine.desanexar().catch(() => {});
     await this.mounter.unmount().catch(() => {});
     if (this.index.rev && this._backupTimer) { clearTimeout(this._backupTimer); this._backupTimer = null; await this.backupNow().catch(() => {}); }
     try { this.index.saveNow(); } catch {}
