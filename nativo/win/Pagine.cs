@@ -43,7 +43,7 @@ public sealed class PaginaUnita : Pagina {
     public PaginaUnita() {
         monta = U.Azione(T("Monta unità"), () => M.Fai("montar", null, lettera.SelectedItem as string), true); smonta = U.Azione(T("Smonta"), () => M.Fai("desmontar")); apri = U.Azione(T("Apri in Esplora file"), () => { M.ApriUnita(); return Task.CompletedTask; }, true);
         winfsp = U.Scheda(null, U.Dica(T("Manca il componente <b>WinFsp</b>: senza, l'unità accetta solo file fino a 50 MB. È già incluso in T-Disk, basta installarlo (Windows chiederà il permesso).")), U.Azione(T("Installa WinFsp"), () => M.Fai("instalarWinfsp"), true));
-        v = U.Pagina(T("Unità"), U.Scheda("T-Disk", stato, U.Voce(T("Lettera"), lettera), U.Riga(apri, monta, smonta)), winfsp, U.Scheda(null, U.Voce(T("file"), file), U.Voce(T("cartelle"), cart), U.Voce(T("su Telegram"), dim), U.Voce(T("modalità"), modo)), U.Scheda(T("Trasferimenti"), tr));
+        v = U.Pagina(T("Unità"), U.Scheda("T-Disk", stato, U.Voce(T("Lettera"), lettera), U.Riga(apri, monta, smonta)), winfsp, tr, U.Scheda(null, U.Voce(T("file"), file), U.Voce(T("cartelle"), cart), U.Voce(T("su Telegram"), dim), U.Voce(T("modalità"), modo)));
     }
     public override void Aggiorna() {
         var e = M.Stato; var m = e.V("mounted");
@@ -53,9 +53,28 @@ public sealed class PaginaUnita : Pagina {
         if (!l.SequenceEqual(lettera.Items.Cast<string>())) { var s = lettera.SelectedItem as string ?? e.S("letter"); lettera.Items.Clear(); foreach (var x in l) lettera.Items.Add(x); lettera.SelectedItem = l.Contains(s) ? s : l.LastOrDefault(); }
         if (M.Montata) lettera.SelectedItem = m.S("letter");
         file.Text = M.Num(e.V("stats").D("files")); cart.Text = M.Num(e.V("stats").D("dirs")); dim.Text = M.Dim(e.V("stats").D("bytes")); modo.Text = M.Montata ? T("Completa") : "—";
-        tr.Children.Clear(); var a = e.L("activity").ToList();
-        if (a.Count == 0) tr.Children.Add(U.Dica(T("Nessun trasferimento in corso.")));
-        foreach (var x in a) tr.Children.Add(U.Pila(U.Voce((x.S("type") == "baixando" ? "↓ " : "↑ ") + x.S("name"), U.Testo(M.Dim(x.D("done")) + (x.D("total") > 0 ? " / " + M.Dim(x.D("total")) : ""))), new ProgressBar { Height = 4, Maximum = Math.Max(1, x.D("total")), Value = x.D("done"), IsIndeterminate = x.D("total") <= 0, Margin = new(0, 2, 0, 8) }));
+        // si ridisegna solo ciò che cambia, così l'elenco della coda aperto non si richiude
+        var t = e.V("trasferimenti"); var pc = new[] { t.V("qui") }.Concat(t.L("altri")).ToList();
+        while (tr.Children.Count > pc.Count) tr.Children.RemoveAt(tr.Children.Count - 1);
+        while (tr.Children.Count < pc.Count) tr.Children.Add(new SchedaComputer());
+        for (var i = 0; i < pc.Count; i++) ((SchedaComputer)tr.Children[i]).Mostra(pc[i], i == 0);
+    }
+}
+
+/// <summary>Cosa sta trasferendo un computer e cosa ha in coda.</summary>
+public sealed class SchedaComputer : ContentControl {
+    static Motore M => Motore.Io; readonly TextBlock nome = new() { FontSize = 15, FontWeight = FontWeights.SemiBold }; readonly StackPanel corso = new(), lista = new(); readonly Expander coda; string chiave = "";
+    public SchedaComputer() { coda = new Expander { Content = lista }; Content = U.Scheda(null, nome, corso, coda); }
+    public void Mostra(JsonNode? c, bool io) {
+        nome.Text = io ? M.T("Questo computer: {n}", ("n", c.S("nome"))) : c.S("nome"); corso.Children.Clear(); var a = c.L("corso").ToList(); var n = c.I("codaN");
+        if (a.Count == 0 && n == 0) corso.Children.Add(U.Dica(M.T("Nessun trasferimento in corso.")));
+        foreach (var x in a) {
+            double sec = (DateTime.Now - x.Data("da")).TotalSeconds, vel = sec > 3 ? x.D("fatto") / sec : 0, resta = vel > 0 && x.D("totale") > 0 ? (x.D("totale") - x.D("fatto")) / vel : 0;
+            corso.Children.Add(U.Pila(U.Voce((x.S("tipo") == "baixando" ? "↓ " + M.T("Download") : "↑ " + M.T("Caricamento")) + ": " + x.S("nome"), U.Testo(M.Dim(x.D("fatto")) + (x.D("totale") > 0 ? " / " + M.Dim(x.D("totale")) : ""))), new ProgressBar { Height = 4, Maximum = Math.Max(1, x.D("totale")), Value = x.D("fatto"), IsIndeterminate = x.D("totale") <= 0, Margin = new(0, 2, 0, 0) }, vel > 0 ? U.Dica(M.Dim(vel) + "/s" + (resta > 60 ? " · " + M.Durata(resta) : "")) : null));
+        }
+        coda.Vedi(n > 0); coda.Header = M.T("In coda: {n} file, {s}", ("n", M.Num(n)), ("s", M.Dim(c.D("codaByte"))));
+        var k = c.V("coda")?.ToJsonString() ?? ""; if (k == chiave) return; chiave = k; lista.Children.Clear(); var l = c.L("coda").ToList();
+        foreach (var x in l) lista.Children.Add(U.Voce(x.S("nome"), U.Testo(M.Dim(x.D("s"))))); if (n > l.Count) lista.Children.Add(U.Dica(M.T("e altri {n}", ("n", M.Num(n - l.Count)))));
     }
 }
 

@@ -94,9 +94,9 @@ class DriveServer {
     res.end(String(e.message || e));
   }
 
-  _track(type, name, total) {
+  _track(type, name, total, p) {
     const id = crypto.randomBytes(4).toString('hex');
-    const t = { id, type, name, done: 0, total, started: Date.now() };
+    const t = { id, type, name, p, done: 0, total, started: Date.now() };
     this.active.set(id, t);
     this.onActivity();
     return t;
@@ -301,7 +301,7 @@ class DriveServer {
     res.writeHead(status, headers);
     if (req.method === 'HEAD' || size === 0) return res.end();
 
-    const t = this._track('baixando', baseOf(node.path), end - start + 1);
+    const t = this._track('baixando', baseOf(node.path), end - start + 1, node.path);
     let aborted = false;
     res.on('close', () => { aborted = true; });
     try {
@@ -343,7 +343,7 @@ class DriveServer {
     const nPartes = total !== null ? Math.max(1, Math.ceil(total / PART_SIZE)) : null;
     const chave = this.ganchos.chaveCifra ? this.ganchos.chaveCifra() : null;
     const parts = [];
-    const t = this._track('enviando', name, total || 0);
+    const t = this._track('enviando', name, total || 0, p);
     let ref = null, envio = null, noEnvio = 0, enviadoAntes = 0;
     try {
       ref = this.ganchos.canalPara ? await this.ganchos.canalPara(p) : null;

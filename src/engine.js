@@ -10,6 +10,7 @@ const { Mounter, winfspInstalled, fuseInstalled, freeLetters, limparCacheAntigo 
 const { lerChaveEmbutida } = require('./chave-api');
 const QRCode = require('qrcode');
 const { importarConversas, mesclarIndices } = require('./sync');
+const { Attivita } = require('./attivita');
 const { Cestino } = require('./cestino');
 const { Pastas } = require('./pastas');
 const { Miniaturas } = require('./miniaturas');
@@ -72,6 +73,7 @@ class Engine {
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
     this.pastas = new Pastas(this);
     this.cestino = new Cestino(this);
+    this.attivita = new Attivita({ engine: this, coda: () => (this.codaInvii ? this.codaInvii() : []) });
   }
 
   /** Onde ficam os caches (padrão: pasta de dados; a pessoa pode escolher outro disco em Opções). */
@@ -109,6 +111,7 @@ class Engine {
       rclone: this.mounter.hasRclone(),
       stats: s,
       cestino: this.cestino.info(),
+      trasferimenti: this.attivita.tutti(),
       activity: this._atividadeVisivel(),
       log: this.logLines.slice(-80),
       dataDir: this.dataDir,
@@ -520,6 +523,7 @@ class Engine {
   }
 
   _iniciarTimers() {
+    this.attivita.iniciar();
     this._pararTimers();
     this._parando = false;
     // outro computador salvou o índice: o Telegram avisa na hora; a busca a cada 20 s é só a reserva
@@ -570,6 +574,7 @@ class Engine {
   async apagarOrfas(partes) { if (this.server && partes && partes.length) await this.server._deleteOrphans(partes); }
 
   _pararTimers() {
+    this.attivita.parar();
     this._parando = true;
     if (this._pararAvisoIndice) { this._pararAvisoIndice(); this._pararAvisoIndice = null; }
     clearInterval(this._tBusca); clearInterval(this._tSync); clearTimeout(this._tSync1); clearInterval(this._tPastas); clearTimeout(this._tPastas1);

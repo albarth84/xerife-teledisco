@@ -62,7 +62,7 @@ public sealed partial class Navigatore : Window {
         var ic = new FrameworkElementFactory(typeof(TextBlock)); ic.SetBinding(TextBlock.TextProperty, new Binding("Simbolo")); ic.SetValue(TextBlock.FontFamilyProperty, U.Simboli); ic.SetValue(MarginProperty, new Thickness(0, 2, 8, 0)); var tx = new FrameworkElementFactory(typeof(TextBlock)); tx.SetBinding(TextBlock.TextProperty, new Binding("Nome")); nome.AppendChild(ic); nome.AppendChild(tx);
         g.Columns.Add(new() { Header = T("Nome"), Width = 480, CellTemplate = new DataTemplate { VisualTree = nome } }); g.Columns.Add(new() { Header = T("Dimensione"), Width = 110, DisplayMemberBinding = new Binding("Dim") }); g.Columns.Add(new() { Header = T("Data"), Width = 170, DisplayMemberBinding = new Binding("Data") }); lista.View = g;
         lista.MouseDoubleClick += (_, _) => Apri(); lista.KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { Apri(); e.Handled = true; } }; cerca.KeyDown += (_, e) => { if (e.Key == Key.Enter) Cerca(); }; versione.SelectionChanged += (_, _) => Vai(null);
-        var alto = U.Pila(U.Riga(versione, cerca, U.Azione(T("Cerca"), Cerca)), briciole); var basso = U.Pila(U.Dica(T("Doppio clic apre la cartella o mostra il file. Ciò che esiste già nella destinazione non viene sovrascritto.")), U.Riga(U.Azione(T("Ripristina i selezionati..."), Ripristina, true), U.Azione(T("Chiudi"), () => { Close(); return Task.CompletedTask; }))); basso.Margin = new(0, 10, 0, 0);
+        var alto = U.Pila(U.Riga(versione, cerca, U.Azione(T("Cerca"), Cerca)), briciole); var basso = U.Pila(U.Dica(T("Doppio clic apre la cartella o mostra il file.")), U.Riga(U.Azione(T("Ripristina i selezionati..."), Ripristina, true), U.Azione(T("Chiudi"), () => { Close(); return Task.CompletedTask; }))); basso.Margin = new(0, 10, 0, 0);
         var d = new DockPanel { Margin = new(18) }; DockPanel.SetDock(alto, Dock.Top); DockPanel.SetDock(bar, Dock.Top); DockPanel.SetDock(basso, Dock.Bottom); d.Children.Add(alto); d.Children.Add(bar); d.Children.Add(basso); d.Children.Add(lista); Content = d; _ = Carica();
     }
     async Task Carica() {
@@ -90,6 +90,7 @@ public sealed partial class Navigatore : Window {
     }
     async Task Ripristina() {
         var g = lista.SelectedItems.Cast<Voce>().GroupBy(x => x.Id[..x.Id.LastIndexOf('/')] is "" ? "/" : x.Id[..x.Id.LastIndexOf('/')]).Select(x => (JsonNode?)new JsonArray(x.Key, new JsonArray([.. x.Select(y => (JsonNode?)y.Id[(y.Id.LastIndexOf('/') + 1)..])]))).ToArray(); if (g.Length == 0) return;
-        bar.Vedi(true); var r = await M.Fai("bkRestaurar", null, Id, new JsonArray(g)); bar.Vedi(false); if (r.Dati != null) { M.Mostra(T("Ripristino completato: {n} file in {p}.", ("n", M.Num(r.Dati.D("arquivos"))), ("p", r.Dati.S("destino")))); Motore.Apri(r.Dati.S("destino")); }
+        var dove = Dialogo.Scegli(T("Dove vuoi ripristinare gli elementi selezionati?"), "", T("Nella posizione originale"), T("Scegli una cartella...")); if (dove < 0) return;
+        bar.Vedi(true); var r = await M.Fai("bkRestaurar", null, Id, new JsonArray(g), dove == 0 ? "originale" : "scegli"); bar.Vedi(false); if (r.Dati != null) { M.Mostra(T("Ripristino completato: {n} file in {p}.", ("n", M.Num(r.Dati.D("arquivos"))), ("p", r.Dati.S("destino")))); Motore.Apri(r.Dati.S("destino")); }
     }
 }

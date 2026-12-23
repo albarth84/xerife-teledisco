@@ -24,7 +24,7 @@ struct MenuBarra: View {
             Button(t("Apri l'unità nel Finder")) { m.abrirUnidade() }
             Button(t("Smonta")) { Task { await m.fazer("desmontar") } }
         } else { Button(t("Monta unità")) { Task { await m.fazer("montar") } }.disabled(!m.conectado) }
-        if let a = m.e["activity"].lista.first { Text("\(t(a["type"].s)): \(a["name"].s)") }
+        ForEach(Array(m.e["trasferimenti"]["qui"]["corso"].lista.prefix(3).enumerated()), id: \.offset) { _, a in Text("\(a["tipo"].s == "baixando" ? "↓" : "↑") \(a["nome"].s)") }
         Divider()
         Button(t("Esci")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }

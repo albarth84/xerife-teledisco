@@ -7,6 +7,8 @@ const { t } = require('./i18n');
 const WIN = process.platform === 'win32';
 const validarId = (id) => { if (!/^[a-f0-9]{64}$/.test(id)) throw new Error(t('Valore non valido.')); };
 const item = (j) => ({ nome: j.name, caminho: j.path, dir: j.type === 'dir', tam: j.size || 0, data: Date.parse(j.mtime) || 0 });
+// Windows mette in Documenti dei rimandi nascosti a Immagini, Musica e Video: non sono cartelle e nel backup sono vuoti
+const vero = (j) => j.type === 'dir' || j.type === 'file' || (j.type === 'symlink' && !/^\/[A-Z]\//.test(j.path));
 const porNome = (a, b) => (a.dir === b.dir ? a.nome.localeCompare(b.nome, undefined, { numeric: true }) : a.dir ? -1 : 1);
 
 class Restic {
@@ -68,7 +70,7 @@ class Restic {
   async listar(id, pasta) {
     validarId(id);
     const itens = [];
-    await this.certo(['ls', '--no-lock', id, pasta], { consulta: true, aoLer: (j) => { if (j.struct_type === 'node' && j.path !== pasta && path.posix.dirname(j.path) === pasta) itens.push(item(j)); } });
+    await this.certo(['ls', '--no-lock', id, pasta], { consulta: true, aoLer: (j) => { if (j.struct_type === 'node' && vero(j) && j.path !== pasta && path.posix.dirname(j.path) === pasta) itens.push(item(j)); } });
     return itens.sort(porNome);
   }
   /** Procura por parte do nome em todo o backup (até 500 resultados). */
@@ -77,7 +79,7 @@ class Restic {
     const q = String(texto || '').trim().slice(0, 100);
     if (q.length < 2) throw new Error(t('Scrivi almeno 2 lettere.'));
     const r = await this.certo(['find', '--no-lock', '--ignore-case', '--snapshot', id, '--', `*${q.replace(/[\\*?[\]]/g, WIN ? '?' : '\\$&')}*`], { consulta: true });
-    const achados = JSON.parse(r.saida || '[]').flatMap((s) => s.matches || []);
+    const achados = JSON.parse(r.saida || '[]').flatMap((s) => s.matches || []).filter(vero);
     return { itens: achados.slice(0, 500).map((j) => item({ ...j, name: path.posix.basename(j.path) })).sort(porNome), total: achados.length };
   }
   /** Processo que escreve no stdout um arquivo do backup (pasta = .zip). */
@@ -87,4 +89,7 @@ class Restic {
   }
 }
 
-module.exports = { Restic, validarId };
+/** Percorso del backup su questo computer: /C/Foto è C:\Foto. */
+const suDisco = (p) => (WIN ? p.replace(/^\/([A-Za-z])(?=\/|$)/, '$1:').replace(/\//g, '\\').replace(/^([A-Za-z]:)$/, '$1\\') : p);
+
+module.exports = { Restic, validarId, suDisco };

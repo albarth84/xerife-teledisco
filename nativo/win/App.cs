@@ -111,6 +111,16 @@ public sealed class Finestra : Window {
 
 public abstract class Pagina { protected static Motore M => Motore.Io; public abstract FrameworkElement Vista { get; } public abstract void Aggiorna(); protected static string T(string k, params (string, object)[] v) => M.T(k, v); }
 
+/// <summary>Domanda con pulsanti dal nome chiaro. Restituisce l'indice scelto, -1 se si annulla.</summary>
+public static class Dialogo {
+    public static int Scegli(string titolo, string testo, params string[] scelte) {
+        var r = -1; var w = new Window { Title = "T-Disk", SizeToContent = SizeToContent.WidthAndHeight, MaxWidth = 560, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.IsActive) ?? Application.Current.MainWindow };
+        var b = scelte.Select((s, i) => U.Azione(s, () => { r = i; w.Close(); return Task.CompletedTask; }, i == 0)).Append(U.Azione(Motore.Io.T("Annulla"), () => { w.Close(); return Task.CompletedTask; })).ToArray();
+        w.Content = new Border { Padding = new(24), Child = U.Pila(new TextBlock { Text = titolo, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }, testo == "" ? null : U.Dica(testo), U.Riga(b)) };
+        w.ShowDialog(); return r;
+    }
+}
+
 /// <summary>Mattoni delle schermate.</summary>
 public static class U {
     public static readonly FontFamily Simboli = new("Segoe Fluent Icons, Segoe MDL2 Assets");

@@ -7,6 +7,10 @@ const unita = WIN ? 'T' : '/Users/alberto/T-Disk';
 const stato = {
   status: 'conectado', idioma: 'it', user: { name: 'Alberto C' }, stats: { files: 18432, dirs: 211, bytes: 3.4e11 }, mounted: { letter: unita, mode: 'rclone' }, letter: 'T', freeLetters: ['S', 'U', 'V'], pontoMontagem: unita, winfsp: true, pastaCache: casa, dataDir: casa,
   activity: [{ type: 'enviando', name: 'Video vacanze.mov', done: 1.2e9, total: 4.1e9 }], log: ['[14:00:00] Connesso come Alberto C', '[14:00:01] Unità montata'], cifra: { existe: true, ligado: true, desbloqueada: true },
+  trasferimenti: {
+    qui: { nome: 'Computer di prova', corso: [{ tipo: 'enviando', nome: 'Video vacanze.mov', fatto: 1.2e9, totale: 4.1e9, da: h - 2e5 }, { tipo: 'baixando', nome: 'Foto estate.zip', fatto: 3e8, totale: 9e8, da: h - 6e4 }, { tipo: 'enviando', nome: 'Backup di Computer di prova', fatto: 9.9e9, totale: 24.1e9, da: h - 2e6 }], codaN: 14, codaByte: 8.4e9, coda: [{ nome: 'Matrimonio.mp4', s: 6.1e9 }, { nome: 'Progetto.zip', s: 1.1e9 }] },
+    altri: [{ nome: 'T-Disk Server', corso: [{ tipo: 'enviando', nome: 'vzdump-qemu-101.vma.zst', fatto: 3.1e9, totale: 0, da: h - 6e5 }], codaN: 0, codaByte: 0, coda: [] }],
+  },
   cestino: { file: 12, byte: 5.2e8, cartelle: 1 },
   sync: { modo: 'intervalo', intervaloMin: 15, horario: '03:00', auto: true, marcadas: 2, ultimo: h, pastas: [{ path: '/Foto', title: 'Foto', arquivos: 7, chave: 'f' }] },
   atualizacao: { versao: require('../package.json').version, ultima: h },

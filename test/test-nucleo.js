@@ -29,7 +29,7 @@ const { lerCache } = require('../src/nuvem');
 
   const meta = path.join(tmp, 'c', 'vfsMeta', 'm1', 'Foto'); fs.mkdirSync(meta, { recursive: true });
   for (const [n, j] of [['inteiro.jpg', { Size: 10, Rs: [{ Pos: 0, Size: 10 }] }], ['parte.jpg', { Size: 10, Rs: [{ Pos: 0, Size: 5 }] }], ['novo.jpg', { Size: 10, Rs: [{ Pos: 0, Size: 10 }], Dirty: true }]]) fs.writeFileSync(path.join(meta, n), JSON.stringify(j));
-  assert.deepStrictEqual(await lerCache(path.join(tmp, 'c')), { locais: ['Foto/inteiro.jpg'], enviando: ['Foto/novo.jpg'] });
+  assert.deepStrictEqual(await lerCache(path.join(tmp, 'c')), { locais: ['Foto/inteiro.jpg'], enviando: ['Foto/novo.jpg'], coda: [{ p: 'Foto/novo.jpg', s: 10 }] });
   console.log('OK: situação dos arquivos (nuvem, local, enviando)');
 
   const dados = path.join(tmp, 'dados'), p = spawn(process.execPath, [path.join(__dirname, '..', 'nativo', 'nucleo.js')], { stdio: ['pipe', 'pipe', 'inherit'] });

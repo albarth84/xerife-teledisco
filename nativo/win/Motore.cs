@@ -108,6 +108,10 @@ public sealed class Motore {
     }
     void Rispondi(JsonNode j) {
         var o = (j.V("a") as JsonArray)?[0];
+        if (j.S("m") == "conflitto") {
+            var r = Dialogo.Scegli(T("{n} elementi esistono già nella destinazione", ("n", o.I("n"))), string.Join("\n", o.L("nomi").Select(x => x.Testo())), T("Mantieni entrambi"), T("Sostituisci"));
+            Scrivi(new JsonObject { ["resposta"] = j.I("pede"), ["data"] = r switch { 0 => "entrambi", 1 => "sostituisci", _ => null } }); return;
+        }
         var d = new Microsoft.Win32.OpenFolderDialog { Title = o.C("mensagem") ? o.S("mensagem") : o.S("titulo"), Multiselect = o.B("varias") };
         if (o.C("inicio") && Directory.Exists(o.S("inicio"))) d.InitialDirectory = o.S("inicio");
         var ok = d.ShowDialog(Application.Current.MainWindow) == true;
@@ -154,6 +158,7 @@ public sealed class Motore {
         string[] u = ["B", "KB", "MB", "GB", "TB", "PB"]; var i = Math.Min((int)(Math.Log(b) / Math.Log(1024)), 5);
         return (b / Math.Pow(1024, i)).ToString(i == 0 ? "N0" : "N1", Cultura) + " " + u[i];
     }
+    public string Durata(double s) { var x = (int)(s / 60); return x < 60 ? T("{m} min rimanenti", ("m", x)) : T("{h} h {m} min rimanenti", ("h", x / 60), ("m", x % 60)); }
     public bool Collegato => Stato.S("status") is "conectado" or "montado";
     public bool Montata => Stato.C("mounted");
     public void ApriUnita() { if (Montata) Apri(Stato.V("mounted").S("letter") + ":\\"); }

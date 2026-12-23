@@ -131,7 +131,16 @@ struct Aviso: Identifiable, Equatable { let id = UUID(); let texto: String; let 
     }
 
     private func responder(_ j: J) {
-        let o = j["a"][0], p = NSOpenPanel()
+        let o = j["a"][0]
+        if j["pede"].tem, j["m"].s == "conflitto" {
+            let a = NSAlert(); a.messageText = t("{n} elementi esistono già nella destinazione", ["n": o["n"].i])
+            a.informativeText = o["nomi"].lista.map(\.s).joined(separator: "\n") + (o["n"].i > 5 ? "\n…" : "")
+            a.addButton(withTitle: t("Mantieni entrambi")); a.addButton(withTitle: t("Sostituisci")).hasDestructiveAction = true; a.addButton(withTitle: t("Annulla"))
+            NSApp.activate(ignoringOtherApps: true)
+            let r = a.runModal()
+            escrever(["resposta": j["pede"].i, "data": r == .alertFirstButtonReturn ? "entrambi" as Any : r == .alertSecondButtonReturn ? "sostituisci" as Any : NSNull()]); return
+        }
+        let p = NSOpenPanel()
         p.canChooseDirectories = true; p.canChooseFiles = false
         p.allowsMultipleSelection = o["varias"].b; p.canCreateDirectories = o["criar"].b
         p.message = o["mensagem"].tem ? o["mensagem"].s : o["titulo"].s
@@ -154,6 +163,7 @@ struct Aviso: Identifiable, Equatable { let id = UUID(); let texto: String; let 
         let u = ["B", "KB", "MB", "GB", "TB", "PB"], i = min(Int(log(b) / log(1024)), 5)
         return (b / pow(1024, Double(i))).formatted(.number.precision(.fractionLength(i == 0 ? 0 : 1)).locale(local)) + " " + u[i]
     }
+    func durata(_ s: Double) -> String { let x = Int(s / 60); return x < 60 ? t("{m} min rimanenti", ["m": x]) : t("{h} h {m} min rimanenti", ["h": x / 60, "m": x % 60]) }
     func num(_ n: Int) -> String { n.formatted(.number.locale(local)) }
 
     var conectado: Bool { ["conectado", "montado"].contains(e["status"].s) }

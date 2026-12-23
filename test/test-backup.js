@@ -54,6 +54,14 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!WIN) assert.ok(!fs.existsSync(path.join(dest, 'foto 1 è.bin')), 'só o que foi escolhido');
   fs.writeFileSync(path.join(dest, 'Sub', 'conta.txt'), 'meu'); await bk.restaurar(vs[0].id, raiz, ['Sub'], dest);
   assert.strictEqual(fs.readFileSync(path.join(dest, 'Sub', 'conta.txt'), 'utf8'), 'meu', 'não sobrescreve');
+  // posizione originale: il file cambiato si può sostituire o tenere accanto a quello del backup
+  assert.strictEqual(path.resolve(bk.origine(raiz)), path.resolve(docs));
+  fs.writeFileSync(foto, 'rovinato'); fs.rmSync(path.join(docs, 'foto 1 è.bin'));
+  assert.deepStrictEqual(bk.esistenti(['foto [1] è.bin', 'foto 1 è.bin'], docs), ['foto [1] è.bin']);
+  await bk.restaurar(vs[0].id, raiz, ['foto [1] è.bin', 'foto 1 è.bin'], bk.origine(raiz), 'entrambi');
+  assert.strictEqual(fs.readFileSync(foto, 'utf8'), 'rovinato'); const accanto = fs.readdirSync(docs).filter((n) => /^foto \[1\] è \(\d{4}-.*\)\.bin$/.test(n.normalize('NFC'))); assert.strictEqual(accanto.length, 1);
+  assert.ok(fs.readFileSync(path.join(docs, accanto[0])).equals(original)); assert.strictEqual(fs.readFileSync(path.join(docs, 'foto 1 è.bin'), 'utf8'), 'outro'); assert.ok(!fs.readdirSync(docs).some((n) => n.startsWith('.t-disk')));
+  await bk.restaurar(vs[0].id, raiz, ['foto [1] è.bin'], bk.origine(raiz), 'sostituisci'); assert.ok(fs.readFileSync(foto).equals(original)); fs.rmSync(path.join(docs, accanto[0]));
   console.log('OK: versões, navegação e restauração');
 
   // reinstalou o app: a mesma senha reabre, outra não

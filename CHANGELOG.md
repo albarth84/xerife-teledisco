@@ -4,6 +4,9 @@
 - **App nativa per Mac** (Swift), senza Electron: più leggera, con simboli nel Finder per i file su Telegram, sul Mac o in caricamento.
 - **App nativa per Windows** (C#), senza Electron, con installer e versione portatile.
 - Mac: nella barra laterale del Finder l'unità può comparire come **T-Disk** invece di "fuse-t".
+- **Trasferimenti di tutti i computer**: si vede cosa sta caricando ognuno, a che velocità e cosa ha in coda.
+- Ripristino dal backup: si sceglie tra **posizione originale** e un'altra cartella. Se il file esiste già si può sostituire o tenere entrambi.
+- Windows: nei backup non compaiono più i finti Immagini, Musica e Video dentro Documenti.
 - Backup: non si può più scegliere l'intero disco, che su Mac salvava il sistema ma non i documenti.
 - **Cestino**: ciò che elimini dall'unità resta nell'app per 30 giorni. Si può sfogliare, ripristinare (anche un solo file) o svuotare; dopo 30 giorni si cancella da solo. La cancellazione definitiva vale anche per Telegram, canali compresi.
 - **Italiano come lingua principale.** Il portoghese non c'è più; resta l'inglese come seconda lingua.

@@ -112,7 +112,7 @@ struct Navegador: View {
     @State private var versoes: [J] = []; @State private var versao = ""
     @State private var pasta: String?; @State private var itens: [Item] = []; @State private var sel: Set<String> = []
     @State private var busca = ""; @State private var resultado: String?
-    @State private var lendo = false; @State private var previa: URL?; @State private var vez = 0
+    @State private var lendo = false; @State private var previa: URL?; @State private var vez = 0; @State private var chiedi = false
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -133,15 +133,20 @@ struct Navegador: View {
             }
             .contextMenu(forSelectionType: String.self) { ids in
                 if ids.count == 1, let x = itens.first(where: { $0.id == ids.first }), !x.dir { Button(t("Visualizzazione rapida")) { Task { await ver(x) } } }
-                Button(t("Ripristina...")) { Task { await restaurar(ids) } }
+                Button(t("Ripristina nella posizione originale")) { Task { await restaurar(ids, "originale") } }
+                Button(t("Ripristina in un'altra cartella...")) { Task { await restaurar(ids, "scegli") } }
             } primaryAction: { ids in if let x = itens.first(where: { $0.id == ids.first }) { if x.dir { ir(x.id) } else { Task { await ver(x) } } } }
             .onKeyPress(.space) { if let x = itens.first(where: { $0.id == sel.first }), sel.count == 1, !x.dir { Task { await ver(x) }; return .handled }; return .ignored }
             .quickLookPreview($previa)
             HStack {
-                Text(t("Doppio clic apre la cartella o mostra il file. Ciò che esiste già nella destinazione non viene sovrascritto.")).font(.caption).foregroundStyle(.secondary)
+                Text(t("Doppio clic apre la cartella o mostra il file.")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(t("Chiudi")) { fechar() }.keyboardShortcut(.cancelAction)
-                Acao(t("Ripristina i selezionati..."), destaque: true) { await restaurar(sel) }.disabled(sel.isEmpty)
+                Button(t("Ripristina i selezionati...")) { chiedi = true }.buttonStyle(.borderedProminent).disabled(sel.isEmpty)
+                    .confirmationDialog(t("Dove vuoi ripristinare gli elementi selezionati?"), isPresented: $chiedi) {
+                        Button(t("Nella posizione originale")) { Task { await restaurar(sel, "originale") } }
+                        Button(t("Scegli una cartella...")) { Task { await restaurar(sel, "scegli") } }
+                    }
             }.padding(12)
         }
         .frame(minWidth: 820, minHeight: 540)
@@ -180,10 +185,10 @@ struct Navegador: View {
         lendo = true; defer { lendo = false }
         if let r = await m.fazer("bkPrevia", versao, x.id, x.tam) { previa = URL(fileURLWithPath: r.s) }
     }
-    func restaurar(_ ids: Set<String>) async {
+    func restaurar(_ ids: Set<String>, _ dove: String) async {
         var g: [String: [String]] = [:] // o restic restaura por pasta
         for c in ids { let u = c as NSString; g[u.deletingLastPathComponent, default: []].append(u.lastPathComponent) }
-        if let r = await m.fazer("bkRestaurar", versao, g.map { [$0.key, $0.value] as [Any] }), r.tem {
+        if let r = await m.fazer("bkRestaurar", versao, g.map { [$0.key, $0.value] as [Any] }, dove), r.tem {
             m.avisar(t("Ripristino completato: {n} file in {p}.", ["n": m.num(r["arquivos"].i), "p": r["destino"].s])); NSWorkspace.shared.open(URL(fileURLWithPath: r["destino"].s))
         }
     }

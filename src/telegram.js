@@ -642,6 +642,11 @@ class TelegramStorage {
   }
 
   // ---------- Backup do índice dentro do próprio canal ----------
+  // ---------- messaggi di stato dei computer (src/attivita.js) ----------
+  async inviaStato(testo) { return (await this.client.sendMessage(this.peer, { message: testo, silent: true, parseMode: false, linkPreview: false })).id; }
+  modificaStato(id, testo) { return this.client.editMessage(this.peer, { message: id, text: testo, parseMode: false, linkPreview: false }); }
+  async leggiStati(ids) { return (await this.client.getMessages(this.peer, { ids })).map((m) => (m ? { testo: m.message, quando: (m.editDate || m.date) * 1000 } : null)); }
+
   /** Muda o nome em Telegram > Dispositivos sem derrubar a conexão (nem os envios em andamento). */
   async renomearDispositivo(nome) {
     const ini = this.client._initRequest;

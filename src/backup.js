@@ -7,7 +7,7 @@ const path = require('path');
 const { pipeline } = require('stream/promises');
 const { t } = require('./i18n');
 const { marcado } = require('./horario');
-const { Restic, validarId } = require('./restic');
+const { Restic, validarId, suDisco } = require('./restic');
 
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
@@ -207,20 +207,50 @@ class Backup {
     return arq;
   }
   limparPrevia() { return fs.promises.rm(path.join(this.dirDados, 'anteprima'), { recursive: true, force: true }).catch(() => {}); }
-  /** Restaura itens de uma mesma pasta do backup para dentro de 'destino' (sem sobrescrever o que já existe lá). */
-  async restaurar(id, pasta, nomes, destino) {
+  /** Cartella d'origine di un gruppo di elementi, su questo computer. */
+  origine(pasta) { return suDisco(pasta); }
+  /** Quali di questi elementi esistono già nella destinazione. */
+  esistenti(nomes, destino) { return nomes.filter((n) => fs.existsSync(path.join(destino, n))); }
+
+  /**
+   * Ripristina elementi di una stessa cartella del backup dentro 'destino'.
+   * conflitto, per ciò che esiste già: 'salta' (predefinito), 'sostituisci' o 'entrambi' (accanto, con la data del backup nel nome).
+   */
+  async restaurar(id, pasta, nomes, destino, conflitto = 'salta') {
     validarId(id);
     if (!nomes.length) throw new Error(t('Scegli cosa ripristinare.'));
     return this._ocupar('ripristino', async () => {
       this.log(t('Ripristino di {n} elementi in {p}...', { n: nomes.length, p: destino }));
-      let resumo = {};
-      const r = await this.restic.rodar(['restore', '--no-lock', '--overwrite', 'never', ...nomes.map((n) => `--include=/${n.replace(/[\\*?[\]]/g, WIN ? '?' : '\\$&')}`), '--target', destino, `${id}:${pasta}`], { aoLer: (j) => {
-        if (j.message_type === 'status') { this.progresso = { percento: j.percent_done || 0, fatti: j.bytes_restored || 0, totali: j.total_bytes || 0 }; if (Date.now() - (this._emitido || 0) > 1000) { this._emitido = Date.now(); this.onChange(); } } else if (j.message_type === 'summary') resumo = j;
-      } });
-      if (this.parado) throw new Error(t('Ripristino interrotto.'));
-      if (r.codigo) throw new Error(this.restic.erro(r));
-      this.log(t('Ripristino completato: {n} file in {p}.', { n: resumo.files_restored || 0, p: destino }));
-      return { arquivos: resumo.files_restored || 0, bytes: resumo.bytes_restored || 0, destino };
+      await fs.promises.mkdir(destino, { recursive: true });
+      const doppi = conflitto === 'entrambi' ? this.esistenti(nomes, destino) : [], altri = nomes.filter((n) => !doppi.includes(n));
+      let arquivos = 0, bytes = 0;
+      const estrai = async (lista, dove, sovrascrivi) => {
+        let resumo = {};
+        const r = await this.restic.rodar(['restore', '--no-lock', '--overwrite', sovrascrivi, ...lista.map((n) => `--include=/${n.replace(/[\\*?[\]]/g, WIN ? '?' : '\\$&')}`), '--target', dove, `${id}:${pasta}`], { aoLer: (j) => {
+          if (j.message_type === 'status') { this.progresso = { percento: j.percent_done || 0, fatti: j.bytes_restored || 0, totali: j.total_bytes || 0 }; if (Date.now() - (this._emitido || 0) > 1000) { this._emitido = Date.now(); this.onChange(); } } else if (j.message_type === 'summary') resumo = j;
+        } });
+        if (this.parado) throw new Error(t('Ripristino interrotto.'));
+        if (r.codigo) throw new Error(this.restic.erro(r));
+        arquivos += resumo.files_restored || 0; bytes += resumo.bytes_restored || 0;
+      };
+      if (altri.length) await estrai(altri, destino, conflitto === 'sostituisci' ? 'if-changed' : 'never');
+      if (doppi.length) {
+        const v = (await this.versoes()).find((x) => x.id === id), d = new Date(v ? v.data : Date.now()), z = (n) => String(n).padStart(2, '0');
+        const quando = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}`;
+        const tmp = await fs.promises.mkdtemp(path.join(destino, '.t-disk-ripristino-')); // stesso disco: poi basta rinominare
+        try {
+          await estrai(doppi, tmp, 'always');
+          for (const n of doppi) {
+            const da = path.join(tmp, n); if (!fs.existsSync(da)) continue;
+            const est = fs.statSync(da).isDirectory() ? '' : path.extname(n), base = n.slice(0, n.length - est.length);
+            let a = path.join(destino, `${base} (${quando})${est}`);
+            for (let i = 2; fs.existsSync(a); i++) a = path.join(destino, `${base} (${quando}) ${i}${est}`);
+            await fs.promises.rename(da, a);
+          }
+        } finally { await fs.promises.rm(tmp, { recursive: true, force: true }).catch(() => {}); }
+      }
+      this.log(t('Ripristino completato: {n} file in {p}.', { n: arquivos, p: destino }));
+      return { arquivos, bytes, destino };
     });
   }
 }

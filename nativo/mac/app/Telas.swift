@@ -144,6 +144,9 @@ struct TelaUnidade: View {
                     }
                 }.padding(.vertical, 6)
             }
+            let tr = e["trasferimenti"]
+            Computer(c: tr["qui"], io: true)
+            ForEach(Array(tr["altri"].lista.enumerated()), id: \.offset) { Computer(c: $1, io: false) }
             Section {
                 LabeledContent(t("file").capitalized, value: m.num(e["stats"]["files"].i))
                 LabeledContent(t("cartelle").capitalized, value: m.num(e["stats"]["dirs"].i))
@@ -168,20 +171,39 @@ struct TelaUnidade: View {
                 Label(t("In caricamento"), systemImage: "arrow.up.circle.fill").foregroundStyle(.primary, .orange)
                 Button(t("Attiva i simboli...")) { FinderExt.abrirAjustes() }
             }
-            Section(t("Trasferimenti")) {
-                let a = e["activity"].lista
-                if a.isEmpty { Text(t("Nessun trasferimento in corso.")).foregroundStyle(.secondary) }
-                ForEach(Array(a.enumerated()), id: \.offset) { Transferencia(a: $1) }
-            }
         }.formStyle(.grouped)
     }
 }
-struct Transferencia: View {
+/// Cosa sta trasferendo un computer e cosa ha in coda.
+struct Computer: View {
+    @EnvironmentObject var m: Modelo; let c: J; let io: Bool
+    var body: some View {
+        Section {
+            let corso = c["corso"].lista, coda = c["coda"].lista, n = c["codaN"].i
+            if corso.isEmpty && n == 0 { Text(t("Nessun trasferimento in corso.")).foregroundStyle(.secondary) }
+            ForEach(Array(corso.enumerated()), id: \.offset) { Trasferimento(a: $1) }
+            if n > 0 {
+                DisclosureGroup {
+                    ForEach(Array(coda.enumerated()), id: \.offset) { _, x in HStack { Text(x["nome"].s).lineLimit(1).truncationMode(.middle); Spacer(); Text(m.tam(x["s"].d)).monospacedDigit().foregroundStyle(.secondary) } }
+                    if n > coda.count { Text(t("e altri {n}", ["n": m.num(n - coda.count)])).foregroundStyle(.secondary) }
+                } label: { Label(t("In coda: {n} file, {s}", ["n": m.num(n), "s": m.tam(c["codaByte"].d)]), systemImage: "clock") }
+            }
+        } header: { Label(io ? t("Questo computer: {n}", ["n": c["nome"].s]) : c["nome"].s, systemImage: io ? "desktopcomputer" : "network") }
+    }
+}
+struct Trasferimento: View {
     @EnvironmentObject var m: Modelo; let a: J
     var body: some View {
+        let sec = Date().timeIntervalSince(a["da"].data), vel = sec > 3 ? a["fatto"].d / sec : 0, resta = vel > 0 && a["totale"].d > 0 ? (a["totale"].d - a["fatto"].d) / vel : 0
         VStack(alignment: .leading, spacing: 4) {
-            HStack { Label(a["name"].s, systemImage: a["type"].s == "baixando" ? "arrow.down.circle" : "arrow.up.circle").lineLimit(1).truncationMode(.middle); Spacer(); Text(m.tam(a["done"].d) + (a["total"].d > 0 ? " / " + m.tam(a["total"].d) : "")).monospacedDigit().foregroundStyle(.secondary) }
-            if a["total"].d > 0 { ProgressView(value: min(1, a["done"].d / a["total"].d)) } else { ProgressView().progressViewStyle(.linear) }
+            HStack {
+                let giu = a["tipo"].s == "baixando"
+                Label(giu ? t("Download") : t("Caricamento"), systemImage: giu ? "arrow.down.circle.fill" : "arrow.up.circle.fill").foregroundStyle(giu ? Color.green : Color.accentColor).fontWeight(.medium)
+                Text(a["nome"].s).lineLimit(1).truncationMode(.middle).help(a["nome"].s)
+                Spacer(); Text(m.tam(a["fatto"].d) + (a["totale"].d > 0 ? " / " + m.tam(a["totale"].d) : "")).monospacedDigit().foregroundStyle(.secondary)
+            }
+            if a["totale"].d > 0 { ProgressView(value: min(1, a["fatto"].d / a["totale"].d)) } else { ProgressView().progressViewStyle(.linear) }
+            if vel > 0 { Text(m.tam(vel) + "/s" + (resta > 60 ? " · " + m.durata(resta) : "")).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
         }
     }
 }

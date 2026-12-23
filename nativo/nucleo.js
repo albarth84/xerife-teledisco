@@ -111,6 +111,8 @@ const acoes = {
     backup = new Backup({ engine, resticPath: vendor('restic'), rclonePath: vendor('rclone'), dirDados: o.dados, config, saveConfig: (c) => cfg.salvar(c), log: engine.log, onChange: () => engine._emit(), avisar: (msg) => evento('notificacao', msg) });
     backup.iniciar();
     nuvem = new Nuvem({ engine, arq: path.join(o.dados, 'nuvem.json') }); nuvem.iniciar();
+    engine.codaInvii = () => nuvem.coda;
+    engine.backupInCorso = () => { const b = backup.estado(), p = b.progresso; return b.emCurso === 'backup' && p && p.totali ? { nome: b.nome, fatti: p.fatti, totali: p.totali, inizio: backup.op.tentativa } : null; };
     engine.onLoggedIn = () => { if (config.autoMount !== false) montar().then(() => engine.refreshLetters()).catch((e) => evento('erro', traduz(e))); };
     const conferir = () => { if (config.atualizarAuto !== false && !o.dev) atualizador.verificar().catch(() => {}); };
     setTimeout(conferir, 60000).unref(); setInterval(conferir, 6 * 3600000).unref();
@@ -200,12 +202,17 @@ const acoes = {
   bkListar: (id, p) => backup.listar(id, p),
   bkBuscar: (id, q) => backup.buscar(id, q),
   bkPrevia(id, caminho, tam) { if (tam > 1e9) throw new Error(t('File troppo grande per l\'anteprima: usa Ripristina.')); return backup.extrairPrevia(id, caminho); },
-  async bkRestaurar(id, grupos) {
-    const [d] = await pedir('escolherPastas', { titulo: t('Dove mettere i file ripristinati'), botao: t('Ripristina qui'), criar: true }) || [];
-    if (!d) return null;
+  /** grupos: [[cartella del backup, [nomi]]]; dove: 'originale' oppure 'scegli'. */
+  async bkRestaurar(id, grupos, dove) {
+    let scelta = null;
+    if (dove !== 'originale') { [scelta] = await pedir('escolherPastas', { titulo: t('Dove mettere i file ripristinati'), botao: t('Ripristina qui'), criar: true }) || []; if (!scelta) return null; }
+    const dest = (pasta) => scelta || backup.origine(pasta);
+    const gia = grupos.flatMap(([pasta, nomes]) => backup.esistenti(nomes, dest(pasta)));
+    const conflitto = gia.length ? await pedir('conflitto', { n: gia.length, nomi: gia.slice(0, 5) }) : 'salta';
+    if (!conflitto) return null;
     let arquivos = 0;
-    for (const [pasta, nomes] of grupos) arquivos += (await backup.restaurar(id, pasta, nomes, d)).arquivos;
-    return { arquivos, destino: d };
+    for (const [pasta, nomes] of grupos) arquivos += (await backup.restaurar(id, pasta, nomes, dest(pasta), conflitto)).arquivos;
+    return { arquivos, destino: dest(grupos[0][0]) };
   },
 
   atualizacaoVerificar: () => atualizador.verificar(),
