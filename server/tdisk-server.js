@@ -21,6 +21,7 @@ const crypto = require('crypto');
 const i18n = require('../src/i18n');
 const { t } = i18n;
 const { Engine } = require('../src/engine');
+const { Navegador } = require('./navegador');
 const { Pagina } = require('./pagina');
 const { Agentes } = require('./agentes');
 const VERSAO = require('../package.json').version;
@@ -72,7 +73,9 @@ async function servico() {
 
   const agentes = new Agentes({ config, salvarConfig: () => salvarConfig(config), log: engine.log, avisar: (txt) => engine.tg.client.sendMessage('me', { message: txt }) }); // Mensagens Salvas da própria conta
   agentes.iniciar();
-  const pagina = new Pagina({ engine, agentes, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
+  const bin = (n) => [`/opt/tdisk/bin/${n}`, path.join(__dirname, '..', 'vendor', n)].find((p) => fs.existsSync(p)) || n;
+  const navegador = new Navegador({ engine, resticPath: bin('restic'), rclonePath: bin('rclone'), dirCache: path.join(DADOS, 'cache-restic') });
+  const pagina = new Pagina({ engine, agentes, navegador, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
   await pagina.listen(PAGINA_PORTA, PAGINA_ENDERECO);
   engine.log(t('Página do T-Disk Server: http://{h}:{p}/', { h: visivel(PAGINA_ENDERECO), p: PAGINA_PORTA }));
 

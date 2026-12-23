@@ -511,14 +511,20 @@ async function abrirPasta(pasta) {
     if (vez !== bkCarregando) return;
     if (!itens) itens = [];
   }
+  desenharItens(itens);
+}
+function desenharItens(itens, busca) {
+  const caixa = $('bkItens');
+  $('btBkRestaurar').disabled = true;
   caixa.replaceChildren(...(itens.length ? itens.map((x) => {
     const l = elem('div', 'conv'), i = elem('input'); i.type = 'checkbox'; i.dataset.c = x.caminho; i.setAttribute('aria-label', x.nome);
     i.onchange = () => { $('btBkRestaurar').disabled = !caixa.querySelector('input:checked'); };
     const nome = x.dir ? elem('button', 'link t', x.nome) : elem('span', 't', x.nome);
+    if (busca) nome.title = x.caminho;
     if (x.dir) nome.onclick = () => abrirPasta(x.caminho);
     l.append(i, nome, elem('span', 'tag', x.dir ? '' : `${fmt(x.tam)} · ${dataHora(x.data)}`));
     return l;
-  }) : [elem('p', 'vazio', t('Pasta vazia.'))]));
+  }) : [elem('p', 'vazio', busca ? t('Nada encontrado.') : t('Pasta vazia.'))]));
 }
 $('bkInicio').onsubmit = async (ev) => {
   ev.preventDefault();
@@ -537,10 +543,22 @@ $('bkForm').onsubmit = async (ev) => {
 };
 $('btBkVersoes').onclick = () => carregarVersoes();
 $('bkVersao').onchange = () => abrirPasta(null);
+$('bkBusca').onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (!$('bkVersao').value) return;
+  const vez = ++bkCarregando; $('btBkRestaurar').disabled = true;
+  $('bkItens').replaceChildren(elem('p', 'vazio', t('Abrindo...')));
+  const r = await chamar(ev.submitter, 'bkBuscar', $('bkVersao').value, $('bkTexto2').value);
+  if (vez !== bkCarregando) return;
+  if (!r) return abrirPasta(null);
+  const b = elem('button', 'link', t('Pastas salvas')); b.onclick = () => abrirPasta(null);
+  $('bkCaminho').replaceChildren(b, elem('span', '', '› ' + (r.total > r.itens.length ? t('{a} resultados, mostrando {b}', { a: n(r.total), b: r.itens.length }) : t('{a} resultados', { a: r.total }))));
+  desenharItens(r.itens, true);
+};
 $('btBkRestaurar').onclick = async () => {
   const marcados = [...document.querySelectorAll('#bkItens input:checked')].map((i) => i.dataset.c);
-  // na lista das pastas salvas cada uma tem a própria pasta de cima: uma de cada vez
-  const grupos = new Map();
+  const grupos = new Map(); // o restic restaura por pasta
   for (const c of marcados) { const k = c.lastIndexOf('/'), pai = c.slice(0, k) || '/'; if (!grupos.has(pai)) grupos.set(pai, []); grupos.get(pai).push(c.slice(k + 1)); }
-  for (const [pai, nomes] of grupos) { const r = await chamar($('btBkRestaurar'), 'bkRestaurar', $('bkVersao').value, pai, nomes); if (!r || r === true) return; toast(t('Restauração pronta: {n} arquivos em {p}.', { n: n(r.arquivos), p: r.destino })); }
+  const r = await chamar($('btBkRestaurar'), 'bkRestaurar', $('bkVersao').value, [...grupos]);
+  if (r && r !== true) toast(t('Restauração pronta: {n} arquivos em {p}.', { n: n(r.arquivos), p: r.destino }));
 };

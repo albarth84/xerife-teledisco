@@ -27,8 +27,8 @@ const hash = (senha, sal) => crypto.scryptSync(String(senha), Buffer.from(sal, '
 const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
 class Pagina {
-  constructor({ engine, agentes, config, salvarConfig, token, versao, unidade }) {
-    Object.assign(this, { engine, agentes, config, salvarConfig, token, versao, unidade });
+  constructor({ engine, agentes, navegador, config, salvarConfig, token, versao, unidade }) {
+    Object.assign(this, { engine, agentes, navegador, config, salvarConfig, token, versao, unidade });
     this.sessoes = new Map(); // cookie -> validade
     this.convite = null;
     this.erros = 0; this.bloqueio = 0;
@@ -72,7 +72,7 @@ class Pagina {
     const u = new URL(req.url, 'http://x');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (req.method === 'GET' && ARQUIVOS[u.pathname]) {
       const [arq, tipo] = ARQUIVOS[u.pathname];
       res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'no-cache' });
@@ -82,6 +82,11 @@ class Pagina {
     if (req.method === 'GET' && u.pathname === '/scarica') {
       if (!sessao) { res.writeHead(401); return res.end(); }
       return this._baixar(req, res, u.searchParams.get('p') || '');
+    }
+    if (req.method === 'GET' && u.pathname === '/estrai') {
+      if (!sessao) { res.writeHead(401); return res.end(); }
+      const g = (k) => u.searchParams.get(k) || '';
+      try { return await this.navegador.baixar(sessao, { nome: g('nome'), id: g('id'), caminho: g('p'), pasta: g('dir') === '1', ver: g('vedi') === '1' }, res); } catch (e) { if (!res.headersSent) res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(e.message); }
     }
     const m = /^\/api\/([a-z0-9-]+)$/.exec(u.pathname);
     if (req.method !== 'POST' || !m) { res.writeHead(404); return res.end(); }
@@ -109,13 +114,13 @@ class Pagina {
         for (const d of ['/Backup', raiz]) if (!this.engine.index.get(d)) { this.engine.index.mkdir(d); if (d === '/Backup' && this.engine.pastas) this.engine.pastas.aoCriarPasta(d); }
         return this._json(res, 200, { ok: true, data: { token: novo.token, raiz } });
       }
-      if (m[1] === 'sair') { this.sessoes.delete(sessao); return this._json(res, 200, { ok: true }); }
+      if (m[1] === 'sair') { this.sessoes.delete(sessao); this.navegador.fechar(sessao); return this._json(res, 200, { ok: true }); }
       if (m[1] === 'senha-pagina') {
         this._tentar(() => igual(hash(o.atual, this.config.paginaSenha.sal), this.config.paginaSenha.hash), t('A senha atual não está certa.'));
         this._definirSenha(o.nova);
         return this._json(res, 200, { ok: true }, this._novaSessao());
       }
-      const acoes = this._acoes();
+      const acoes = this._acoes(sessao);
       if (!Object.hasOwn(acoes, m[1])) return this._json(res, 404, { ok: false, error: '404' });
       return this._json(res, 200, { ok: true, data: await acoes[m[1]](o) });
     } catch (e) { return this._json(res, 200, { ok: false, error: e.errorMessage || e.message }); }
@@ -133,8 +138,8 @@ class Pagina {
     return this._json(res, 200, { ok: true }, this._novaSessao());
   }
 
-  _acoes() {
-    const { engine, config, agentes } = this;
+  _acoes(sessao) {
+    const { engine, config, agentes, navegador } = this;
     return {
       stato: () => this._estado(),
       qr: () => { engine.startQr().catch((e) => engine.log(e.errorMessage || e.message)); },
@@ -143,6 +148,10 @@ class Pagina {
       'backup-avvia': (o) => agentes.comandar(o.nome, 'avvia'),
       'backup-ferma': (o) => agentes.comandar(o.nome, 'ferma'),
       'backup-opzioni': (o) => agentes.opcoes(o.nome, o),
+      'sfoglia-apri': (o) => navegador.abrir(sessao, o.nome, o.senha),
+      'sfoglia-versioni': (o) => (navegador.aberto(sessao, o.nome) ? navegador.versoes(sessao, o.nome) : null),
+      'sfoglia-elenco': (o) => navegador.listar(sessao, o.nome, o.id, o.pasta),
+      'sfoglia-cerca': (o) => navegador.buscar(sessao, o.nome, o.id, o.testo),
       'cifra-liga': (o) => engine.ligarCifra(String(o.senha || '')),
       'cifra-desliga': () => engine.desligarCifra(),
       dispositivo: (o) => engine.setNomeDispositivo(o.nome),
@@ -162,7 +171,7 @@ class Pagina {
     const s = engine.state();
     return {
       versao: this.versao, idioma: i18n.idioma(), idiomas: i18n.IDIOMAS, status: s.status, semRede: s.semRede, utente: s.user && { nome: s.user.name, username: s.user.username }, qr: s.qr && s.qr.dataUrl,
-      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.agentes.estado(),
+      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.agentes.estado(), sfogliabili: this.navegador.nomes(),
     };
   }
 

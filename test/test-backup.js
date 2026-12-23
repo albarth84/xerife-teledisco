@@ -45,6 +45,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   const raiz = vs[0].pastas[0].replace(/^([A-Za-z]):/, '/$1').replace(/\\/g, '/');
   const itens = await bk.listar(vs[0].id, raiz);
   assert.deepStrictEqual(itens.map((x) => x.nome), ['Sub', 'foto [1] è.bin', 'foto 1 è.bin']);
+  const achou = await bk.buscar(vs[0].id, 'FOTO ['); assert.deepStrictEqual([achou.total >= 1, achou.itens.some((x) => x.nome === 'foto [1] è.bin')], [true, true]);
   const dest = path.join(base, 'Ripristino'); fs.mkdirSync(dest);
   let r = await bk.restaurar(vs[0].id, raiz, ['foto [1] è.bin', 'Sub'], dest);
   assert.ok(fs.readFileSync(path.join(dest, 'foto [1] è.bin')).equals(original), 'arquivo restaurado idêntico');
@@ -63,12 +64,12 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   // parar no meio e continuar
   fs.writeFileSync(path.join(docs, 'grande.bin'), crypto.randomBytes(150e6)); lento = 60;
   const p = bk.fazer(); await espera(4000); await assert.rejects(bk.fazer()); assert.strictEqual(bk.estado().emCurso, 'backup');
-  assert.ok((await bk.versoes()).length); assert.ok(bk.proc, 'consultar as versões não pode soltar o backup'); await bk.parar(); u = await p;
+  assert.ok((await bk.versoes()).length); assert.ok(bk.restic.proc, 'consultar as versões não pode soltar o backup'); await bk.parar(); u = await p;
   assert.ok(!u.ok && u.interrotto && !avisos.length); lento = 0;
   u = await bk.fazer(); assert.ok(u.ok, u.mensagem);
   // sem rede: falha com aviso único e tenta de novo depois de 1 hora
   fs.writeFileSync(path.join(docs, 'novo.bin'), crypto.randomBytes(2e6)); const go = storage.novoEnvio; storage.novoEnvio = () => { throw new Error('sem rede'); };
-  const f = bk.fazer(); setTimeout(() => bk.proc && bk.proc.kill('SIGKILL'), 5000); u = await f;
+  const f = bk.fazer(); setTimeout(() => bk.restic.proc && bk.restic.proc.kill('SIGKILL'), 5000); u = await f;
   assert.ok(!u.ok && !u.interrotto); assert.strictEqual(avisos.length, 1); storage.novoEnvio = go; void quebrado;
   bk.configurar({ attivo: true, giorni: [0, 1, 2, 3, 4, 5, 6], ora: 13, tieni: [7, 5, 12], nuvola: true });
   assert.strictEqual(bk._devido(), false, 'ligar não dispara na hora'); assert.strictEqual(bk._devido(bk._proximo() + 1000), true);

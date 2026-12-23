@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('api', {
   bkParar: call('bkParar'),
   bkVersoes: call('bkVersoes'),
   bkListar: call('bkListar'),
+  bkBuscar: call('bkBuscar'),
   bkRestaurar: call('bkRestaurar'),
   conversas: call('conversas'),
   salvarSync: call('salvarSync'),

@@ -300,12 +300,14 @@ ipcMain.handle('bkFazer', wrap(() => { if (engine.status !== 'conectado' && engi
 ipcMain.handle('bkParar', wrap(() => backup.parar()));
 ipcMain.handle('bkVersoes', wrap(() => backup.versoes()));
 ipcMain.handle('bkListar', wrap((id, pasta) => backup.listar(id, pasta)));
-ipcMain.handle('bkRestaurar', wrap(async (id, pasta, nomes) => {
+ipcMain.handle('bkBuscar', wrap((id, texto) => backup.buscar(id, texto)));
+ipcMain.handle('bkRestaurar', wrap(async (id, grupos) => { // grupos: [[pasta, [nomes]]]
   const r = await dialog.showOpenDialog(win, { title: t('Onde colocar os arquivos restaurados'), buttonLabel: t('Restaurar aqui'), properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('desktop') });
   if (r.canceled) return null;
-  const feito = await backup.restaurar(id, pasta, nomes, r.filePaths[0]);
-  shell.openPath(feito.destino);
-  return feito;
+  let arquivos = 0;
+  for (const [pasta, nomes] of grupos) arquivos += (await backup.restaurar(id, pasta, nomes, r.filePaths[0])).arquivos;
+  shell.openPath(r.filePaths[0]);
+  return { arquivos, destino: r.filePaths[0] };
 }));
 ipcMain.handle('enviarCodigo', wrap((phone) => engine.sendCode(phone)));
 ipcMain.handle('entrar', wrap((code) => engine.signIn(code)));

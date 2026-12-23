@@ -534,6 +534,23 @@
     "Escolha o que restaurar.": "Choose what to restore.",
     "Restaurando {n} item(ns) em {p}...": "Restoring {n} item(s) to {p}...",
     "Restauração interrompida.": "Restore stopped.",
+    "Procurar e recuperar arquivos": "Find and recover files",
+    "Senha desse backup": "This backup's password",
+    "Abrir": "Open",
+    "Data": "Date",
+    "Procurar pelo nome": "Search by name",
+    "Procurar": "Search",
+    "Clique em uma foto para ver, ou em Baixar para recuperar só aquele arquivo. As pastas baixam como .zip.": "Click a photo to view it, or Download to recover just that file. Folders download as .zip.",
+    "Fechar": "Close",
+    "Digite pelo menos 2 letras.": "Type at least 2 letters.",
+    "Abra o backup com a senha dele.": "Open the backup with its password.",
+    "Este backup ainda está vazio.": "This backup is still empty.",
+    "Abrindo... na primeira vez pode levar um pouco.": "Opening... the first time may take a while.",
+    "Nada encontrado.": "No results.",
+    "Mostrar mais ({n})": "Show more ({n})",
+    "Não dá para mostrar este arquivo aqui: use Baixar.": "This file can't be shown here: use Download.",
+    "{a} resultados, mostrando {b}": "{a} results, showing {b}",
+    "{a} resultados": "{a} results",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).en = d;

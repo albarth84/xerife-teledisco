@@ -61,6 +61,25 @@
   <section class="tela oculto" id="tela-proxmox">
     <h1>Backup</h1>
     <div id="computadores" class="pilha"></div>
+    <div class="cartao oculto" id="cartaoSfoglia">
+      <h2 data-t>Procurar e recuperar arquivos</h2>
+      <form class="linha fim" id="formSfoglia">
+        <label><span data-t>Backup de</span><select id="sfNome"></select></label>
+        <label id="sfCampoSenha"><span data-t>Senha desse backup</span><input type="password" id="sfSenha" autocomplete="off"></label>
+        <button class="prim" id="btSfApri" data-t>Abrir</button>
+      </form>
+      <div id="sfAberto" class="pilha oculto">
+        <form class="linha fim" id="formCerca">
+          <label><span data-t>Data</span><select id="sfVersao"></select></label>
+          <label class="largo"><span data-t>Procurar pelo nome</span><input id="sfTesto" type="search" placeholder="IMG_1234"></label>
+          <button class="sec" data-t>Procurar</button>
+        </form>
+        <p id="sfCaminho" class="migalhas"></p>
+        <div id="sfItens" class="convs sf-itens"></div>
+      </div>
+      <p class="dica" data-t>Clique em uma foto para ver, ou em Baixar para recuperar só aquele arquivo. As pastas baixam como .zip.</p>
+    </div>
+    <dialog id="sfVer"><button class="sec" id="btSfFecha" data-t>Fechar</button><div id="sfPrevia"></div><p id="sfVerNome" class="dica"></p></dialog>
     <template id="modeloComputador">
       <div class="cartao">
         <h2 class="c-nome"></h2>

@@ -7,6 +7,8 @@ const path = require('path');
 const { IndexStore } = require('../src/index-store');
 const { DriveServer } = require('../src/webdav');
 const { Pagina } = require('../server/pagina');
+const { Navegador } = require('../server/navegador');
+const { Backup } = require('../src/backup');
 const { Agentes } = require('../server/agentes');
 const { marcado } = require('../src/horario');
 
@@ -15,7 +17,9 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdisk-pag-'));
   const index = new IndexStore(path.join(tmp, 'i.json'));
   const dado = Buffer.from('conteudo do backup');
-  const server = new DriveServer({ index, token: 'tok', log: () => {}, storage: { async *readRange(p, s, e) { yield dado.subarray(s, e + 1); } } });
+  const msgs = new Map(); let seq = 100;
+  const storage = { novoEnvio() { const c = []; return { async escrever(b) { c.push(Buffer.from(b)); }, async concluir() { const d = Buffer.concat(c); msgs.set(seq, d); return { msgId: seq++, size: d.length }; }, cancelar() {} }; }, async deleteMessages() {}, async *readRange(p, s, e) { yield (msgs.get(p.msgId) || dado).subarray(s, e + 1); } };
+  const server = new DriveServer({ index, token: 'tok', log: () => {}, storage });
   await server.listen(0);
   index.mkdirp('/Proxmox/dump');
   const nome = 'vzdump-qemu-111-2026_12_23-02_13_04.vma.zst';
@@ -29,7 +33,7 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   };
   const config = {}, avisos = [];
   const agentes = new Agentes({ config, salvarConfig: () => {}, avisar: (m) => { avisos.push(m); } });
-  const pag = new Pagina({ engine, agentes, config, salvarConfig: () => {}, token: 'segredo', versao: '0', unidade: {} });
+  const pag = new Pagina({ engine, agentes, navegador: new Navegador({ engine, resticPath: path.join(__dirname, '..', 'vendor', 'restic'), rclonePath: path.join(__dirname, '..', 'vendor', 'rclone'), dirCache: path.join(tmp, 'cr') }), config, salvarConfig: () => {}, token: 'segredo', versao: '0', unidade: {} });
   const porta = await pag.listen(DEMO ? 18093 : 0, '127.0.0.1');
   const base = `http://127.0.0.1:${porta}`;
   let cookie = '';
@@ -92,6 +96,30 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   agentes.vigiar(Date.now() + 5 * 864e5); agentes.vigiar(Date.now() + 6 * 864e5); await new Promise((r) => setTimeout(r, 10)); assert.strictEqual(avisos.length, 1);
   console.log('OK: programação, comandos e avisos do backup dos computadores');
   if (DEMO) { d.ultimo = null; const bate = () => agentes.contato('immich', { emCurso: true, progresso: { percento: 0.34, fatti: 67e9, totali: 197e9 }, cartelle: ['/mnt/foto/Photos/Immich/library', '/mnt/foto/Photos/iCloud'] }); bate(); setInterval(bate, 5000); }
+
+  // navegar em um backup de verdade: a senha é por sessão, busca, prévia, download e pasta em zip
+  if (fs.existsSync(path.join(__dirname, '..', 'vendor', 'restic'))) {
+    const fotos = path.join(tmp, 'Foto'); fs.mkdirSync(path.join(fotos, '2026', 'Dicembre'), { recursive: true });
+    fs.writeFileSync(path.join(fotos, '2026', 'Dicembre', 'IMG_1 [a].png'), Buffer.from('89504e47', 'hex')); fs.writeFileSync(path.join(fotos, '2026', 'pagina.html'), '<script>1</script>'); fs.writeFileSync(path.join(fotos, 'vuoto.txt'), '');
+    const bk = new Backup({ engine: { ...engine, index, server, token: 'tok', status: 'conectado' }, resticPath: path.join(__dirname, '..', 'vendor', 'restic'), rclonePath: path.join(__dirname, '..', 'vendor', 'rclone'), dirDados: path.join(tmp, 'bk'), config: {}, saveConfig: () => {} });
+    await bk.definirSenha('senha-das-fotos', 'Mac'); bk.adicionarPastas([fotos]); assert.ok((await bk.fazer()).ok);
+    assert.deepStrictEqual((await api('stato')).data.sfogliabili, ['Mac']);
+    assert.strictEqual((await api('sfoglia-versioni', { nome: 'Mac' })).data, null);
+    assert.strictEqual((await api('sfoglia-elenco', { nome: 'Mac', id: 'a'.repeat(64), pasta: '/' })).ok, false, 'sem a senha do backup não lista');
+    assert.strictEqual((await api('sfoglia-apri', { nome: 'Mac', senha: 'errada' })).ok, false); assert.strictEqual((await api('sfoglia-apri', { nome: '../Proxmox', senha: 'x' })).ok, false);
+    const v = (await api('sfoglia-apri', { nome: 'Mac', senha: 'senha-das-fotos' })).data[0], raiz = fotos;
+    assert.deepStrictEqual((await api('sfoglia-elenco', { nome: 'Mac', id: v.id, pasta: raiz })).data.map((x) => x.nome), ['2026', 'vuoto.txt']);
+    const achou = (await api('sfoglia-cerca', { nome: 'Mac', id: v.id, testo: 'img_1 [A' })).data;
+    assert.strictEqual(achou.total, 1); assert.ok(achou.itens[0].caminho.endsWith('/2026/Dicembre/IMG_1 [a].png'));
+    const pega = (p, q = '') => fetch(`${base}/estrai?nome=Mac&id=${v.id}&p=${encodeURIComponent(p)}${q}`, { headers: { cookie } });
+    let x = await pega(achou.itens[0].caminho, '&vedi=1'); assert.strictEqual(x.headers.get('content-type'), 'image/png'); assert.strictEqual(Buffer.from(await x.arrayBuffer()).toString('hex'), '89504e47');
+    x = await pega(`${raiz}/2026/pagina.html`, '&vedi=1'); assert.strictEqual(x.headers.get('content-type'), 'application/octet-stream', 'html nunca abre na página'); await x.arrayBuffer();
+    x = await pega(`${raiz}/vuoto.txt`); assert.strictEqual(x.status, 200); assert.strictEqual((await x.arrayBuffer()).byteLength, 0);
+    x = await pega(`${raiz}/2026`, '&dir=1'); assert.strictEqual(Buffer.from(await x.arrayBuffer()).subarray(0, 2).toString(), 'PK');
+    assert.strictEqual((await pega(`${raiz}/nao-existe`)).status, 502);
+    assert.strictEqual((await fetch(`${base}/estrai?nome=Mac&id=${v.id}&p=/`)).status, 401);
+    console.log('OK: navegar no backup, buscar, ver e baixar');
+  }
 
   const antigo = cookie;
   assert.strictEqual((await api('senha-pagina', { atual: 'errada', nova: 'nova-senha-1' })).ok, false);

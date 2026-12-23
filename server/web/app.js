@@ -119,6 +119,7 @@ function desenhar(s) {
 
   desenharBackups(s.backups);
   desenharComputadores(s.computadores);
+  desenharSfoglia(s.sfogliabili);
   const c = s.cifra;
   $('cifraTexto').textContent = c.ligado ? t('Ligada: os próximos envios vão cifrados.') : c.existe ? t('Desligada. Esta conta já tem uma senha de criptografia: use a mesma.') : t('Desligada: os arquivos vão para o seu canal privado sem criptografia extra.');
   mostrar('cifraNova', !c.ligado && !c.desbloqueada); mostrar('cifraRepete', !c.existe);
@@ -191,6 +192,83 @@ function desenharBackups(backups) {
     return d;
   }) : [el('p', 'vazio', t('Nenhum backup no Telegram ainda.'))]));
 }
+
+// ---------- navegar nos backups ----------
+const PREVIA = /\.(jpe?g|png|gif|webp|avif|bmp|mp4|mov|m4v|webm|mp3|m4a)$/i;
+let sfVersoes = null, sfVez = 0;
+const sfUrl = (x, ver) => `/estrai?nome=${encodeURIComponent($('sfNome').value)}&id=${$('sfVersao').value}&p=${encodeURIComponent(x.caminho)}${x.dir ? '&dir=1' : ''}${ver ? '&vedi=1' : ''}`;
+function desenharSfoglia(nomes) {
+  mostrar('cartaoSfoglia', nomes.length);
+  if ([...$('sfNome').options].map((o) => o.value).join() !== nomes.join()) { const v = $('sfNome').value; $('sfNome').replaceChildren(...nomes.map((x) => new Option(x, x))); if (nomes.includes(v)) $('sfNome').value = v; trocarBackup(); }
+}
+/** Se este backup já foi aberto nesta sessão, não pede a senha de novo. */
+async function trocarBackup() {
+  mostrar('sfAberto', false); mostrar('sfCampoSenha', true); mostrar('btSfApri', true); sfVersoes = null;
+  if (!$('sfNome').value) return;
+  try { const v = await pedir('sfoglia-versioni', { nome: $('sfNome').value }); if (v) sfPronto(v); } catch {}
+}
+function sfPronto(v) {
+  sfVersoes = v; $('sfSenha').value = '';
+  if (!v.length) return toast(t('Este backup ainda está vazio.'), true);
+  mostrar('sfCampoSenha', false); mostrar('btSfApri', false); mostrar('sfAberto', true);
+  $('sfVersao').replaceChildren(...v.map((x) => new Option(quando(x.data) + (x.arquivos ? ` · ${x.arquivos.toLocaleString(t.locale())}` : ''), x.id)));
+  sfAbrir(null);
+}
+const noRestic = (p) => p.replace(/^([A-Za-z]):/, '/$1').replace(/\\/g, '/').replace(/(.)\/$/, '$1');
+async function sfCarregar(fn) {
+  const vez = ++sfVez, c = $('sfItens');
+  c.replaceChildren(el('p', 'vazio', t('Abrindo... na primeira vez pode levar um pouco.')));
+  try { const r = await fn(); return vez === sfVez ? r : null; } catch (e) { if (vez === sfVez) c.replaceChildren(el('p', 'vazio', e.message)); return null; }
+}
+async function sfAbrir(pasta) {
+  const v = sfVersoes.find((x) => x.id === $('sfVersao').value), raizes = v.pastas.map(noRestic), raiz = pasta && raizes.find((r) => pasta === r || pasta.startsWith(r + '/'));
+  const partes = [[t('Pastas salvas'), null]];
+  if (raiz) { partes.push([raiz.split('/').pop(), raiz]); let c = raiz; for (const x of pasta.slice(raiz.length).split('/').filter(Boolean)) { c += '/' + x; partes.push([x, c]); } }
+  $('sfCaminho').replaceChildren(...partes.flatMap(([nome, c], i) => { const b = el('button', 'link', nome); b.onclick = () => sfAbrir(c); return i ? [el('span', '', '›'), b] : [b]; }));
+  if (!pasta) { sfVez++; return sfMostrar(raizes.map((r) => ({ nome: r, caminho: r, dir: true })), true); }
+  const itens = await sfCarregar(() => pedir('sfoglia-elenco', { nome: $('sfNome').value, id: v.id, pasta }));
+  if (itens) sfMostrar(itens);
+}
+/** Mostra por partes: uma pasta de fotos pode ter milhares de arquivos. */
+function sfMostrar(itens, raizes, ondeEsta) {
+  const c = $('sfItens'); c.replaceChildren(); c.scrollTop = 0;
+  if (!itens.length) return c.append(el('p', 'vazio', ondeEsta ? t('Nada encontrado.') : t('Pasta vazia.')));
+  let i = 0;
+  const mais = () => {
+    for (const x of itens.slice(i, i += 200)) {
+      const l = el('div', 'conv'), vedi = !x.dir && PREVIA.test(x.nome);
+      const n = x.dir || vedi ? el('button', 'link t', x.nome) : el('span', 't', x.nome);
+      if (ondeEsta) n.title = x.caminho;
+      if (x.dir) n.onclick = () => sfAbrir(x.caminho); else if (vedi) n.onclick = () => sfVer(x);
+      const b = el('a', '', x.dir ? '.zip' : t('Baixar')); b.href = sfUrl(x); b.setAttribute('aria-label', `${t('Baixar')} ${x.nome}`);
+      l.append(n, el('span', 'tag', x.dir ? '' : `${fmt(x.tam)} · ${quando(x.data)}`), b); c.append(l);
+    }
+    if (i < itens.length) { const b = el('button', 'link', t('Mostrar mais ({n})', { n: (itens.length - i).toLocaleString(t.locale()) })); b.onclick = () => { b.remove(); mais(); }; c.append(b); }
+  };
+  mais();
+}
+function sfVer(x) {
+  const e = el(/\.(mp4|mov|m4v|webm)$/i.test(x.nome) ? 'video' : /\.(mp3|m4a)$/i.test(x.nome) ? 'audio' : 'img');
+  if (e.tagName !== 'IMG') e.controls = true; else e.alt = x.nome;
+  e.onerror = () => $('sfPrevia').replaceChildren(el('p', 'vazio', t('Não dá para mostrar este arquivo aqui: use Baixar.')));
+  e.src = sfUrl(x, true); $('sfPrevia').replaceChildren(e); $('sfVerNome').textContent = x.caminho; $('sfVer').showModal();
+}
+$('sfVer').onclose = () => $('sfPrevia').replaceChildren();
+$('btSfFecha').onclick = () => $('sfVer').close();
+$('sfNome').onchange = trocarBackup;
+$('sfVersao').onchange = () => sfAbrir(null);
+$('formSfoglia').onsubmit = async (ev) => {
+  ev.preventDefault(); $('btSfApri').disabled = true;
+  try { sfPronto(await pedir('sfoglia-apri', { nome: $('sfNome').value, senha: $('sfSenha').value })); } catch (e) { if (!e.acesso) toast(e.message, true); } finally { $('btSfApri').disabled = false; }
+};
+$('formCerca').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const r = await sfCarregar(() => pedir('sfoglia-cerca', { nome: $('sfNome').value, id: $('sfVersao').value, testo: $('sfTesto').value }));
+  if (!r) return;
+  const b = el('button', 'link', t('Pastas salvas')); b.onclick = () => sfAbrir(null);
+  $('sfCaminho').replaceChildren(b, el('span', '', '› ' + (r.total > r.itens.length ? t('{a} resultados, mostrando {b}', { a: r.total.toLocaleString(t.locale()), b: r.itens.length }) : t('{a} resultados', { a: r.total }))));
+  sfMostrar(r.itens, false, true);
+};
 
 // ---------- comandos ----------
 $('form2fa').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'senha-telegram', { senha: $('senha2fa').value })) $('form2fa').reset(); };
