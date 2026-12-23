@@ -237,6 +237,7 @@ class Pastas {
           if (/\(parte \d+(\/\d+)?\)$/.test(legenda)) continue;
           if (Date.now() - msg.date * 1000 < ESPERA_LEGENDA) { menorAdiado = Math.min(menorAdiado, msg.id); continue; }
           const orig = norm(legenda.slice(2).trim());
+          if (/^\/(Backup\/[^/]+\/repo|Proxmox\/dump)\//i.test(orig)) continue; // blocchi dei backup: solo l'indice sa se servono ancora
           const rel = orig.split('/').slice(2).join('/');
           if (rel) destino = `${e.path}/${rel.split('/').map((s) => nomeSeguro(s)).join('/')}`;
         }

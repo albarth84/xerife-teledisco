@@ -32,5 +32,8 @@ const { mesclarIndices } = require('../src/sync');
   canale.clear(); await avanti(); assert.strictEqual(canale.size, 1, 'messaggio eliminato: lo ricrea');
   assert.strictEqual(apri(chiudi({ a: 1 }, chiave), null), null); assert.deepStrictEqual(apri(chiudi({ a: 1 }, chiave), chiave), { a: 1 });
   const lungo = chiudi({ v: 1, nome: 'x'.repeat(40), corso: Array(5).fill({ tipo: 'enviando', nome: 'x'.repeat(59), fatto: 1e12, totale: 1e12, da: 1e12 }), coda: Array(8).fill({ nome: 'x'.repeat(59), s: 1e12 }), codaN: 1e5, codaByte: 1e13 }, chiave); assert.ok(lungo.length < 4000, String(lungo.length));
+  // il motore deve davvero avviarlo (una volta veniva fermato subito dopo)
+  const { Engine } = require('../src/engine'), fs = require('fs'), tmp = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'att-'));
+  const en = new Engine({ dataDir: tmp, rclonePath: '', config: {}, saveConfig() {}, log() {}, onState() {} }); en._iniciarTimers(); assert.ok(en.attivita._t && !en.attivita._t._destroyed); en._pararTimers(); assert.ok(en.attivita._t._destroyed);
   console.log('OK: trasferimenti e coda di ogni computer\nTUDO OK');
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });

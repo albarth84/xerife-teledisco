@@ -598,8 +598,8 @@
     "Eliminato": "Deleted",
     "Rimane": "Left",
     "Ripristina": "Restore",
-    "Elimina per sempre...": "Delete permanently...",
-    "Svuota il cestino...": "Empty trash...",
+    "Elimina i selezionati...": "Delete selected...",
+    "Svuota tutto...": "Empty all...",
     "Svuotare il cestino? {n} file e le cartelle eliminate vengono cancellati per sempre, anche da Telegram.": "Empty the trash? {n} file(s) and the deleted folders are permanently deleted, from Telegram too.",
     "Svuota il cestino": "Empty trash",
     "Cestino svuotato.": "Trash emptied.",
@@ -626,6 +626,7 @@
     "Questo server: {n}": "This server: {n}",
     "Ripristinato nell'unità.": "Restored to the drive.",
     "Upload": "Upload",
+    "Trasferimenti degli altri computer non disponibili: {e}": "Transfers of other computers unavailable: {e}",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).en = d;

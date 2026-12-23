@@ -523,8 +523,8 @@ class Engine {
   }
 
   _iniciarTimers() {
-    this.attivita.iniciar();
     this._pararTimers();
+    this.attivita.iniciar();
     this._parando = false;
     // outro computador salvou o índice: o Telegram avisa na hora; a busca a cada 20 s é só a reserva
     const buscar = () => { if (!this._sync && !this._backingUp) this.buscarMudancas().catch((e) => this.log(t('Ricerca modifiche non riuscita:'), e.message)); };

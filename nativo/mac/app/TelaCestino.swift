@@ -23,13 +23,13 @@ struct TelaCestino: View {
                     TableColumn(t("Eliminato")) { x in Text(m.quando(x.eliminato)).foregroundStyle(.secondary) }.width(150)
                     TableColumn(t("Rimane")) { x in Text(giorni(x.scade)).foregroundStyle(.secondary) }.width(80)
                 }
-                .contextMenu(forSelectionType: String.self) { ids in Button(t("Ripristina")) { Task { await ripristina(ids) } }; Button(t("Elimina per sempre..."), role: .destructive) { sel = ids; elimina = true } }
+                .contextMenu(forSelectionType: String.self) { ids in Button(t("Ripristina")) { Task { await ripristina(ids) } }; Button(t("Elimina i selezionati..."), role: .destructive) { sel = ids; elimina = true } }
                 primaryAction: { ids in if let x = voci.first(where: { $0.id == ids.first }), x.dir { ir(x.p) } }
             }
             HStack {
-                Button(t("Svuota il cestino..."), role: .destructive) { svuota = true }.disabled(c["file"].i + c["cartelle"].i == 0)
+                Button(t("Svuota tutto..."), role: .destructive) { svuota = true }.disabled(c["file"].i + c["cartelle"].i == 0)
                 Spacer()
-                Button(t("Elimina per sempre..."), role: .destructive) { elimina = true }.disabled(sel.isEmpty)
+                Button(t("Elimina i selezionati..."), role: .destructive) { elimina = true }.disabled(sel.isEmpty)
                 Acao(t("Ripristina"), destaque: true) { await ripristina(sel) }.disabled(sel.isEmpty)
             }.padding(12)
         }

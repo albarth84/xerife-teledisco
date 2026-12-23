@@ -51,7 +51,10 @@ class Attivita {
     return { qui: this.qui(), altri: [...this.altri.values()].filter((x) => adesso - x.visto < FRESCO && (x.corso.length || x.codaN)).sort((a, b) => a.nome.localeCompare(b.nome)) };
   }
 
-  iniciar() { this._t = setInterval(() => this.giro().catch((x) => { const s = Number(x.seconds) || 30; this.prossimo = Date.now() + s * 1000; }), 4000); if (this._t.unref) this._t.unref(); }
+  iniciar() { this.parar(); this._t = setInterval(() => this.giro().catch((x) => {
+    this.prossimo = Date.now() + (Number(x.seconds) || 60) * 1000;
+    const m = x.errorMessage || x.message; if (m !== this._errore) { this._errore = m; this.e.log(t('Trasferimenti degli altri computer non disponibili: {e}', { e: m })); }
+  }), 4000); if (this._t.unref) this._t.unref(); }
   parar() { clearInterval(this._t); }
 
   async giro(adesso = Date.now()) {
