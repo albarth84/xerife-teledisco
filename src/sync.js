@@ -101,7 +101,7 @@ const canonico = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' 
  */
 const maisNovo = (l, r, tempo, sig) => ((tempo(r) || 0) !== (tempo(l) || 0) ? ((tempo(r) || 0) > (tempo(l) || 0) ? r : l) : sig(r) > sig(l) ? r : l);
 
-function mesclarMeta(base, local, remoto) {
+function mesclarMeta(base, local, remoto, remotoVecchio) {
   const out = { ...(remoto || {}), ...(local || {}) };
   const cb = base?.sync?.chats || {}, cl = local?.sync?.chats || {}, cr = remoto?.sync?.chats || {};
   const chats = {};
@@ -133,8 +133,10 @@ function mesclarMeta(base, local, remoto) {
   for (const [k, x] of Object.entries(local?.dispositivi || {})) if (!out.dispositivi[k] || (x.at || 0) > (out.dispositivi[k].at || 0)) out.dispositivi[k] = x;
   // cestino: ciò che uno dei due ha tolto (ripristinato o eliminato) non torna
   const tb = base?.cestino || {}, tl = local?.cestino || {}, tr = remoto?.cestino || {};
+  // (una versione vecchia riscrive una copia non aggiornata: del suo cestino non ci si fida)
   out.cestino = {};
-  for (const k of new Set([...Object.keys(tl), ...Object.keys(tr)])) if ((k in tl && k in tr) || !(k in tb)) out.cestino[k] = tl[k] || tr[k];
+  if (remotoVecchio) out.cestino = { ...tl };
+  else for (const k of new Set([...Object.keys(tl), ...Object.keys(tr)])) if ((k in tl && k in tr) || !(k in tb)) out.cestino[k] = tl[k] || tr[k];
   return out;
 }
 
@@ -152,7 +154,8 @@ function mesclarIndices(base, local, remoto) {
     else pega = b && sr === sb ? null : r;              // apagado neste computador
     if (pega) out.set(k, pega);
   }
-  const meta = mesclarMeta(base?.meta, local?.meta, remoto?.meta);
+  const vecchio = (j) => !!j && !(j.conosce || []).includes('cestino');
+  const meta = mesclarMeta(vecchio(base) ? { ...base?.meta, cestino: {} } : base?.meta, local?.meta, remoto?.meta, vecchio(remoto) && !vecchio(local));
   const nodes = [...out.values()];
   let igual = nodes.length === R.size && nodes.every((n) => assinatura(R.get(keyOf(n.path))) === assinatura(n));
   if (igual) igual = canonico(meta.sync?.chats || {}) === canonico(remoto?.meta?.sync?.chats || {}) && canonico(meta.dispositivi || {}) === canonico(remoto?.meta?.dispositivi || {}) && canonico(meta.cestino || {}) === canonico(remoto?.meta?.cestino || {}) && canonico(meta.pastas || {}) === canonico(remoto?.meta?.pastas || {}) && canonico(meta.cifra || null) === canonico(remoto?.meta?.cifra || null);

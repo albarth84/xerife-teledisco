@@ -59,7 +59,8 @@ class IndexStore {
   }
 
   toJSON() {
-    return { app: 'xerife-teledisco', version: 1, rev: this.rev, savedAt: Date.now(), nodes: [...this.nodes.values()], meta: this.meta };
+    // conosce: parti dell'indice che questa versione sa gestire; le versioni vecchie non lo scrivono (vedi mesclarIndices)
+    return { app: 'xerife-teledisco', version: 1, conosce: ['cestino'], rev: this.rev, savedAt: Date.now(), nodes: [...this.nodes.values()], meta: this.meta };
   }
 
   _insert(node) {

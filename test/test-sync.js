@@ -89,9 +89,12 @@ const tg = {
   console.log('OK: mesclagem entre computadores');
 
   // cestino: ripristinato su un computer non torna dall'altro; eliminati da entrambi si sommano
-  const v = (q) => ({ p: '/x', s: 1, parts: [], q }), con = (cestino) => ({ rev: 1, nodes: [], meta: { cestino } });
+  const v = (q) => ({ p: '/x', s: 1, parts: [], q }), con = (cestino) => ({ rev: 1, conosce: ['cestino'], nodes: [], meta: { cestino } });
   const mc = mesclarIndices(con({ a: v(1), b: v(2) }), con({ b: v(2), c: v(3) }), con({ a: v(1), b: v(2), d: v(4) }));
   assert.deepStrictEqual(Object.keys(mc.json.meta.cestino).sort(), ['b', 'c', 'd']); assert.strictEqual(mc.igualAoRemoto, false);
+  const vecchia = { rev: 5, nodes: [], meta: { cestino: {} } }; // versione che non conosce il cestino
+  const mv = mesclarIndices(con({ a: v(1) }), con({ a: v(1), b: v(2) }), vecchia); assert.deepStrictEqual(Object.keys(mv.json.meta.cestino).sort(), ['a', 'b']); assert.strictEqual(mv.igualAoRemoto, false);
+  assert.deepStrictEqual(Object.keys(mesclarIndices(vecchia, con({}), con({ a: v(1) })).json.meta.cestino), ['a'], 'e poi le versioni nuove si riallineano');
   console.log('OK: cestino condiviso tra i computer');
 
   // os dois computadores precisam chegar ao mesmo índice, senão reenviam um para o outro sem parar:
