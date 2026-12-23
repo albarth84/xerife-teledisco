@@ -27,6 +27,8 @@ for (const f of js) {
 }
 // app nativo do Mac: t("...")
 for (const f of fs.readdirSync(path.join(raiz, 'nativo', 'mac', 'app'))) for (const m of fs.readFileSync(path.join(raiz, 'nativo', 'mac', 'app', f), 'utf8').matchAll(/\bt\("((?:[^"\\]|\\.)*)"/g)) chaves.add(JSON.parse(`"${m[1]}"`));
+// app nativa per Windows: T("...")
+for (const f of fs.readdirSync(path.join(raiz, 'nativo', 'win')).filter((x) => x.endsWith('.cs'))) for (const m of fs.readFileSync(path.join(raiz, 'nativo', 'win', f), 'utf8').matchAll(/\bT\("((?:[^"\\]|\\.)*)"/g)) chaves.add(JSON.parse(`"${m[1]}"`));
 // textos passados por variável: map de erros (main.js), rótulos e tipos de transferência
 const mapa = fs.readFileSync(path.join(raiz, 'main.js'), 'utf8').match(/const map = \{([\s\S]*?)\};/)[1];
 for (const m of mapa.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1].replace(/\\'/g, "'"));

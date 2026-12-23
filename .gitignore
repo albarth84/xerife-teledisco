@@ -24,3 +24,8 @@ vendor/rclone
 vendor/restic
 vendor/restic.exe
 inicio.json
+dist-nativo/
+nativo/win/bin/
+nativo/win/obj/
+foto/
+dati-prova/

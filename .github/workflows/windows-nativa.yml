@@ -1,0 +1,30 @@
+# Compila e prova l'app nativa per Windows, con le foto delle schermate (Actions > Windows nativa > Artifacts).
+name: Windows nativa
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+env:
+  TELEDISCO_API_ID: ${{ secrets.TELEDISCO_API_ID }}
+  TELEDISCO_API_HASH: ${{ secrets.TELEDISCO_API_HASH }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  win:
+    runs-on: windows-latest
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - run: npm ci --ignore-scripts
+      - run: bash build/baixar-win.sh
+      - run: node build/definir-chave.js $env:TELEDISCO_API_ID $env:TELEDISCO_API_HASH
+      - run: if (!(Test-Path "${env:ProgramFiles(x86)}/NSIS/makensis.exe")) { choco install nsis -y --no-progress }
+      - run: pwsh nativo/win/compila.ps1
+      - name: Prova l'app installata e fotografa le schermate
+        timeout-minutes: 12
+        run: pwsh test/prova-windows.ps1
+      - run: node test/test-nucleo.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows-nativa, path: "foto/*\ndist-nativo/*.exe", retention-days: 3 }

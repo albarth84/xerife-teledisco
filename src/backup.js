@@ -97,6 +97,8 @@ class Backup {
     const unidade = this.engine.mounter && this.engine.mounter.letter;
     for (const p of novas) {
       if (unidade && (p === unidade || p.startsWith(unidade + (WIN ? ':' : '/')))) throw new Error(t('L\'unità T-Disk non può far parte del proprio backup.'));
+      // la radice contiene il sistema, non i dati: su Mac le cartelle personali stanno su un altro volume e resterebbero fuori
+      if (p === '/' || (WIN && /^c:\\?$/i.test(p))) throw new Error(t('Non serve salvare tutto il disco: scegli la tua cartella personale, {p}.', { p: os.homedir() }));
       if (!this.op.pastas.includes(p)) this.op.pastas.push(p);
     }
     this._salvar();

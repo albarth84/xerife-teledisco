@@ -32,7 +32,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await assert.rejects(bk.fazer()); await assert.rejects(bk.definirSenha('curta'));
   assert.deepStrictEqual(await bk.definirSenha('senha-do-backup', 'Mac di Prova'), { existia: false });
-  assert.throws(() => bk.adicionarPastas([WIN ? 'T:\\x' : '/Volumes/x/y'])); bk.adicionarPastas([docs]);
+  assert.throws(() => bk.adicionarPastas([WIN ? 'T:\\x' : '/Volumes/x/y'])); assert.throws(() => bk.adicionarPastas([WIN ? 'C:\\' : '/'])); bk.adicionarPastas([docs]);
   let u = await bk.fazer();
   assert.ok(u.ok && u.arquivos === 3, JSON.stringify(u));
   assert.ok(![...msgs.values()].some((d) => d.includes('versão 1') || d.includes('conta.txt')), 'no Telegram vai tudo cifrado');
