@@ -393,7 +393,9 @@
     // ---------- T-Disk Server ----------
     "Defina TDISK_PVE_DUMP para copiar os backups do Proxmox.": "Set TDISK_PVE_DUMP to copy the Proxmox backups.",
     "Defina TELEDISCO_API_ID e TELEDISCO_API_HASH (my.telegram.org) em /etc/tdisk/tdisk.env.": "Set TELEDISCO_API_ID and TELEDISCO_API_HASH (my.telegram.org) in /etc/tdisk/tdisk.env.",
-    "No celular: Telegram > Configurações > Dispositivos > Conectar dispositivo, e leia o QR Code acima.": "On your phone: Telegram > Settings > Devices > Link Desktop Device, and scan the QR code above.",
+    "Abra esta página no navegador e leia o QR Code com o celular (Telegram > Configurações > Dispositivos > Conectar dispositivo):": "Open this page in your browser and scan the QR code with your phone (Telegram > Settings > Devices > Link Desktop Device):",
+    "Telegram > Configurações > Dispositivos > Conectar dispositivo": "Telegram > Settings > Devices > Link Desktop Device",
+    "Quando esta página parar de responder, o código foi aceito: volte ao terminal.": "When this page stops responding, the code was accepted: go back to the terminal.",
     "Senha da verificação em duas etapas do Telegram: ": "Telegram two-step verification password: ",
     "Senha da criptografia do T-Disk: ": "T-Disk encryption password: ",
     "Pronto. Inicie o serviço: systemctl enable --now tdisk": "Done. Start the service: systemctl enable --now tdisk",

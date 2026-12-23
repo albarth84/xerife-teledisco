@@ -82,19 +82,40 @@ function perguntar(texto, oculto) {
 
 const esperar = (cond, ms = 500) => new Promise((ok) => { const i = setInterval(() => { if (cond()) { clearInterval(i); ok(); } }, ms); });
 
+/** Página temporária com o QR (só durante o login, em um endereço que não dá para adivinhar). */
+function paginaQr(lerQr) {
+  const chave = '/' + crypto.randomBytes(9).toString('base64url');
+  const srv = http.createServer((req, res) => {
+    if (req.url !== chave) { res.writeHead(404); return res.end(); }
+    const qr = lerQr();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' });
+    // recarrega a cada 3 s: o Telegram troca o código a cada 30 s
+    res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>T-Disk</title><body style="font:18px system-ui;text-align:center;margin-top:8vh;background:#fff;color:#111">${qr ? `<img src="${qr.dataUrl}" width="360" height="360" alt="QR">` : ''}<p>${t('Telegram > Configurações > Dispositivos > Conectar dispositivo')}</p><p>${t('Quando esta página parar de responder, o código foi aceito: volte ao terminal.')}</p>`);
+  });
+  return new Promise((ok, falha) => {
+    srv.on('error', falha);
+    srv.listen(PORTA + 1, '0.0.0.0', () => ok({ url: `http://${ipLocal()}:${PORTA + 1}${chave}`, fechar: () => { srv.close(); srv.closeAllConnections(); } }));
+  });
+}
+
+const ipLocal = () => (Object.values(os.networkInterfaces()).flat().find((x) => x && x.family === 'IPv4' && !x.internal) || {}).address || '127.0.0.1';
+
 async function login() {
   if (!require('../src/chave-api').lerChaveEmbutida()) throw new Error(t('Defina TELEDISCO_API_ID e TELEDISCO_API_HASH (my.telegram.org) em /etc/tdisk/tdisk.env.'));
   const engine = novoMotor();
   let ultimo = null;
-  // desenha o QR no terminal toda vez que o Telegram renova o código
+  const pagina = await paginaQr(() => engine.qr);
+  console.log('\n' + t('Abra esta página no navegador e leia o QR Code com o celular (Telegram > Configurações > Dispositivos > Conectar dispositivo):') + `\n\n   ${pagina.url}\n`);
+  // também no terminal, se couber: dois espaços coloridos por quadrado (com os meios blocos, a fonte de alguns terminais deixa frestas)
   engine.onState = async (s) => {
     if (s.qr && s.qr.url !== ultimo) {
       ultimo = s.qr.url;
-      console.log('\n' + await QRCode.toString(s.qr.url, { type: 'terminal', small: true }));
-      console.log(t('No celular: Telegram > Configurações > Dispositivos > Conectar dispositivo, e leia o QR Code acima.'));
+      const qr = await QRCode.toString(s.qr.url, { type: 'terminal' });
+      if ((process.stdout.columns || 0) >= qr.split('\n').length * 2) console.log('\n' + qr);
     }
   };
   const r = await engine.startQr();
+  pagina.fechar();
   if (r && r.needPassword) {
     for (;;) {
       try { await engine.checkPassword(await perguntar(t('Senha da verificação em duas etapas do Telegram: '), true)); break; } catch (e) { console.log(e.message); }
@@ -114,8 +135,7 @@ async function login() {
 }
 
 function mostrarToken() {
-  const ips = Object.values(os.networkInterfaces()).flat().filter((x) => x && x.family === 'IPv4' && !x.internal).map((x) => x.address);
-  console.log(t('Endereço: {u}', { u: `http://${ENDERECO === '0.0.0.0' ? ips[0] || '<ip>' : ENDERECO}:${PORTA}` }));
+  console.log(t('Endereço: {u}', { u: `http://${ENDERECO === '0.0.0.0' ? ipLocal() : ENDERECO}:${PORTA}` }));
   console.log(t('Token: {k}', { k: config.servidorToken }));
 }
 
