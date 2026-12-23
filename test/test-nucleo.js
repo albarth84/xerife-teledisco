@@ -40,7 +40,7 @@ const { lerCache } = require('../src/nuvem');
   assert.strictEqual((await chama('estado')).ok, false, 'antes do inicio nada funciona');
   const ini = await chama('inicio', { dados, vendor: path.join(__dirname, '..', 'vendor'), chave, idioma: 'it-IT', dev: true }); assert.ok(ini.ok && ini.data.versao);
   const e = (await chama('estado')).data; assert.strictEqual(e.status, 'desconectado'); assert.strictEqual(e.idioma, 'it');
-  assert.ok(eventos.some((v) => v.ev === 'idioma' && v.data.textos['Abrir T-Disk']));
+  assert.ok(eventos.some((v) => v.ev === 'idioma' && v.data.textos['enviando']));
   assert.strictEqual((await chama('constructor')).ok, false);
   assert.ok((await chama('salvarOpcoes', { idioma: 'en', autoMount: false })).ok); const op = (await chama('opcoes')).data; assert.deepStrictEqual([op.idioma, op.autoMount], ['en', false]);
   if (process.platform === 'darwin') assert.strictEqual((await chama('pontoMontagem')).data, '/tmp/escolhida');

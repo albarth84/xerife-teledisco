@@ -148,7 +148,7 @@ class Miniaturas {
     try {
       await fsp.writeFile(script, SCRIPT, 'ascii');
       await fsp.writeFile(lista, lote.map((n) => `${L}:` + n.path.replace(/\//g, '\\')).join('\r\n'), 'utf8');
-    } catch (e) { this.log(t('Miniaturas: não consegui preparar:'), e.message); return; }
+    } catch (e) { this.log(t('Miniature: preparazione non riuscita:'), e.message); return; }
 
     const proc = spawn(this.ps, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Lista', lista], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     this.proc = proc;
@@ -171,7 +171,7 @@ class Miniaturas {
       if (Date.now() - ultimo <= SEM_RESPOSTA) return;
       clearInterval(vigia);
       const i = Math.max(atual, 0);
-      this.log(t('Miniaturas: arquivo demorou demais, pulando:'), (lote[i] && lote[i].path) || '?');
+      this.log(t('Miniature: file troppo lento, lo salto:'), (lote[i] && lote[i].path) || '?');
       marcar(i);
       this._matar();
       // um processo preso numa leitura da unidade pode demorar a sair: segue a vida depois de 30 s

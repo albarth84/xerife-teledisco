@@ -23,19 +23,18 @@ function normalizaTelefone(p) {
   let d = s.replace(/[^0-9]/g, '');
   if (s.startsWith('00')) d = d.slice(2);
   // sem código do país: Brasil com o app em português, Itália com o app em italiano
-  if (!temMais && idioma() === 'pt') { d = d.replace(/^0+/, ''); if (d.length === 10 || d.length === 11) d = '55' + d; }
   if (!temMais && idioma() === 'it' && d.length <= 10) d = '39' + d;
   // Brasil: tira o 0 antes do DDD (+55 0 92 ...) e confere o formato
   if (d.startsWith('55')) {
     d = '55' + d.slice(2).replace(/^0+/, '');
     const resto = d.slice(2);
-    if (resto.length !== 10 && resto.length !== 11) throw new Error(t('Número incompleto. Digite DDD + número, ex.: +55 00 00000-0000'));
+    if (resto.length !== 10 && resto.length !== 11) throw new Error(t('Numero incompleto. Inserisci prefisso + numero, es.: +39 333 123 4567'));
   }
-  if (d.length < 8) throw new Error(t('Número incompleto. Digite DDD + número, ex.: +55 00 00000-0000'));
+  if (d.length < 8) throw new Error(t('Numero incompleto. Inserisci prefisso + numero, es.: +39 333 123 4567'));
   return '+' + d;
 }
 
-const comTempo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(t('tempo esgotado'))), ms))]);
+const comTempo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(t('tempo scaduto'))), ms))]);
 
 class Engine {
   /**
@@ -61,7 +60,7 @@ class Engine {
     this.index = new IndexStore(path.join(dataDir, 'indice.json'));
     this.server = null;
     this.mounter = new Mounter({ rclonePath, cacheDir: path.join(this._pastaCache(), 'cache'), log: this.log });
-    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this.log(t('A unidade foi desmontada inesperadamente.')); this._emit(); };
+    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this.log(t('L\'unità è stata smontata inaspettatamente.')); this._emit(); };
     // miniaturas: só no Windows (o pré-carregador usa o thumbcache do Explorador)
     this.miniaturas = new Miniaturas({ dir: dataDir, index: this.index, letra: () => (!MAC && this.mounter.mode === 'rclone' ? this.mounter.letter : null), log: this.log, onChange: () => this._emit() });
     this.user = null;
@@ -128,7 +127,7 @@ class Engine {
   _newClient(session) {
     if (this.tg) this.tg.disconnect();
     const k = this._api();
-    if (!k) throw new Error(t('Chave do app não configurada.'));
+    if (!k) throw new Error(t('Chiave dell\'app non configurata.'));
     const lim = this._limitePrevias();
     this.tg = new TelegramStorage({ apiId: k.apiId, apiHash: k.apiHash, session: session === undefined ? this.config.session : session, dispositivo: this.nomeDispositivo(), log: this.log, cacheDir: lim > 0 ? path.join(this._pastaCache(), 'previas') : null });
     if (this.tg.previas) this.tg.previas.limite = lim * 1024 * 1024;
@@ -170,7 +169,7 @@ class Engine {
 
   /** Liga a criptografia dos próximos envios. 1ª vez cria a chave; depois só confere a senha. */
   async ligarCifra(senha) {
-    if (!this.tg) throw new Error(t('Conecte ao Telegram primeiro.'));
+    if (!this.tg) throw new Error(t('Connettiti prima a Telegram.'));
     await this.buscarMudancas().catch(() => {}); // outro PC pode já ter criado a chave
     let k;
     if (this.index.meta.cifra && this.tg.chave && !senha) k = this.tg.chave; // já desbloqueada neste PC
@@ -180,12 +179,12 @@ class Engine {
       k = r.chave;
       this.index.meta.cifra = r.cofre;
       this.index.changed();
-      this.log(t('Chave de criptografia criada. Guarde a senha: sem ela ninguém abre os arquivos cifrados.'));
+      this.log(t('Chiave di crittografia creata. Conserva la password: senza di essa nessuno può aprire i file cifrati.'));
     }
     this._guardarChave(k);
     this.config.cifrar = true;
     this.saveConfig(this.config);
-    this.log(t('Criptografia ligada: os próximos arquivos enviados vão cifrados.'));
+    this.log(t('Crittografia attivata: i prossimi file inviati saranno cifrati.'));
     this._emit();
     return this._cifraInfo();
   }
@@ -193,29 +192,29 @@ class Engine {
   desligarCifra() {
     this.config.cifrar = false;
     this.saveConfig(this.config);
-    this.log(t('Criptografia desligada para os próximos envios (os arquivos já cifrados continuam abrindo).'));
+    this.log(t('Crittografia disattivata per i prossimi invii (i file già cifrati continuano ad aprirsi).'));
     this._emit();
     return this._cifraInfo();
   }
 
   /** Outro computador: digita a senha para abrir os arquivos cifrados. */
   desbloquearCifra(senha) {
-    if (!this.index.meta.cifra) throw new Error(t('Nenhum arquivo cifrado nesta conta.'));
+    if (!this.index.meta.cifra) throw new Error(t('Nessun file cifrato in questo account.'));
     this._guardarChave(cifra.abrirCofre(this.index.meta.cifra, senha));
     this.saveConfig(this.config);
-    this.log(t('Senha de criptografia aceita: os arquivos cifrados já abrem neste computador.'));
+    this.log(t('Password di crittografia accettata: i file cifrati ora si aprono su questo computer.'));
     this._emit();
     return this._cifraInfo();
   }
 
   trocarSenhaCifra(atual, nova) {
-    if (!this.index.meta.cifra) throw new Error(t('A criptografia ainda não foi ligada.'));
+    if (!this.index.meta.cifra) throw new Error(t('La crittografia non è ancora stata attivata.'));
     const k = cifra.abrirCofre(this.index.meta.cifra, atual);
     this.index.meta.cifra = cifra.embrulhar(k, nova);
     this.index.changed();
     this._guardarChave(k);
     this.saveConfig(this.config);
-    this.log(t('Senha de criptografia trocada.'));
+    this.log(t('Password di crittografia cambiata.'));
     this._emit();
     return this._cifraInfo();
   }
@@ -274,8 +273,8 @@ class Engine {
    * até conseguir. Só pede login de novo se o Telegram disser que a sessão foi encerrada.
    */
   async resume() {
-    if (!this._api() || !this.config.session) { this.log(t('Sem login salvo (chave: {a}, sessão: {b}). Mostrando login.', { a: this._api() ? 'ok' : t('falta'), b: this.config.session ? 'ok' : t('vazia') })); this.status = 'desconectado'; this._emit(); return false; }
-    this.log(t('Entrando com o login salvo...'));
+    if (!this._api() || !this.config.session) { this.log(t('Nessun accesso salvato (chiave: {a}, sessione: {b}). Mostro la schermata di accesso.', { a: this._api() ? 'ok' : t('mancante'), b: this.config.session ? 'ok' : t('vuota') })); this.status = 'desconectado'; this._emit(); return false; }
+    this.log(t('Accesso con le credenziali salvate...'));
     this.status = 'reconectando';
     this._emit();
     for (let tent = 0; this.status === 'reconectando'; tent++) {
@@ -284,7 +283,7 @@ class Engine {
         await comTempo(this.tg.connect(), 25000);
         const r = await comTempo(this.tg.sessaoValida(), 25000);
         if (r === false) {
-          this.log(t('O Telegram encerrou esta sessão (removida em Dispositivos?). Entre de novo.'));
+          this.log(t('Telegram ha chiuso questa sessione (rimossa in Dispositivi?). Accedi di nuovo.'));
           this.config.session = ''; this.saveConfig(this.config);
           this.status = 'desconectado'; this._emit();
           return false;
@@ -296,7 +295,7 @@ class Engine {
         if (this.status !== 'reconectando') return false;
         const seg = Math.min(5 * (tent + 1), 30);
         this._semRede = true;
-        this.log(t('Sem conexão com o Telegram ({a}). Tentando de novo em {b}s...', { a: e.errorMessage || e.message, b: seg }));
+        this.log(t('Nessuna connessione a Telegram ({a}). Nuovo tentativo tra {b}s...', { a: e.errorMessage || e.message, b: seg }));
         this._emit();
         await new Promise((res) => { this._acordar = res; setTimeout(res, seg * 1000); });
       } finally { this._semRede = this.status === 'reconectando' && this._semRede; }
@@ -320,7 +319,7 @@ class Engine {
     await this.tg.connect();
     const r = await this.tg.sendCode(phone);
     this.status = 'aguardando-codigo';
-    this.log(t('Código enviado para'), phone, r.viaApp ? t('(no app do Telegram)') : t('(por SMS)'));
+    this.log(t('Codice inviato a'), phone, r.viaApp ? t('(nell\'app di Telegram)') : t('(via SMS)'));
     this._emit();
     return r;
   }
@@ -343,15 +342,15 @@ class Engine {
     this.config.session = this.tg.sessionString();
     // com tempo limite: se o Telegram não responder (ex.: app fechado à força há pouco), tenta de novo
     this.user = await comTempo(this.tg.me(), 30000);
-    this.log(t('Conectado como'), this.user.name || this.user.phone);
+    this.log(t('Connesso come'), this.user.name || this.user.phone);
     const ch = await comTempo(this.tg.ensureChannel(this.config.channel), 60000);
-    if (ch.created) this.log(t('Canal privado criado:'), ch.title);
-    else this.log(t('Usando canal:'), ch.title || this.config.channel?.title);
+    if (ch.created) this.log(t('Canale privato creato:'), ch.title);
+    else this.log(t('Uso il canale:'), ch.title || this.config.channel?.title);
     this.config.channel = { id: ch.id, hash: ch.hash, title: ch.title || this.config.channel?.title || 'Xerife TeleDisco' };
     this.saveConfig(this.config);
     await this._loadIndex(ch.created);
     this._carregarChave();
-    if (this.index.meta.cifra && !this.tg.chave) this.log(t('Esta conta tem arquivos cifrados: digite a senha em Opções > Criptografia para abri-los neste computador.'));
+    if (this.index.meta.cifra && !this.tg.chave) this.log(t('Questo account ha file cifrati: inserisci la password in Impostazioni > Crittografia per aprirli su questo computer.'));
     this.status = 'conectado';
     await this._startServer();
     this._iniciarTimers();
@@ -371,11 +370,11 @@ class Engine {
           this._gravarBase(remoto.data);
           this.config.lastBackupMsgId = remoto.msgId;
           this.saveConfig(this.config);
-          this.log(t('Índice restaurado do Telegram ({a} arquivos).', { a: this.index.stats().files }));
+          this.log(t('Indice ripristinato da Telegram ({a} file).', { a: this.index.stats().files }));
         } else this._aplicarRemoto(remoto);
       }
-    } catch (e) { this.log(t('Não consegui ler o índice do canal:'), e.message); }
-    this.log(t('Índice: {a} arquivos, {b} pastas.', { a: this.index.stats().files, b: this.index.stats().dirs }));
+    } catch (e) { this.log(t('Impossibile leggere l\'indice del canale:'), e.message); }
+    this.log(t('Indice: {a} file, {b} cartelle.', { a: this.index.stats().files, b: this.index.stats().dirs }));
   }
 
   // ---------- Vários computadores: o índice no canal é mesclado com o local ----------
@@ -395,8 +394,8 @@ class Engine {
     const eram = caminhos([...this.index.nodes.values()]), ficam = caminhos(json.nodes);
     const sairam = [...eram].filter((p) => !ficam.has(p)), entraram = [...ficam].filter((p) => !eram.has(p));
     const lista = (ps) => ps.slice(0, 10).join(', ') + (ps.length > 10 ? ` (+${ps.length - 10})` : '');
-    if (sairam.length) this.log(t('Apagados em outro computador: {l}', { l: lista(sairam) }));
-    if (entraram.length) this.log(t('Novos de outro computador: {l}', { l: lista(entraram) }));
+    if (sairam.length) this.log(t('Eliminati su un altro computer: {l}', { l: lista(sairam) }));
+    if (entraram.length) this.log(t('Nuovi da un altro computer: {l}', { l: lista(entraram) }));
     this.index.fromJSON(json);
     this.index.saveNow();
     this._gravarBase(remoto.data);
@@ -405,7 +404,7 @@ class Engine {
     if (!igualAoRemoto) this.index.changed(); // envia a versão juntada
     this._carregarChave();
     const depois = this.index.stats().files;
-    this.log(t('Mudanças de outro computador aplicadas ({a}{b} arquivos).', { a: depois - antes >= 0 ? '+' : '', b: depois - antes }));
+    this.log(t('Modifiche di un altro computer applicate ({a}{b} file).', { a: depois - antes >= 0 ? '+' : '', b: depois - antes }));
     this._emit();
   }
 
@@ -441,7 +440,7 @@ class Engine {
   }
 
   async listarConversas() {
-    if (!this.tg) throw new Error(t('Conecte ao Telegram primeiro.'));
+    if (!this.tg) throw new Error(t('Connettiti prima a Telegram.'));
     const pastaIds = new Set(Object.values(this.index.meta.pastas || {}).map((e) => String(e.ref.id)));
     const lista = (await this.tg.listarConversas()).filter((c) => !(c.ref.type === 'channel' && (pastaIds.has(String(c.ref.id)) || (c.kind === 'canal' && c.criador && c.privado))));
     const salvas = this.index.meta.sync?.chats;
@@ -493,11 +492,11 @@ class Engine {
     if (this._sync) return this._sync;
     this._sync = (async () => {
       try {
-        await this.buscarMudancas().catch((e) => this.log(t('Não consegui buscar mudanças:'), e.message));
-        await this.cicloPastas(true).catch((e) => this.log(t('Pastas:'), e.errorMessage || e.message));
+        await this.buscarMudancas().catch((e) => this.log(t('Impossibile cercare modifiche:'), e.message));
+        await this.cicloPastas(true).catch((e) => this.log(t('Cartelle:'), e.errorMessage || e.message));
         const chats = Object.values(this.index.meta.sync?.chats || {}).filter((c) => c.on);
         if (!chats.length) { this.index.meta.sync = this.index.meta.sync || {}; this.index.meta.sync.ultimo = Date.now(); this.index.changed(); return 0; }
-        this.log(t('Sincronizando {a} conversa(s)...', { a: chats.length }));
+        this.log(t('Sincronizzazione di {a} chat...', { a: chats.length }));
         this._emit();
         const n = await importarConversas(this.tg, this.index, chats, {
           log: this.log,
@@ -506,10 +505,10 @@ class Engine {
         });
         this.index.meta.sync.ultimo = Date.now();
         this.index.changed();
-        this.log(t('Sincronização concluída: {a} arquivo(s) novo(s) na unidade (pasta Telegram).', { a: n }));
+        this.log(t('Sincronizzazione completata: {a} file nuovi nell\'unità (cartella Telegram).', { a: n }));
         return n;
       } catch (e) {
-        this.log(t('Falha na sincronização:'), e.errorMessage || e.message);
+        this.log(t('Sincronizzazione non riuscita:'), e.errorMessage || e.message);
         throw e;
       } finally { this._sync = null; this._syncProg = null; this._emit(); }
     })();
@@ -520,7 +519,7 @@ class Engine {
     this._pararTimers();
     this._parando = false;
     // outro computador salvou o índice: o Telegram avisa na hora; a busca a cada 20 s é só a reserva
-    const buscar = () => { if (!this._sync && !this._backingUp) this.buscarMudancas().catch((e) => this.log(t('Busca de mudanças falhou:'), e.message)); };
+    const buscar = () => { if (!this._sync && !this._backingUp) this.buscarMudancas().catch((e) => this.log(t('Ricerca modifiche non riuscita:'), e.message)); };
     this._tBusca = setInterval(buscar, 20 * 1000);
     if (this.tg) this._pararAvisoIndice = this.tg.aoNovoIndice((id) => { if (id !== this.config.lastBackupMsgId) setTimeout(buscar, 1000); });
     // sincronização automática: a cada X minutos ou todo dia num horário (Sincronizar > agenda)
@@ -533,7 +532,7 @@ class Engine {
     };
     this._tSync = setInterval(auto, 30 * 1000);
     this._tSync1 = setTimeout(auto, 21 * 1000);
-    const pastas = () => { if (!this._sync) this.cicloPastas(false).catch((e) => this.log(t('Pastas:'), e.errorMessage || e.message)); };
+    const pastas = () => { if (!this._sync) this.cicloPastas(false).catch((e) => this.log(t('Cartelle:'), e.errorMessage || e.message)); };
     this._tPastas = setInterval(pastas, 2 * 60 * 1000);
     this._tPastas1 = setTimeout(pastas, 10 * 1000);
   }
@@ -550,6 +549,7 @@ class Engine {
       }
       await this.pastas.processarPendentes();
       await this.pastas.detectar();
+      await this.pastas.eliminaScaduti();
       await this.pastas.importar();
       if (completo) await this.pastas.verificarApagados();
       this._emit();
@@ -558,13 +558,16 @@ class Engine {
 
   reativarPasta(chave) {
     const e = this.pastas.reativar(chave);
-    this.log(t('Pasta {a} de volta na unidade (canal "{b}").', { a: e.path, b: e.title }));
+    this.log(t('Cartella {a} di nuovo nell\'unità (canale "{b}").', { a: e.path, b: e.title }));
     this.cicloPastas(false).catch(() => {});
     return this._syncInfo();
   }
 
   /** Apaga do Telegram as mensagens que nenhum arquivo usa mais (só nos canais do T-Disk). */
   async apagarOrfas(partes) { if (this.server && partes && partes.length) await this.server._deleteOrphans(partes); }
+
+  /** Elimina subito da Telegram il canale di una cartella già tolta. */
+  async eliminaCanale(chiave) { await this.pastas.eliminaCanale(chiave); this._emit(); }
 
   _pararTimers() {
     this._parando = true;
@@ -584,11 +587,11 @@ class Engine {
     });
     await this.server.listen(o.port || 0, o.host);
     if (o.socket) await this.server.listenSocket(o.socket);
-    this.log(t('Servidor local pronto na porta'), this.server.port);
+    this.log(t('Server locale pronto sulla porta'), this.server.port);
   }
 
   async mount(letter) {
-    if (!this.server) throw new Error(t('Conecte ao Telegram primeiro.'));
+    if (!this.server) throw new Error(t('Connettiti prima a Telegram.'));
     if (this.mounter.letter) return this.state();
     if (MAC) { /* no Mac a unidade vira uma pasta (config.pontoMontagem, padrão ~/T-Disk) */ }
     else if (letter) { this.config.letter = letter; this.saveConfig(this.config); }
@@ -602,8 +605,8 @@ class Engine {
     this.status = 'montado';
     if (!MAC && r.mode === 'rclone' && this.config.miniaturas !== false) this.miniaturas.iniciar();
     this._limparDisco(r.mode === 'nfs' || (r.mode === 'rclone' && this.config.modoEnvio === 'cache'));
-    const modo = r.mode === 'rclone' ? t('modo completo') : r.mode === 'nfs' ? t('modo NFS') : t('modo nativo');
-    this.log(MAC ? t('Unidade montada em {a} ({b}).', { a: r.letter, b: modo }) : t('Unidade {a}: montada ({b}).', { a: r.letter, b: modo }));
+    const modo = r.mode === 'rclone' ? t('modalità completa') : r.mode === 'nfs' ? t('modalità NFS') : t('modalità nativa');
+    this.log(MAC ? t('Unità montata in {a} ({b}).', { a: r.letter, b: modo }) : t('Unità {a}: montata ({b}).', { a: r.letter, b: modo }));
     this._emit();
     return this.state();
   }
@@ -622,24 +625,24 @@ class Engine {
       const dirs = new Set([path.join(this.mounter.cacheDir), path.join(this.dataDir, 'cache')]);
       let total = { apagados: 0, bytes: 0, mantidas: 0 };
       for (const d of dirs) { const r = await limparCacheAntigo(d, manter); total.apagados += r.apagados; total.bytes += r.bytes; total.mantidas += r.mantidas; }
-      if (total.apagados) this.log(t('Espaço liberado no disco: {a} GB de cache antigo apagados.', { a: t.num(total.bytes / 1073741824, 1) }));
-      if (total.mantidas) this.log(t('Há {a} pasta(s) de cache antigo com envios que não terminaram; mantidas no disco.', { a: total.mantidas }));
+      if (total.apagados) this.log(t('Spazio liberato sul disco: eliminati {a} GB di cache vecchia.', { a: t.num(total.bytes / 1073741824, 1) }));
+      if (total.mantidas) this.log(t('Ci sono {a} cartelle di cache vecchia con invii non terminati; mantenute sul disco.', { a: total.mantidas }));
       await fs.promises.rm(path.join(this.dataDir, 'temp'), { recursive: true, force: true }).catch(() => {});
-    } catch (e) { this.log(t('Não consegui limpar o cache antigo:'), e.message); }
+    } catch (e) { this.log(t('Impossibile pulire la cache vecchia:'), e.message); }
   }
 
   async unmount() {
     this.miniaturas.parar();
     await this.mounter.unmount();
     if (this.status === 'montado') this.status = 'conectado';
-    this.log(t('Unidade desmontada.'));
+    this.log(t('Unità smontata.'));
     this._emit();
   }
 
 
   async limparPrevias() {
     if (this.tg && this.tg.previas) await this.tg.previas.limpar();
-    this.log(t('Cache de carregamento limpo.'));
+    this.log(t('Cache di caricamento svuotata.'));
     this._emit();
   }
 
@@ -708,7 +711,7 @@ class Engine {
     clearTimeout(this._backupTimer);
     if (!this._primeiraMudanca) this._primeiraMudanca = Date.now();
     const espera = Math.max(0, Math.min(4000, this._primeiraMudanca + 30000 - Date.now()));
-    this._backupTimer = setTimeout(() => { this._primeiraMudanca = null; this.backupNow().catch((e) => this.log(t('Falha no backup do índice:'), e.message)); }, espera);
+    this._backupTimer = setTimeout(() => { this._primeiraMudanca = null; this.backupNow().catch((e) => this.log(t('Backup dell\'indice non riuscito:'), e.message)); }, espera);
   }
 
   backupNow() {
@@ -719,7 +722,7 @@ class Engine {
       try {
         const remoto = await this.tg.findLatestIndex(this.config.lastBackupMsgId);
         if (remoto && !remoto.igual) this._aplicarRemoto(remoto);
-      } catch (e) { this.log(t('Não consegui conferir o índice do canal:'), e.message); }
+      } catch (e) { this.log(t('Impossibile verificare l\'indice del canale:'), e.message); }
       const old = this.config.lastBackupMsgId;
       const json = this.index.toJSON();
       json.baseId = old || null; // de qual índice do canal esta versão partiu (ver _aplicarRemoto)
@@ -729,7 +732,7 @@ class Engine {
       this.saveConfig(this.config);
       this._gravarBase(json);
       if (old && old !== id) await this.tg.deleteMessages([old]).catch(() => {});
-      this.log(t('Índice salvo no Telegram (rev'), this.index.rev + ').');
+      this.log(t('Indice salvato su Telegram (rev'), this.index.rev + ').');
       if (this.index.rev !== json.rev) this._scheduleBackup(); // mudou enquanto enviava: salva de novo
     }).finally(() => { this._backingUp = false; });
   }

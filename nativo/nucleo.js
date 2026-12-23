@@ -39,7 +39,7 @@ function registrar(linha) {
 }
 function aplicarIdioma() {
   const l = i18n.setIdioma(config.idioma && config.idioma !== 'auto' ? config.idioma : i18n.doSistema(o.idioma || 'it'));
-  evento('idioma', { idioma: l, textos: l === 'pt' ? {} : require(`../src/idiomas/${l}`) });
+  evento('idioma', { idioma: l, textos: require(`../src/idiomas/${l}`) });
 }
 const ocupado = () => !!(engine.server && [...engine.server.active.values()].some((a) => a.type === 'enviando'));
 const estado = () => ({ ...engine.state(), atualizacao: atualizador && atualizador.info(), backup: backup && backup.estado(), dispositivo: engine.nomeDispositivo() });
@@ -47,13 +47,13 @@ const estado = () => ({ ...engine.state(), atualizacao: atualizador && atualizad
 function traduz(e) {
   const m = e.errorMessage || e.message || String(e);
   const map = {
-    PHONE_NUMBER_INVALID: 'Número de telefone inválido. Digite com DDD, ex.: +55 00 00000-0000',
-    PHONE_CODE_INVALID: 'Código incorreto.',
-    PHONE_CODE_EXPIRED: 'Código expirou. Peça outro.',
-    PASSWORD_HASH_INVALID: 'Senha de verificação em duas etapas incorreta.',
-    API_ID_INVALID: 'Esta cópia do T-Disk está com a chave do app inválida. Baixe a versão mais nova.',
-    FLOOD_WAIT: 'Muitas tentativas. Aguarde alguns minutos.',
-    PHONE_NUMBER_BANNED: 'Esse número está banido pelo Telegram.',
+    PHONE_NUMBER_INVALID: 'Numero di telefono non valido. Inseriscilo con il prefisso, es.: +39 333 123 4567',
+    PHONE_CODE_INVALID: 'Codice errato.',
+    PHONE_CODE_EXPIRED: 'Il codice è scaduto. Richiedine un altro.',
+    PASSWORD_HASH_INVALID: 'Password della verifica in due passaggi errata.',
+    API_ID_INVALID: 'Questa copia di T-Disk ha una chiave dell\'app non valida. Scarica la versione più recente.',
+    FLOOD_WAIT: 'Troppi tentativi. Attendi qualche minuto.',
+    PHONE_NUMBER_BANNED: 'Questo numero è stato bloccato da Telegram.',
   };
   for (const k of Object.keys(map)) if (m.includes(k)) return t(map[k]);
   return m;
@@ -65,13 +65,13 @@ function instalarWinfsp() {
   if (winfspInstalled()) return Promise.resolve(true);
   if (!fs.existsSync(msi)) return Promise.resolve(false);
   if (instalandoWinfsp) return instalandoWinfsp;
-  engine.log(t('Instalando o WinFsp (componente da unidade). Confirme a permissão do Windows...'));
+  engine.log(t('Installazione di WinFsp (componente dell\'unità). Conferma il permesso di Windows...'));
   instalandoWinfsp = new Promise((resolve) => {
     const p = spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'msiexec.exe'), ['/i', msi, '/passive', '/norestart'], { windowsHide: false });
     p.on('error', () => resolve(-1)); p.on('exit', resolve);
   }).then((c) => {
     const ok = winfspInstalled();
-    engine.log(ok ? t('WinFsp instalado: unidade sem limite de tamanho.') : t('O WinFsp não foi instalado (código {c}). A unidade vai funcionar no modo limitado.', { c }));
+    engine.log(ok ? t('WinFsp installato: unità senza limiti di dimensione.') : t('WinFsp non è stato installato (codice {c}). L\'unità funzionerà in modalità limitata.', { c }));
     instalandoWinfsp = null; engine._emit();
     return ok;
   });
@@ -80,7 +80,7 @@ function instalarWinfsp() {
 async function montar(letra) {
   if (engine.mounter.letter) return;
   if (!MAC && !winfspInstalled() && !config.winfspPerguntado) { config.winfspPerguntado = true; cfg.salvar(config); await instalarWinfsp(); }
-  try { await engine.mount(letra); } catch (e) { engine.log(t('Erro ao montar:'), e.message); throw e; }
+  try { await engine.mount(letra); } catch (e) { engine.log(t('Errore durante il montaggio:'), e.message); throw e; }
 }
 async function remontar() {
   if (ocupado()) return 'depois';
@@ -101,7 +101,7 @@ const acoes = {
   async inicio(op) {
     o = op;
     fs.mkdirSync(o.dados, { recursive: true });
-    registrar(`--- Iniciando v${pacote.version} (nativo ${process.platform}-${process.arch}) dados=${o.dados}`);
+    registrar(`--- Avvio v${pacote.version} (nativa ${process.platform}-${process.arch}) dati=${o.dados}`);
     cfg = new Config(o.dados, { chave: o.chave, antiga: o.chaveAntiga, log: registrar });
     if (!o.chaveAntiga && !o.semChaveAntiga && cfg.precisaChaveAntiga()) return { precisaChaveAntiga: true };
     config = cfg.ler();
@@ -115,7 +115,7 @@ const acoes = {
     const conferir = () => { if (config.atualizarAuto !== false && !o.dev) atualizador.verificar().catch(() => {}); };
     setTimeout(conferir, 60000).unref(); setInterval(conferir, 6 * 3600000).unref();
     engine.refreshLetters();
-    engine.resume().catch((e) => engine.log('Não reconectou:', e.message)).then(() => engine.refreshLetters());
+    engine.resume().catch((e) => engine.log('Riconnessione non riuscita:', e.message)).then(() => engine.refreshLetters());
     return { versao: pacote.version };
   },
   estado,
@@ -134,19 +134,19 @@ const acoes = {
   desmontar: () => engine.unmount(),
   letras: () => engine.refreshLetters(),
   async instalarWinfsp() {
-    if (!(await instalarWinfsp())) throw new Error(t('O WinFsp não foi instalado. Tente de novo e clique em "Sim" quando o Windows pedir permissão.'));
+    if (!(await instalarWinfsp())) throw new Error(t('WinFsp non è stato installato. Riprova e fai clic su "Sì" quando Windows chiede il permesso.'));
   },
   async instalarFuse() {
-    if (!(await require('../src/fuse-mac').instalarFuseT({ log: engine.log }))) throw new Error(t('O FUSE-T não foi instalado.'));
+    if (!(await require('../src/fuse-mac').instalarFuseT({ log: engine.log }))) throw new Error(t('FUSE-T non è stato installato.'));
     return engine.mounter.mode === 'nfs' ? remontar() : 'nao';
   },
   salvarIndice: () => engine.backupNow(),
   buscarMudancas: () => engine.buscarMudancas(),
   limparPrevias: () => engine.limparPrevias(),
   async pontoMontagem() {
-    const [p] = await pedir('escolherPastas', { titulo: t('Pasta da unidade do T-Disk'), mensagem: t('Escolha uma pasta vazia: a unidade aparece dentro dela.'), criar: true }) || [];
+    const [p] = await pedir('escolherPastas', { titulo: t('Cartella dell\'unità T-Disk'), mensagem: t('Scegli una cartella vuota: l\'unità apparirà al suo interno.'), criar: true }) || [];
     if (!p) return null;
-    if (engine.mounter.letter) throw new Error(t('Desmonte a unidade antes de trocar a pasta.'));
+    if (engine.mounter.letter) throw new Error(t('Smonta l\'unità prima di cambiare cartella.'));
     config.pontoMontagem = p; cfg.salvar(config); engine._emit();
     return p;
   },
@@ -154,6 +154,7 @@ const acoes = {
   conversas: () => engine.listarConversas(),
   salvarSync: (x) => engine.salvarSync(x),
   sincronizar: () => { engine.sincronizar().catch((e) => evento('erro', traduz(e))); },
+  eliminaCanale: (k) => engine.eliminaCanale(k),
   reativarPasta: (k) => engine.reativarPasta(k),
 
   opcoes: () => ({
@@ -172,10 +173,10 @@ const acoes = {
     return 'salvo';
   },
   async escolherPastaCache() {
-    const [p] = await pedir('escolherPastas', { titulo: t('Pasta do cache do T-Disk'), criar: true, inicio: engine._pastaCache() }) || [];
+    const [p] = await pedir('escolherPastas', { titulo: t('Cartella della cache di T-Disk'), criar: true, inicio: engine._pastaCache() }) || [];
     if (!p) return null;
     const l = engine.mounter.letter;
-    if (l && (MAC ? (p + '/').startsWith(l + '/') : p.toUpperCase().startsWith(l + ':'))) throw new Error(t('O cache não pode ficar dentro da própria unidade do T-Disk.'));
+    if (l && (MAC ? (p + '/').startsWith(l + '/') : p.toUpperCase().startsWith(l + ':'))) throw new Error(t('La cache non può stare dentro l\'unità di T-Disk.'));
     return path.join(p, 'TeleDisco-cache');
   },
   cifraLigar: (s) => engine.ligarCifra(s),
@@ -185,16 +186,16 @@ const acoes = {
 
   bkSenha: (s, nome) => backup.definirSenha(s, nome),
   bkConfigurar: (x) => { backup.configurar(x); },
-  bkAdicionar: async (lista) => backup.adicionarPastas(lista || await pedir('escolherPastas', { titulo: t('Pastas para o backup'), varias: true }) || []),
+  bkAdicionar: async (lista) => backup.adicionarPastas(lista || await pedir('escolherPastas', { titulo: t('Cartelle per il backup'), varias: true }) || []),
   bkTirar: (p) => backup.tirarPasta(p),
-  bkFazer: () => { if (!['conectado', 'montado'].includes(engine.status)) throw new Error(t('Conecte ao Telegram primeiro.')); backup.fazer().catch((e) => evento('erro', e.message)); },
+  bkFazer: () => { if (!['conectado', 'montado'].includes(engine.status)) throw new Error(t('Connettiti prima a Telegram.')); backup.fazer().catch((e) => evento('erro', e.message)); },
   bkParar: () => backup.parar(),
   bkVersoes: () => backup.versoes(),
   bkListar: (id, p) => backup.listar(id, p),
   bkBuscar: (id, q) => backup.buscar(id, q),
-  bkPrevia(id, caminho, tam) { if (tam > 1e9) throw new Error(t('Arquivo grande demais para a prévia: use Restaurar.')); return backup.extrairPrevia(id, caminho); },
+  bkPrevia(id, caminho, tam) { if (tam > 1e9) throw new Error(t('File troppo grande per l\'anteprima: usa Ripristina.')); return backup.extrairPrevia(id, caminho); },
   async bkRestaurar(id, grupos) {
-    const [d] = await pedir('escolherPastas', { titulo: t('Onde colocar os arquivos restaurados'), botao: t('Restaurar aqui'), criar: true }) || [];
+    const [d] = await pedir('escolherPastas', { titulo: t('Dove mettere i file ripristinati'), botao: t('Ripristina qui'), criar: true }) || [];
     if (!d) return null;
     let arquivos = 0;
     for (const [pasta, nomes] of grupos) arquivos += (await backup.restaurar(id, pasta, nomes, d)).arquivos;
@@ -211,10 +212,10 @@ async function tratar(linha) {
   if ('resposta' in msg) { const r = pedidos.get(msg.resposta); pedidos.delete(msg.resposta); if (r) r(msg.data); return; }
   try {
     if (!Object.hasOwn(acoes, msg.m)) throw new Error(`? ${msg.m}`);
-    if (!engine && !['inicio', 'fechar'].includes(msg.m)) throw new Error('sem inicio');
+    if (!engine && !['inicio', 'fechar'].includes(msg.m)) throw new Error('motore non avviato');
     const data = await acoes[msg.m](...(msg.a || []));
     enviar({ id: msg.id, ok: true, data: data === undefined ? null : data });
-  } catch (e) { const error = traduz(e); if (engine) engine.log('Erro:', error); enviar({ id: msg.id, ok: false, error }); }
+  } catch (e) { const error = traduz(e); if (engine) engine.log('Errore:', error); enviar({ id: msg.id, ok: false, error }); }
 }
 
 if (require.main === module) {

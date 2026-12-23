@@ -55,10 +55,10 @@ class Atualizador {
       const nova = maisNova(versao, this.versao)
         ? { versao, notas: String(rel.body || '').slice(0, 4000), pagina: rel.html_url, arquivo: arquivo ? { nome: arquivo.name, tamanho: arquivo.size, url: arquivo.browser_download_url } : null }
         : null;
-      if (nova && (!this.st.nova || this.st.nova.versao !== nova.versao)) this.log(t('Nova versão disponível: {v} (instalada: {a}).', { v: nova.versao, a: this.versao }));
+      if (nova && (!this.st.nova || this.st.nova.versao !== nova.versao)) this.log(t('Nuova versione disponibile: {v} (installata: {a}).', { v: nova.versao, a: this.versao }));
       this._mudou({ nova, baixado: nova && this.st.baixado && this.st.nova && this.st.nova.versao === nova.versao ? this.st.baixado : null });
     } catch (e) {
-      this._mudou({ erro: t('Não consegui verificar atualizações: {e}', { e: e.message }) });
+      this._mudou({ erro: t('Impossibile verificare gli aggiornamenti: {e}', { e: e.message }) });
     } finally { this._mudou({ verificando: false, ultima: Date.now() }); }
     return this.info();
   }
@@ -66,9 +66,9 @@ class Atualizador {
   /** Baixa o arquivo da versão nova. Devolve o caminho no disco. */
   async baixar() {
     const nova = this.st.nova;
-    if (!nova) throw new Error(t('Nenhuma atualização disponível.'));
-    if (!nova.arquivo) throw new Error(t('Esta versão não tem arquivo para este sistema. Abra a página da versão para baixar.'));
-    if (this.st.baixando) throw new Error(t('O download já está em andamento.'));
+    if (!nova) throw new Error(t('Nessun aggiornamento disponibile.'));
+    if (!nova.arquivo) throw new Error(t('Questa versione non ha un file per questo sistema. Apri la pagina della versione per scaricarla.'));
+    if (this.st.baixando) throw new Error(t('Il download è già in corso.'));
     fs.mkdirSync(this.pasta, { recursive: true });
     const destino = path.join(this.pasta, path.basename(nova.arquivo.nome));
     const tmp = destino + '.baixando';
@@ -85,14 +85,14 @@ class Atualizador {
         if (Date.now() - aviso > 500) { aviso = Date.now(); this._mudou({ baixando: { feito, total } }); }
       }
       await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res())));
-      if (total && feito !== total) throw new Error(t('download incompleto ({a} de {b} bytes)', { a: feito, b: total }));
+      if (total && feito !== total) throw new Error(t('download incompleto ({a} di {b} byte)', { a: feito, b: total }));
       fs.renameSync(tmp, destino);
-      this.log(t('Atualização {v} baixada: {p}', { v: nova.versao, p: destino }));
+      this.log(t('Aggiornamento {v} scaricato: {p}', { v: nova.versao, p: destino }));
       this._mudou({ baixando: null, baixado: destino });
       return destino;
     } catch (e) {
       try { fs.rmSync(tmp, { force: true }); } catch {}
-      const m = t('Falha ao baixar a atualização: {e}', { e: e.message });
+      const m = t('Download dell\'aggiornamento non riuscito: {e}', { e: e.message });
       this._mudou({ baixando: null, erro: m });
       throw new Error(m);
     }

@@ -79,11 +79,11 @@ class Mounter {
 
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     letter = String(letter || 'T').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 1) || 'T';
-    if (await driveExists(letter)) throw new Error(t('A letra {l}: já está em uso. Escolha outra.', { l: letter }));
+    if (await driveExists(letter)) throw new Error(t('La lettera {l}: è già in uso. Scegline un\'altra.', { l: letter }));
     const rclone = this.hasRclone(), winfsp = winfspInstalled();
-    this.log('rclone:', this.rclonePath, rclone ? 'ok' : t('não encontrado'), '· WinFsp:', winfsp ? 'ok' : t('não encontrado'));
-    if (!rclone) throw new Error(t('Falta o componente rclone ({p}). Baixe o T-Disk de novo; se o antivírus o removeu, libere o arquivo.', { p: this.rclonePath }));
-    if (!winfsp) throw new Error(t('Falta o WinFsp, que cria a unidade no Windows. Clique em "Instalar WinFsp" na tela Unidade.'));
+    this.log('rclone:', this.rclonePath, rclone ? 'ok' : t('non trovato'), '· WinFsp:', winfsp ? 'ok' : t('non trovato'));
+    if (!rclone) throw new Error(t('Manca il componente rclone ({p}). Scarica di nuovo T-Disk; se l\'antivirus l\'ha rimosso, ripristina il file.', { p: this.rclonePath }));
+    if (!winfsp) throw new Error(t('Manca WinFsp, che crea l\'unità in Windows. Fai clic su "Installa WinFsp" nella schermata Unità.'));
     return this._mountRclone({ letter, port, token, label, cacheSizeGB, comCache });
   }
 
@@ -113,7 +113,7 @@ class Mounter {
       '--no-checksum',
       `--config=${this._emptyConf()}`,
     ];
-    this.log(t('Montando com rclone em'), `${letter}:`, comCache ? t('(com cache no disco)') : t('(envio direto, sem cache no disco)'));
+    this.log(t('Montaggio con rclone in'), `${letter}:`, comCache ? t('(con cache su disco)') : t('(invio diretto, senza cache su disco)'));
     const proc = spawn(this.rclonePath, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     this.proc = proc;
     let lastErr = '';
@@ -123,14 +123,14 @@ class Mounter {
     proc.stdout.on('data', onData);
     proc.stderr.on('data', onData);
     let exited = false;
-    proc.on('exit', (code) => { exited = true; this.log(t('rclone saiu com código'), code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
+    proc.on('exit', (code) => { exited = true; this.log(t('rclone terminato con codice'), code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
     for (let i = 0; i < 60; i++) {
-      if (exited) throw new Error(t('rclone não conseguiu montar: ') + lastErr);
+      if (exited) throw new Error(t('rclone non è riuscito a montare: ') + lastErr);
       if (await driveExists(letter)) { this.mode = 'rclone'; this.letter = letter; return { mode: 'rclone', letter }; }
       await sleep(500);
     }
     this.unmount();
-    throw new Error(t('Tempo esgotado esperando a unidade aparecer. ') + lastErr);
+    throw new Error(t('Tempo scaduto in attesa che l\'unità compaia. ') + lastErr);
   }
 
   _run(cmd, args) {

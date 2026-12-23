@@ -72,8 +72,8 @@ function decifrarSegredo(enc) {
 
 function lerArquivoConfig() {
   for (const f of [configFile, configFile + '.bak']) {
-    try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (f !== configFile) registrar('config.json ilegível: usando a cópia de segurança'); return j; }
-    catch (e) { if (e.code !== 'ENOENT') registrar(`${path.basename(f)} ilegível: ${e.message}`); }
+    try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (f !== configFile) registrar('config.json illeggibile: uso la copia di sicurezza'); return j; }
+    catch (e) { if (e.code !== 'ENOENT') registrar(`${path.basename(f)} illeggibile: ${e.message}`); }
   }
   return {};
 }
@@ -81,13 +81,13 @@ function lerArquivoConfig() {
 function loadConfig() {
   const raw = lerArquivoConfig();
   const cfg = { ...raw };
-  registrar(`--- Iniciando v${app.getVersion()} (${app.isPackaged ? 'instalado' : 'dev'}) dados=${dataDir} cifra=${safeStorage.isEncryptionAvailable()}`);
+  registrar(`--- Avvio v${app.getVersion()} (${app.isPackaged ? 'installata' : 'dev'}) dati=${dataDir} cifra=${safeStorage.isEncryptionAvailable()}`);
   for (const k of SECRET_KEYS) {
     if (raw[k + 'Enc']) {
-      try { cfg[k] = decifrarSegredo(raw[k + 'Enc']); registrar(`${k}: lido (${cfg[k].length})`); }
-      catch (e) { cfg[k] = ''; naoLidos[k] = raw[k + 'Enc']; registrar(`${k}: NÃO consegui decifrar (mantido no arquivo): ${e.message}`); }
+      try { cfg[k] = decifrarSegredo(raw[k + 'Enc']); registrar(`${k}: letto (${cfg[k].length})`); }
+      catch (e) { cfg[k] = ''; naoLidos[k] = raw[k + 'Enc']; registrar(`${k}: impossibile decifrare (lasciato nel file): ${e.message}`); }
       delete cfg[k + 'Enc'];
-    } else if (raw[k]) registrar(`${k}: em texto (será cifrado)`);
+    } else if (raw[k]) registrar(`${k}: in chiaro (verrà cifrato)`);
   }
   return cfg;
 }
@@ -151,7 +151,7 @@ function createWindow() {
     e.preventDefault();
     win.hide();
     if (!config.trayHintShown && tray) {
-      const msg = MAC ? t('Continua rodando aqui na barra de menus. A unidade segue montada.') : t('Continua rodando aqui na bandeja. A unidade segue montada.');
+      const msg = MAC ? t('Resta attivo nella barra dei menu. L\'unità rimane montata.') : t('Resta attivo nell\'area di notifica. L\'unità rimane montata.');
       if (MAC) { if (Notification.isSupported()) new Notification({ title: 'T-Disk', body: msg }).show(); }
       else tray.displayBalloon({ title: 'T-Disk', content: msg, iconType: 'info' });
       config.trayHintShown = true; saveConfig(config);
@@ -162,13 +162,13 @@ function createWindow() {
 function updateTray(state) {
   if (!tray) return;
   const m = state && state.mounted;
-  tray.setToolTip(m ? t('T-Disk — unidade {u} montada', { u: nomeUnidade(m) }) : 'T-Disk');
+  tray.setToolTip(m ? t('T-Disk — unità {u} montata', { u: nomeUnidade(m) }) : 'T-Disk');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: t('Abrir T-Disk'), click: () => { win.show(); win.focus(); } },
-    m ? { label: MAC ? t('Abrir unidade no Finder') : t('Abrir unidade {u}', { u: nomeUnidade(m) }), click: () => shell.openPath(alvo(m)) } : { label: t('Montar unidade'), enabled: state && state.status === 'conectado', click: () => doMount() },
-    m ? { label: t('Desmontar'), click: () => engine.unmount() } : { type: 'separator' },
+    { label: t('Apri T-Disk'), click: () => { win.show(); win.focus(); } },
+    m ? { label: MAC ? t('Apri l\'unità nel Finder') : t('Apri l\'unità {u}', { u: nomeUnidade(m) }), click: () => shell.openPath(alvo(m)) } : { label: t('Monta unità'), enabled: state && state.status === 'conectado', click: () => doMount() },
+    m ? { label: t('Smonta'), click: () => engine.unmount() } : { type: 'separator' },
     { type: 'separator' },
-    { label: t('Sair'), click: () => quitApp() },
+    { label: t('Esci'), click: () => quitApp() },
   ]));
 }
 
@@ -178,14 +178,14 @@ function instalarWinfsp() {
   if (winfspInstalled()) return Promise.resolve(true);
   if (!fs.existsSync(winfspMsi)) return Promise.resolve(false);
   if (instalandoWinfsp) return instalandoWinfsp;
-  engine.log(t('Instalando o WinFsp (componente da unidade). Confirme a permissão do Windows...'));
+  engine.log(t('Installazione di WinFsp (componente dell\'unità). Conferma il permesso di Windows...'));
   instalandoWinfsp = new Promise((resolve) => {
     const p = spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'msiexec.exe'), ['/i', winfspMsi, '/passive', '/norestart'], { windowsHide: false });
     p.on('error', () => resolve(-1));
     p.on('exit', (code) => resolve(code));
   }).then((code) => {
     const ok = winfspInstalled();
-    engine.log(ok ? t('WinFsp instalado: unidade sem limite de tamanho.') : t('O WinFsp não foi instalado (código {c}). A unidade vai funcionar no modo limitado.', { c: code }));
+    engine.log(ok ? t('WinFsp installato: unità senza limiti di dimensione.') : t('WinFsp non è stato installato (codice {c}). L\'unità funzionerà in modalità limitata.', { c: code }));
     instalandoWinfsp = null;
     engine._emit();
     return ok;
@@ -201,14 +201,14 @@ async function doMount(letter) {
     await instalarWinfsp();
   }
   try { return await engine.mount(letter); }
-  catch (e) { engine.log(t('Erro ao montar:'), e.message); throw e; }
+  catch (e) { engine.log(t('Errore durante il montaggio:'), e.message); throw e; }
 }
 
 async function quitApp() {
   // o backup em andamento não segura a saída: ele continua de onde parou na próxima vez
   const busy = engine && engine.server && !(backup && backup.rodando) && [...engine.server.active.values()].some((a) => a.type === 'enviando' || a.type === 'recebendo');
   if (busy) {
-    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Esperar'), t('Sair mesmo assim')], defaultId: 0, cancelId: 0, title: t('Envio em andamento'), message: MAC ? t('Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Finder avisa que não terminaram: é só copiar de novo depois.') : t('Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Windows avisa que não terminaram: é só copiar de novo depois.') });
+    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Aspetta'), t('Esci comunque')], defaultId: 0, cancelId: 0, title: t('Invio in corso'), message: MAC ? t('Ci sono file in invio a Telegram. Se esci, queste copie vengono interrotte e il Finder avviserà che non sono terminate: basterà copiarle di nuovo.') : t('Ci sono file in invio a Telegram. Se esci, queste copie vengono interrotte e Windows avviserà che non sono terminate: basterà copiarle di nuovo.') });
     if (r.response === 0) return;
   }
   quitting = true;
@@ -258,7 +258,7 @@ app.whenReady().then(async () => {
   // reconecta sozinho e monta se estava configurado
   try {
     await engine.resume();
-  } catch (e) { engine.log('Não reconectou:', e.message); }
+  } catch (e) { engine.log('Riconnessione non riuscita:', e.message); }
   engine.refreshLetters();
 });
 
@@ -269,18 +269,18 @@ app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); quitApp(); }
 // ---------- IPC (só invoke; o renderer não tem Node) ----------
 const wrap = (fn) => async (_e, ...args) => {
   try { return { ok: true, data: await fn(...args) }; }
-  catch (e) { const m = traduz(e); if (engine) engine.log('Erro:', m); return { ok: false, error: m }; }
+  catch (e) { const m = traduz(e); if (engine) engine.log('Errore:', m); return { ok: false, error: m }; }
 };
 function traduz(e) {
   const m = e.errorMessage || e.message || String(e);
   const map = {
-    PHONE_NUMBER_INVALID: 'Número de telefone inválido. Digite com DDD, ex.: +55 00 00000-0000',
-    PHONE_CODE_INVALID: 'Código incorreto.',
-    PHONE_CODE_EXPIRED: 'Código expirou. Peça outro.',
-    PASSWORD_HASH_INVALID: 'Senha de verificação em duas etapas incorreta.',
-    API_ID_INVALID: 'Esta cópia do T-Disk está com a chave do app inválida. Baixe a versão mais nova.',
-    FLOOD_WAIT: 'Muitas tentativas. Aguarde alguns minutos.',
-    PHONE_NUMBER_BANNED: 'Esse número está banido pelo Telegram.',
+    PHONE_NUMBER_INVALID: 'Numero di telefono non valido. Inseriscilo con il prefisso, es.: +39 333 123 4567',
+    PHONE_CODE_INVALID: 'Codice errato.',
+    PHONE_CODE_EXPIRED: 'Il codice è scaduto. Richiedine un altro.',
+    PASSWORD_HASH_INVALID: 'Password della verifica in due passaggi errata.',
+    API_ID_INVALID: 'Questa copia di T-Disk ha una chiave dell\'app non valida. Scarica la versione più recente.',
+    FLOOD_WAIT: 'Troppi tentativi. Attendi qualche minuto.',
+    PHONE_NUMBER_BANNED: 'Questo numero è stato bloccato da Telegram.',
   };
   for (const k of Object.keys(map)) if (m.includes(k)) return t(map[k]);
   return m;
@@ -292,25 +292,25 @@ ipcMain.handle('bkSenha', wrap((senha, nome) => backup.definirSenha(senha, nome)
 ipcMain.handle('bkConfigurar', wrap((o) => backup.configurar(o)));
 ipcMain.handle('bkSugeridas', wrap(() => backup.adicionarPastas(['desktop', 'documents', 'pictures'].map((k) => app.getPath(k)).filter((p) => fs.existsSync(p)))));
 ipcMain.handle('bkAdicionar', wrap(async () => {
-  const r = await dialog.showOpenDialog(win, { title: t('Pastas para o backup'), properties: ['openDirectory', 'multiSelections'] });
+  const r = await dialog.showOpenDialog(win, { title: t('Cartelle per il backup'), properties: ['openDirectory', 'multiSelections'] });
   if (!r.canceled) backup.adicionarPastas(r.filePaths);
 }));
 ipcMain.handle('bkTirar', wrap((p) => backup.tirarPasta(p)));
-ipcMain.handle('bkFazer', wrap(() => { if (engine.status !== 'conectado' && engine.status !== 'montado') throw new Error(t('Conecte ao Telegram primeiro.')); backup.fazer().catch((e) => { engine.log(e.message); send('erro', e.message); }); }));
+ipcMain.handle('bkFazer', wrap(() => { if (engine.status !== 'conectado' && engine.status !== 'montado') throw new Error(t('Connettiti prima a Telegram.')); backup.fazer().catch((e) => { engine.log(e.message); send('erro', e.message); }); }));
 ipcMain.handle('bkParar', wrap(() => backup.parar()));
 ipcMain.handle('bkVersoes', wrap(() => backup.versoes()));
 ipcMain.handle('bkListar', wrap((id, pasta) => backup.listar(id, pasta)));
 // prévia: no Mac o Quick Look do sistema; no Windows abre no programa padrão, só tipos que não executam nada
 const VER_WIN = /\.(jpe?g|png|gif|bmp|webp|tiff?|hei[cf]|avif|mp4|mov|m4v|avi|mkv|mp3|m4a|wav|flac|pdf|txt|md|csv|log|rtf|docx?|xlsx?|pptx?|odt|ods)$/i;
 ipcMain.handle('bkVer', wrap(async (id, caminho, tam) => {
-  if (tam > 1e9) throw new Error(t('Arquivo grande demais para a prévia: use Restaurar.'));
-  if (!MAC && !VER_WIN.test(caminho)) throw new Error(t('Este tipo de arquivo não tem prévia: use Restaurar.'));
+  if (tam > 1e9) throw new Error(t('File troppo grande per l\'anteprima: usa Ripristina.'));
+  if (!MAC && !VER_WIN.test(caminho)) throw new Error(t('Questo tipo di file non ha un\'anteprima: usa Ripristina.'));
   const arq = await backup.extrairPrevia(id, caminho);
   if (MAC) win.previewFile(arq, path.basename(arq)); else { const e = await shell.openPath(arq); if (e) throw new Error(e); }
 }));
 ipcMain.handle('bkBuscar', wrap((id, texto) => backup.buscar(id, texto)));
 ipcMain.handle('bkRestaurar', wrap(async (id, grupos) => { // grupos: [[pasta, [nomes]]]
-  const r = await dialog.showOpenDialog(win, { title: t('Onde colocar os arquivos restaurados'), buttonLabel: t('Restaurar aqui'), properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('desktop') });
+  const r = await dialog.showOpenDialog(win, { title: t('Dove mettere i file ripristinati'), buttonLabel: t('Ripristina qui'), properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('desktop') });
   if (r.canceled) return null;
   let arquivos = 0;
   for (const [pasta, nomes] of grupos) arquivos += (await backup.restaurar(id, pasta, nomes, r.filePaths[0])).arquivos;
@@ -328,7 +328,7 @@ ipcMain.handle('montar', wrap((letter) => doMount(letter)));
 ipcMain.handle('desmontar', wrap(() => engine.unmount()));
 ipcMain.handle('instalarWinfsp', wrap(async () => {
   const ok = await instalarWinfsp();
-  if (!ok) throw new Error(t('O WinFsp não foi instalado. Tente de novo e clique em "Sim" quando o Windows pedir permissão.'));
+  if (!ok) throw new Error(t('WinFsp non è stato installato. Riprova e fai clic su "Sì" quando Windows chiede il permesso.'));
   // estava no modo limitado: remonta no modo completo
   if (!MAC && engine.mounter.letter && engine.mounter.mode !== 'rclone') { const L = engine.mounter.letter; await engine.unmount(); await doMount(L); }
   return true;
@@ -337,7 +337,7 @@ ipcMain.handle('instalarWinfsp', wrap(async () => {
 ipcMain.handle('instalarFuse', wrap(async () => {
   if (!MAC) return { remontado: false };
   const ok = await require('./src/fuse-mac').instalarFuseT({ log: engine.log });
-  if (!ok) throw new Error(t('O FUSE-T não foi instalado.'));
+  if (!ok) throw new Error(t('FUSE-T non è stato installato.'));
   if (engine.mounter.mode !== 'nfs') return { remontado: false };
   const ocupado = engine.server && [...engine.server.active.values()].some((a) => a.type === 'enviando');
   if (ocupado) return { remontado: 'depois' };
@@ -352,6 +352,7 @@ ipcMain.handle('conversas', wrap(() => engine.listarConversas()));
 ipcMain.handle('salvarSync', wrap((o) => engine.salvarSync(o)));
 ipcMain.handle('sincronizar', wrap(() => { engine.sincronizar().catch((e) => send('erro', traduz(e))); return true; }));
 ipcMain.handle('buscarMudancas', wrap(() => engine.buscarMudancas()));
+ipcMain.handle('eliminaCanale', wrap((k) => engine.eliminaCanale(k)));
 ipcMain.handle('reativarPasta', wrap((k) => engine.reativarPasta(k)));
 ipcMain.handle('sair', wrap(async () => { await engine.logout(); }));
 ipcMain.handle('abrirDados', wrap(() => shell.openPath(dataDir)));
@@ -395,11 +396,11 @@ ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   return true;
 }));
 ipcMain.handle('escolherPastaCache', wrap(async () => {
-  const r = await dialog.showOpenDialog(win, { title: t('Pasta do cache do T-Disk'), properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
+  const r = await dialog.showOpenDialog(win, { title: t('Cartella della cache di T-Disk'), properties: ['openDirectory', 'createDirectory'], defaultPath: engine._pastaCache() });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   const dentro = MAC ? engine.mounter.letter && (p + '/').startsWith(engine.mounter.letter + '/') : engine.mounter.letter && p.toUpperCase().startsWith(engine.mounter.letter + ':');
-  if (dentro) throw new Error(t('O cache não pode ficar dentro da própria unidade do T-Disk.'));
+  if (dentro) throw new Error(t('La cache non può stare dentro l\'unità di T-Disk.'));
   return path.join(p, 'TeleDisco-cache');
 }));
 ipcMain.handle('cifraLigar', wrap((senha) => engine.ligarCifra(senha)));
@@ -409,9 +410,9 @@ ipcMain.handle('cifraTrocar', wrap((atual, nova) => engine.trocarSenhaCifra(atua
 
 // ---------- Mac: pasta onde a unidade aparece ----------
 ipcMain.handle('escolherPontoMontagem', wrap(async () => {
-  const r = await dialog.showOpenDialog(win, { title: t('Pasta da unidade do T-Disk'), message: t('Escolha uma pasta vazia: a unidade aparece dentro dela.'), properties: ['openDirectory', 'createDirectory'], defaultPath: config.pontoMontagem || app.getPath('home') });
+  const r = await dialog.showOpenDialog(win, { title: t('Cartella dell\'unità T-Disk'), message: t('Scegli una cartella vuota: l\'unità apparirà al suo interno.'), properties: ['openDirectory', 'createDirectory'], defaultPath: config.pontoMontagem || app.getPath('home') });
   if (r.canceled || !r.filePaths[0]) return null;
-  if (engine.mounter.letter) throw new Error(t('Desmonte a unidade antes de trocar a pasta.'));
+  if (engine.mounter.letter) throw new Error(t('Smonta l\'unità prima di cambiare cartella.'));
   config.pontoMontagem = r.filePaths[0];
   saveConfig(config);
   return config.pontoMontagem;
@@ -428,7 +429,7 @@ ipcMain.handle('atualizacaoInstalar', wrap(async () => {
     return { feito: 'dmg' };
   }
   if (portableDir) { shell.showItemInFolder(arq); return { feito: 'pasta' }; } // portátil: só troca o .exe
-  const r = await dialog.showMessageBox(win, { type: 'question', buttons: [t('Instalar agora'), t('Depois')], defaultId: 0, cancelId: 1, title: t('Atualização pronta'), message: t('O T-Disk vai fechar (a unidade é desmontada) e o instalador da versão nova vai abrir.') });
+  const r = await dialog.showMessageBox(win, { type: 'question', buttons: [t('Installa ora'), t('Più tardi')], defaultId: 0, cancelId: 1, title: t('Aggiornamento pronto'), message: t('T-Disk verrà chiuso (l\'unità viene smontata) e si aprirà il programma di installazione della nuova versione.') });
   if (r.response !== 0) return { feito: 'adiado' };
   spawn(arq, [], { detached: true, stdio: 'ignore' }).unref();
   setTimeout(() => { quitting = true; Promise.resolve(backup && backup.parar(true)).then(() => engine.shutdown()).catch(() => {}).finally(() => app.quit()); }, 500);

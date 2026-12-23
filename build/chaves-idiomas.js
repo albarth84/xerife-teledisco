@@ -1,4 +1,4 @@
-// Lista os textos traduzíveis (chaves em português) e mostra os que faltam em cada idioma.
+// Lista os textos traduzíveis (la chiave è il testo italiano) e mostra os que faltam em cada idioma.
 // Uso: node build/chaves-idiomas.js [--json]
 'use strict';
 const fs = require('fs');
@@ -29,13 +29,13 @@ for (const f of js) {
 for (const f of fs.readdirSync(path.join(raiz, 'nativo', 'mac', 'app'))) for (const m of fs.readFileSync(path.join(raiz, 'nativo', 'mac', 'app', f), 'utf8').matchAll(/\bt\("((?:[^"\\]|\\.)*)"/g)) chaves.add(JSON.parse(`"${m[1]}"`));
 // textos passados por variável: map de erros (main.js), rótulos e tipos de transferência
 const mapa = fs.readFileSync(path.join(raiz, 'main.js'), 'utf8').match(/const map = \{([\s\S]*?)\};/)[1];
-for (const m of mapa.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1]);
-for (const k of ['Mensagens Salvas', 'Canal', 'Grupo', 'enviando', 'baixando', 'recebendo']) chaves.add(k);
+for (const m of mapa.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1].replace(/\\'/g, "'"));
+for (const k of ['Messaggi salvati', 'Canale', 'Gruppo', 'enviando', 'baixando', 'recebendo']) chaves.add(k);
 
 const lista = [...chaves].filter(Boolean);
 if (process.argv.includes('--json')) { console.log(JSON.stringify(lista, null, 1)); process.exit(0); }
 let falta = 0;
-for (const l of ['it', 'en']) {
+for (const l of ['en']) {
   let d = {};
   try { d = require(path.join(raiz, 'src', 'idiomas', l)); } catch {}
   const sem = lista.filter((k) => !(k in d));

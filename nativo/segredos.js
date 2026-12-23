@@ -10,7 +10,7 @@ const SEGREDOS = ['apiHash', 'session', 'chaveCifra', 'backupSenha'];
 /** safeStorage do Electron. Mac: senha do Keychain (AES-128-CBC). Windows: chave do "Local State" (AES-256-GCM). */
 function abrirElectron(b64, antiga, plataforma = process.platform) {
   const b = Buffer.from(b64, 'base64');
-  if (!antiga || b.subarray(0, 3).toString() !== 'v10') throw new Error('sem a chave antiga');
+  if (!antiga || b.subarray(0, 3).toString() !== 'v10') throw new Error('manca la chiave precedente');
   if (plataforma === 'darwin') {
     const d = crypto.createDecipheriv('aes-128-cbc', crypto.pbkdf2Sync(antiga, 'saltysalt', 1003, 16, 'sha1'), Buffer.alloc(16, ' '));
     return Buffer.concat([d.update(b.subarray(3)), d.final()]).toString('utf8');
@@ -29,7 +29,7 @@ class Config {
   constructor(dir, { chave, antiga, log }) {
     this.dir = dir; this.arq = path.join(dir, 'config.json'); this.antiga = antiga; this.log = log || (() => {});
     this.chave = Buffer.from(chave || '', 'base64');
-    if (this.chave.length !== 32) throw new Error('chave inválida');
+    if (this.chave.length !== 32) throw new Error('chiave non valida');
     this.naoLidos = {}; // o que não consegui decifrar volta para o arquivo como estava
     this.electron = {};
   }
@@ -52,16 +52,16 @@ class Config {
   ler() {
     let raw = {};
     for (const f of [this.arq, this.arq + '.bak']) {
-      try { raw = JSON.parse(fs.readFileSync(f, 'utf8')); break; } catch (e) { if (e.code !== 'ENOENT') this.log(`${path.basename(f)} ilegível: ${e.message}`); }
+      try { raw = JSON.parse(fs.readFileSync(f, 'utf8')); break; } catch (e) { if (e.code !== 'ENOENT') this.log(`${path.basename(f)} illeggibile: ${e.message}`); }
     }
     const cfg = { ...raw };
     for (const k of SEGREDOS) {
       const novo = raw[k + 'Enc2'], velho = raw[k + 'Enc'];
       delete cfg[k + 'Enc2']; delete cfg[k + 'Enc'];
       if (velho) this.electron[k] = velho;
-      for (const [e, abrir, onde] of [[novo, (x) => this._abrir(x), 'novo'], [velho, (x) => this._abrirAntigo(x), 'Electron']]) {
+      for (const [e, abrir, onde] of [[novo, (x) => this._abrir(x), 'nuovo'], [velho, (x) => this._abrirAntigo(x), 'Electron']]) {
         if (!e || cfg[k]) continue;
-        try { cfg[k] = abrir(e); this.log(`${k}: lido (${onde})`); } catch (err) { if (onde === 'novo') this.naoLidos[k] = e; this.log(`${k}: não consegui decifrar (${onde}): ${err.message}`); }
+        try { cfg[k] = abrir(e); this.log(`${k}: letto (${onde})`); } catch (err) { if (onde === 'nuovo') this.naoLidos[k] = e; this.log(`${k}: impossibile decifrare (${onde}): ${err.message}`); }
       }
     }
     return cfg;

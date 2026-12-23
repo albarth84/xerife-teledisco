@@ -60,7 +60,7 @@ $('formAcesso').onsubmit = async (ev) => {
   const senha = $('senha').value;
   mostrar('erroAcesso', false);
   try {
-    if (codigo && senha !== $('senha2').value) throw new Error(t('As senhas não são iguais.'));
+    if (codigo && senha !== $('senha2').value) throw new Error(t('Le password non coincidono.'));
     await pedir('entrar', codigo ? { codigo, nova: senha } : { senha });
     codigo = null; history.replaceState(null, '', '/');
     $('formAcesso').reset(); mostrar('acesso', false);
@@ -87,7 +87,7 @@ function preencher(s) {
   $('dispositivo').value = s.dispositivo;
 }
 
-const NOMES_STATUS = () => ({ conectado: t('conectado'), reconectando: t('reconectando...'), 'aguardando-qr': t('aguardando o QR Code'), 'aguardando-senha': t('aguardando a senha') });
+const NOMES_STATUS = () => ({ conectado: t('collegato'), reconectando: t('riconnessione...'), 'aguardando-qr': t('in attesa del QR code'), 'aguardando-senha': t('in attesa della password') });
 let qrPedido = 0;
 function desenhar(s) {
   aplicarIdioma(s.idioma);
@@ -103,10 +103,10 @@ function desenhar(s) {
   if (s.qr) { if ($('qr').src !== s.qr) $('qr').src = s.qr; } else $('qr').removeAttribute('src');
   mostrar('qrCarregando', !s.qr);
 
-  $('nTelegram').textContent = NOMES_STATUS()[s.status] || t('desconectado');
+  $('nTelegram').textContent = NOMES_STATUS()[s.status] || t('non collegato');
   $('nArquivos').textContent = Number(s.arquivos).toLocaleString(t.locale());
   $('nBytes').textContent = fmt(s.byte);
-  $('nCifra').textContent = s.cifra.ligado ? t('ligada') : t('desligada');
+  $('nCifra').textContent = s.cifra.ligado ? t('attiva') : t('disattivata');
 
   $('atividade').replaceChildren(...(s.atividade.length ? s.atividade.map((a) => {
     const d = el('div', 'item');
@@ -115,13 +115,13 @@ function desenhar(s) {
     d.append(el('span', 'tipo', t(a.type)), el('span', 'nome', a.name), el('span', '', `${fmt(a.done)}${a.total ? ' / ' + fmt(a.total) : ''}${vel ? ` · ${fmt(vel)}/s` : ''}${falta > 60 ? ` · ${duracao(falta)}` : ''}`));
     const b = el('div', 'barra'), i = el('i'); i.style.width = `${a.total ? Math.min(100, a.done / a.total * 100) : 0}%`; b.append(i); d.append(b);
     return d;
-  }) : [el('p', 'vazio', t('Nenhuma transferência agora.'))]));
+  }) : [el('p', 'vazio', t('Nessun trasferimento in corso.'))]));
 
   desenharBackups(s.backups);
   desenharComputadores(s.computadores);
   desenharSfoglia(s.sfogliabili);
   const c = s.cifra;
-  $('cifraTexto').textContent = c.ligado ? t('Ligada: os próximos envios vão cifrados.') : c.existe ? t('Desligada. Esta conta já tem uma senha de criptografia: use a mesma.') : t('Desligada: os arquivos vão para o seu canal privado sem criptografia extra.');
+  $('cifraTexto').textContent = c.ligado ? t('Attiva: i prossimi invii saranno cifrati.') : c.existe ? t('Disattivata. Questo account ha già una password di cifratura: usa la stessa.') : t('Disattivata: i file vanno nel tuo canale privato senza cifratura aggiuntiva.');
   mostrar('cifraNova', !c.ligado && !c.desbloqueada); mostrar('cifraRepete', !c.existe);
   mostrar('btCifraLiga', !c.ligado); mostrar('btCifraDesliga', c.ligado);
 
@@ -129,7 +129,7 @@ function desenhar(s) {
   const txt = s.log.join('\n');
   if (log.textContent !== txt) { log.textContent = txt; if (noFim) log.scrollTop = log.scrollHeight; }
 }
-const duracao = (seg) => { const m = Math.round(seg / 60); return m < 60 ? t('faltam {m} min', { m }) : t('faltam {h} h {m} min', { h: Math.floor(m / 60), m: m % 60 }); };
+const duracao = (seg) => { const m = Math.round(seg / 60); return m < 60 ? t('{m} min rimanenti', { m }) : t('{h} h {m} min rimanenti', { h: Math.floor(m / 60), m: m % 60 }); };
 
 /** Um cartão por computador; o formulário só é preenchido ao criar, para não apagar o que a pessoa digita. */
 function desenharComputadores(lista) {
@@ -138,19 +138,19 @@ function desenharComputadores(lista) {
     if (!cartoes.has(c.nome)) { const x = criarCartao(c); cartoes.set(c.nome, x); $('computadores').append(x); }
     const x = cartoes.get(c.nome), q = (s) => x.querySelector(s), ver = (s, sim) => q(s).classList.toggle('oculto', !sim);
     const linhas = [], u = c.ultimo, p = c.progresso;
-    if (!c.conectado) linhas.push(t('Este computador não está conectado agora.'));
-    else if (c.comando === 'avvia') linhas.push(t('Iniciando...'));
-    else if (c.comando === 'ferma') linhas.push(t('Parando...'));
-    else if (c.emCurso) linhas.push(p && p.totali ? t('Backup em andamento: {a} de {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Backup em andamento...'));
-    linhas.push(c.ultimoBom ? t('Último backup: {d}', { d: quando(c.ultimoBom) }) : t('Nenhum backup completo ainda.'));
-    if (u && u.ok && u.arquivos) linhas.push(t('{a} arquivos, {b} no total; {c} novos na última vez.', { a: u.arquivos.toLocaleString(t.locale()), b: fmt(u.total), c: fmt(u.novos) }));
-    if (u && u.interrotto && !c.emCurso) linhas.push(t('O último foi interrompido: o próximo continua do que já foi enviado.'));
-    linhas.push(c.proximo ? t('Próximo: {d}', { d: quando(c.proximo) }) : t('O backup automático está desligado.'));
+    if (!c.conectado) linhas.push(t('Questo computer non è collegato in questo momento.'));
+    else if (c.comando === 'avvia') linhas.push(t('Avvio in corso...'));
+    else if (c.comando === 'ferma') linhas.push(t('Arresto in corso...'));
+    else if (c.emCurso) linhas.push(p && p.totali ? t('Backup in corso: {a} di {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Backup in corso...'));
+    linhas.push(c.ultimoBom ? t('Ultimo backup: {d}', { d: quando(c.ultimoBom) }) : t('Ancora nessun backup completo.'));
+    if (u && u.ok && u.arquivos) linhas.push(t('{a} file, {b} in totale; {c} nuovi l\'ultima volta.', { a: u.arquivos.toLocaleString(t.locale()), b: fmt(u.total), c: fmt(u.novos) }));
+    if (u && u.interrotto && !c.emCurso) linhas.push(t('L\'ultimo è stato interrotto: il prossimo riparte da ciò che è già stato inviato.'));
+    linhas.push(c.proximo ? t('Prossimo: {d}', { d: quando(c.proximo) }) : t('Il backup automatico è disattivato.'));
     q('.c-texto').textContent = linhas.join('\n');
     const corre = c.conectado && c.emCurso;
     ver('.c-barra', corre && p && p.totali); if (p) q('.c-barra i').style.width = `${p.percento * 100}%`;
     const falhou = u && !u.ok && !u.interrotto && !c.emCurso;
-    ver('.c-erro', falhou); if (falhou) q('.c-erro').textContent = `${t('O último backup falhou ({d})', { d: quando(u.fim) })}\n${u.mensagem}`;
+    ver('.c-erro', falhou); if (falhou) q('.c-erro').textContent = `${t('L\'ultimo backup non è riuscito ({d})', { d: quando(u.fim) })}\n${u.mensagem}`;
     ver('.c-avvia', !corre); ver('.c-ferma', corre);
     q('.c-avvia').disabled = !c.conectado || !!c.comando; q('.c-ferma').disabled = !!c.comando;
     q('.c-pastas').textContent = c.cartelle.join('\n'); ver('details', c.cartelle.length);
@@ -167,8 +167,8 @@ function criarCartao(c) {
   ['g', 's', 'm'].forEach((k, i) => { f.elements[k].value = c.tieni[i]; });
   q('.c-todos').onclick = () => x.querySelectorAll('.c-dias input').forEach((i) => { i.checked = true; });
   q('.c-avvia').onclick = (ev) => mandar(ev.target, 'backup-avvia', { nome: c.nome });
-  q('.c-ferma').onclick = (ev) => { if (confirm(t('Parar o backup? O que já foi enviado não se perde.'))) mandar(ev.target, 'backup-ferma', { nome: c.nome }); };
-  f.onsubmit = (ev) => { ev.preventDefault(); mandar(ev.submitter, 'backup-opzioni', { nome: c.nome, attivo: f.elements.attivo.checked, giorni: [...x.querySelectorAll('.c-dias input:checked')].map((i) => Number(i.value)), ora: Number(f.elements.ora.value), tieni: ['g', 's', 'm'].map((k) => Number(f.elements[k].value)) }, t('Programação salva.')); };
+  q('.c-ferma').onclick = (ev) => { if (confirm(t('Fermare il backup? Ciò che è già stato inviato non si perde.'))) mandar(ev.target, 'backup-ferma', { nome: c.nome }); };
+  f.onsubmit = (ev) => { ev.preventDefault(); mandar(ev.submitter, 'backup-opzioni', { nome: c.nome, attivo: f.elements.attivo.checked, giorni: [...x.querySelectorAll('.c-dias input:checked')].map((i) => Number(i.value)), ora: Number(f.elements.ora.value), tieni: ['g', 's', 'm'].map((k) => Number(f.elements[k].value)) }, t('Programmazione salvata.')); };
   return x;
 }
 
@@ -183,14 +183,14 @@ function desenharBackups(backups) {
     const d = el('div', 'maquina'), h = el('h3', '', k);
     d.append(h);
     for (const b of bs) {
-      const l = el('div', 'bk'), a = el('a', '', t('Baixar'));
-      a.href = `/scarica?p=${encodeURIComponent(b.caminho)}`; a.setAttribute('aria-label', `${t('Baixar')} ${b.nome}`);
+      const l = el('div', 'bk'), a = el('a', '', t('Scarica'));
+      a.href = `/scarica?p=${encodeURIComponent(b.caminho)}`; a.setAttribute('aria-label', `${t('Scarica')} ${b.nome}`);
       const [x, y] = b.data.split('-'); // AAAA_MM_DD-hh_mm_ss
-      l.append(el('span', '', new Date(`${x.replace(/_/g, '-')}T${y.replace(/_/g, ':')}`).toLocaleString(t.locale(), { dateStyle: 'medium', timeStyle: 'short' })), el('span', '', fmt(b.byte)), el('span', '', b.cifrato ? t('cifrado') : t('sem cifra')), a);
+      l.append(el('span', '', new Date(`${x.replace(/_/g, '-')}T${y.replace(/_/g, ':')}`).toLocaleString(t.locale(), { dateStyle: 'medium', timeStyle: 'short' })), el('span', '', fmt(b.byte)), el('span', '', b.cifrato ? t('cifrato') : t('in chiaro')), a);
       d.append(l);
     }
     return d;
-  }) : [el('p', 'vazio', t('Nenhum backup no Telegram ainda.'))]));
+  }) : [el('p', 'vazio', t('Ancora nessun backup su Telegram.'))]));
 }
 
 // ---------- navegar nos backups ----------
@@ -209,7 +209,7 @@ async function trocarBackup() {
 }
 function sfPronto(v) {
   sfVersoes = v; $('sfSenha').value = '';
-  if (!v.length) return toast(t('Este backup ainda está vazio.'), true);
+  if (!v.length) return toast(t('Questo backup è ancora vuoto.'), true);
   mostrar('sfCampoSenha', false); mostrar('btSfApri', false); mostrar('sfAberto', true);
   $('sfVersao').replaceChildren(...v.map((x) => new Option(quando(x.data) + (x.arquivos ? ` · ${x.arquivos.toLocaleString(t.locale())}` : ''), x.id)));
   sfAbrir(null);
@@ -217,12 +217,12 @@ function sfPronto(v) {
 const noRestic = (p) => p.replace(/^([A-Za-z]):/, '/$1').replace(/\\/g, '/').replace(/(.)\/$/, '$1');
 async function sfCarregar(fn) {
   const vez = ++sfVez, c = $('sfItens');
-  c.replaceChildren(el('p', 'vazio', t('Abrindo... na primeira vez pode levar um pouco.')));
+  c.replaceChildren(el('p', 'vazio', t('Apertura... la prima volta può richiedere un po\' di tempo.')));
   try { const r = await fn(); return vez === sfVez ? r : null; } catch (e) { if (vez === sfVez) c.replaceChildren(el('p', 'vazio', e.message)); return null; }
 }
 async function sfAbrir(pasta) {
   const v = sfVersoes.find((x) => x.id === $('sfVersao').value), raizes = v.pastas.map(noRestic), raiz = pasta && raizes.find((r) => pasta === r || pasta.startsWith(r + '/'));
-  const partes = [[t('Pastas salvas'), null]];
+  const partes = [[t('Cartelle salvate'), null]];
   if (raiz) { partes.push([raiz.split('/').pop(), raiz]); let c = raiz; for (const x of pasta.slice(raiz.length).split('/').filter(Boolean)) { c += '/' + x; partes.push([x, c]); } }
   $('sfCaminho').replaceChildren(...partes.flatMap(([nome, c], i) => { const b = el('button', 'link', nome); b.onclick = () => sfAbrir(c); return i ? [el('span', '', '›'), b] : [b]; }));
   if (!pasta) { sfVez++; return sfMostrar(raizes.map((r) => ({ nome: r, caminho: r, dir: true })), true); }
@@ -232,7 +232,7 @@ async function sfAbrir(pasta) {
 /** Mostra por partes: uma pasta de fotos pode ter milhares de arquivos. */
 function sfMostrar(itens, raizes, ondeEsta) {
   const c = $('sfItens'); c.replaceChildren(); c.scrollTop = 0;
-  if (!itens.length) return c.append(el('p', 'vazio', ondeEsta ? t('Nada encontrado.') : t('Pasta vazia.')));
+  if (!itens.length) return c.append(el('p', 'vazio', ondeEsta ? t('Nessun risultato.') : t('Cartella vuota.')));
   const arqs = sfArqs = itens.filter((x) => !x.dir);
   let i = 0;
   const mais = () => {
@@ -240,10 +240,10 @@ function sfMostrar(itens, raizes, ondeEsta) {
       const l = el('div', 'conv'), n = el('button', 'link t', x.nome);
       if (ondeEsta) n.title = x.caminho;
       n.onclick = () => (x.dir ? sfAbrir(x.caminho) : sfVer(arqs.indexOf(x)));
-      const b = el('a', '', x.dir ? '.zip' : t('Baixar')); b.href = sfUrl(x); b.setAttribute('aria-label', `${t('Baixar')} ${x.nome}`);
+      const b = el('a', '', x.dir ? '.zip' : t('Scarica')); b.href = sfUrl(x); b.setAttribute('aria-label', `${t('Scarica')} ${x.nome}`);
       l.append(n, el('span', 'tag', x.dir ? '' : `${fmt(x.tam)} · ${quando(x.data)}`), b); c.append(l);
     }
-    if (i < itens.length) { const b = el('button', 'link', t('Mostrar mais ({n})', { n: (itens.length - i).toLocaleString(t.locale()) })); b.onclick = () => { b.remove(); mais(); }; c.append(b); }
+    if (i < itens.length) { const b = el('button', 'link', t('Mostra altri ({n})', { n: (itens.length - i).toLocaleString(t.locale()) })); b.onclick = () => { b.remove(); mais(); }; c.append(b); }
   };
   mais();
 }
@@ -255,10 +255,10 @@ async function sfVer(i) {
   $('sfVerNome').textContent = x.nome; $('sfVerInfo').textContent = `${fmt(x.tam)} · ${quando(x.data)} · ${x.caminho.slice(0, x.caminho.lastIndexOf('/'))}`; $('sfVerBaixa').href = sfUrl(x);
   $('btSfAntes').disabled = !i; $('btSfDepois').disabled = i >= sfArqs.length - 1;
   if (!$('sfVer').open) $('sfVer').showModal();
-  const nao = (msg) => { if (sfPos === i && $('sfVer').open) c.replaceChildren(el('p', 'vazio', msg || t('Não dá para mostrar este arquivo aqui: use Baixar.'))); };
-  if (!tipo) return nao(t('Este tipo de arquivo não tem prévia: use Baixar.'));
-  if (x.tam > 1e9) return nao(t('Arquivo grande demais para a prévia: use Baixar.'));
-  const espera = el('p', 'aspetta', t('Buscando no Telegram...'));
+  const nao = (msg) => { if (sfPos === i && $('sfVer').open) c.replaceChildren(el('p', 'vazio', msg || t('Questo file non si può mostrare qui: usa Scarica.'))); };
+  if (!tipo) return nao(t('Questo tipo di file non ha un\'anteprima: usa Scarica.'));
+  if (x.tam > 1e9) return nao(t('File troppo grande per l\'anteprima: usa Scarica.'));
+  const espera = el('p', 'aspetta', t('Recupero da Telegram...'));
   c.replaceChildren(espera);
   if (tipo === 'pre' || tipo === 'iframe') { // busca antes, para mostrar a mensagem se falhar
     let r; try { r = await fetch(url, tipo === 'pre' ? {} : { headers: { Range: 'bytes=0-0' } }); } catch { return nao(); }
@@ -290,23 +290,23 @@ $('formCerca').onsubmit = async (ev) => {
   ev.preventDefault();
   const r = await sfCarregar(() => pedir('sfoglia-cerca', { nome: $('sfNome').value, id: $('sfVersao').value, testo: $('sfTesto').value }));
   if (!r) return;
-  const b = el('button', 'link', t('Pastas salvas')); b.onclick = () => sfAbrir(null);
-  $('sfCaminho').replaceChildren(b, el('span', '', '› ' + (r.total > r.itens.length ? t('{a} resultados, mostrando {b}', { a: r.total.toLocaleString(t.locale()), b: r.itens.length }) : t('{a} resultados', { a: r.total }))));
+  const b = el('button', 'link', t('Cartelle salvate')); b.onclick = () => sfAbrir(null);
+  $('sfCaminho').replaceChildren(b, el('span', '', '› ' + (r.total > r.itens.length ? t('{a} risultati, mostrati {b}', { a: r.total.toLocaleString(t.locale()), b: r.itens.length }) : t('{a} risultati', { a: r.total }))));
   sfMostrar(r.itens, false, true);
 };
 
 // ---------- comandos ----------
 $('form2fa').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'senha-telegram', { senha: $('senha2fa').value })) $('form2fa').reset(); };
-$('formNome').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'dispositivo', { nome: $('dispositivo').value }, t('Nome do dispositivo salvo.'))) { preenchido = false; atualizar(); } };
+$('formNome').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'dispositivo', { nome: $('dispositivo').value }, t('Nome del dispositivo salvato.'))) { preenchido = false; atualizar(); } };
 $('idioma').onchange = (ev) => mandar(ev.target, 'idioma', { idioma: ev.target.value });
 $('formCifra').onsubmit = async (ev) => {
   ev.preventDefault();
-  if (!$('cifraRepete').classList.contains('oculto') && !$('cifraNova').classList.contains('oculto') && $('cifraSenha').value !== $('cifraSenha2').value) return toast(t('As senhas não são iguais.'), true);
-  if (await mandar($('btCifraLiga'), 'cifra-liga', { senha: $('cifraSenha').value }, t('Criptografia ligada.'))) $('formCifra').reset();
+  if (!$('cifraRepete').classList.contains('oculto') && !$('cifraNova').classList.contains('oculto') && $('cifraSenha').value !== $('cifraSenha2').value) return toast(t('Le password non coincidono.'), true);
+  if (await mandar($('btCifraLiga'), 'cifra-liga', { senha: $('cifraSenha').value }, t('Crittografia attivata.'))) $('formCifra').reset();
 };
-$('btCifraDesliga').onclick = (ev) => mandar(ev.target, 'cifra-desliga', null, t('Criptografia desligada.'));
-$('formSenha').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'senha-pagina', { atual: $('senhaAtual').value, nova: $('senhaNova').value }, t('Senha trocada.'))) $('formSenha').reset(); };
-$('btDesconectar').onclick = (ev) => { if (confirm(t('Desconectar este servidor do Telegram?'))) mandar(ev.target, 'disconnetti'); };
+$('btCifraDesliga').onclick = (ev) => mandar(ev.target, 'cifra-desliga', null, t('Cifratura disattivata.'));
+$('formSenha').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'senha-pagina', { atual: $('senhaAtual').value, nova: $('senhaNova').value }, t('Password cambiata.'))) $('formSenha').reset(); };
+$('btDesconectar').onclick = (ev) => { if (confirm(t('Scollegare questo server da Telegram?'))) mandar(ev.target, 'disconnetti'); };
 
 async function atualizar() {
   try { desenhar(await pedir('stato')); mostrar('semServico', false); } catch (e) { if (!e.acesso) mostrar('semServico', true); }

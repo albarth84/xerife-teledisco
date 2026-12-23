@@ -1,0 +1,49 @@
+# Novità di T-Disk
+
+## In arrivo
+- **App nativa per Mac** (Swift), senza Electron: più leggera, con simboli nel Finder per i file su Telegram, sul Mac o in caricamento.
+- **Eliminare una cartella elimina anche il suo canale su Telegram**, con tutto il contenuto, dopo 10 minuti. Fino ad allora si può annullare dalla scheda Sincronizza.
+- **Italiano come lingua principale.** Il portoghese non c'è più; resta l'inglese come seconda lingua.
+- Le cartelle dei file sincronizzati dalle chat hanno nomi italiani: Foto, Video, Musica, Documenti, Programmi, Archivi, Altro.
+
+## 0.12.0 — 23 dicembre 2026
+### Nuovo
+- **Backup del computer** su Mac e Windows: scegli cartelle, giorni e ora. I dati sono cifrati, parte solo ciò che cambia e restano le versioni precedenti.
+- **Recupero dei file**: scegli la data, apri le cartelle o cerca per nome, guarda l'anteprima e ripristina anche un solo file.
+- **T-Disk Server**: dalla pagina web si sfogliano i backup, con anteprima di foto (anche HEIC), video, audio, PDF e testi.
+### Corretto
+- Windows: "Avvia con Windows" resta attivo dopo aver salvato.
+
+## 0.11.7 — 23 dicembre 2026
+### Nuovo
+- Nome del dispositivo mostrato in Telegram a scelta (Impostazioni › Generali).
+- **T-Disk Server** per Proxmox: i backup delle VM vanno direttamente su Telegram, senza passare dal disco.
+### Corretto
+- **Invio diretto**: i file non vengono più copiati prima in una cartella temporanea del computer.
+
+## 0.11.6 — 23 dicembre 2026
+- Rimossa la sezione Time Machine: macOS non accetta i dischi creati da un'immagine.
+
+## 0.11.5 — 23 dicembre 2026
+### Corretto
+- L'app per Mac non si blocca più quando una cartella montata smette di rispondere.
+- Due computer con lo stesso account non si rimandano più l'indice di continuo.
+
+## 0.11.4 — 22 dicembre 2026
+### Corretto
+- Due computer che salvano nello stesso momento non si cancellano più i file a vicenda.
+
+## 0.11.3 — 22 dicembre 2026
+- Le modifiche fatte su un computer compaiono sull'altro in pochi secondi.
+- Mac: Time Machine sperimentale (poi rimosso nella 0.11.6).
+
+## 0.11.2 — 22 dicembre 2026
+### Corretto
+- Windows: l'unità si monta correttamente anche con la versione portatile.
+- Mac: FUSE-T si installa con un clic.
+
+## 0.11.1 — 22 dicembre 2026
+- L'app si chiama **T-Disk**; gli installer sono `T-Disk.exe` e `T-Disk-Portatile.exe`.
+
+## 0.11.0 — 22 dicembre 2026
+- Prima versione per **Mac**, in italiano e inglese, con aggiornamenti dalle impostazioni.

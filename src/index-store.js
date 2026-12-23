@@ -99,7 +99,7 @@ class IndexStore {
     if (n === '/') return this.nodes.get('/');
     const existing = this.get(n);
     if (existing) {
-      if (existing.type !== 'dir') throw Object.assign(new Error('Existe um arquivo com esse nome'), { code: 'ENOTDIR' });
+      if (existing.type !== 'dir') throw Object.assign(new Error('Esiste un file con questo nome'), { code: 'ENOTDIR' });
       return existing;
     }
     this.mkdirp(parentOf(n), true);
@@ -114,7 +114,7 @@ class IndexStore {
     const n = norm(p);
     if (this.get(n)) throw Object.assign(new Error('Já existe'), { code: 'EEXIST' });
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Pasta pai não existe'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('La cartella superiore non esiste'), { code: 'ENOENT' });
     const node = this.mkdirp(n, true);
     this.changed();
     return node;
@@ -124,9 +124,9 @@ class IndexStore {
   putFile(p, { size, parts, mtime }) {
     const n = norm(p);
     const parent = this.get(parentOf(n));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Pasta pai não existe'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('La cartella superiore non esiste'), { code: 'ENOENT' });
     const old = this.get(n);
-    if (old && old.type === 'dir') throw Object.assign(new Error('É uma pasta'), { code: 'EISDIR' });
+    if (old && old.type === 'dir') throw Object.assign(new Error('È una cartella'), { code: 'EISDIR' });
     const now = Date.now();
     const node = { path: old ? old.path : n, type: 'file', size, parts, mtime: mtime || now, ctime: old ? old.ctime : now };
     if (old) this.nodes.set(keyOf(n), node); else this._insert(node);
@@ -137,9 +137,9 @@ class IndexStore {
   /** Remove arquivo ou pasta (recursivo). Retorna todas as partes removidas. */
   remove(p) {
     const k = keyOf(p);
-    if (k === '/') throw Object.assign(new Error('Não pode apagar a raiz'), { code: 'EPERM' });
+    if (k === '/') throw Object.assign(new Error('Non si può eliminare la radice'), { code: 'EPERM' });
     const node = this.nodes.get(k);
-    if (!node) throw Object.assign(new Error('Não encontrado'), { code: 'ENOENT' });
+    if (!node) throw Object.assign(new Error('Non trovato'), { code: 'ENOENT' });
     const removed = [];
     const walk = (key) => {
       const nd = this.nodes.get(key);
@@ -158,14 +158,14 @@ class IndexStore {
   /** Move/renomeia. Só mexe no índice: nada é reenviado ao Telegram. */
   move(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Origem não existe'), { code: 'ENOENT' });
+    if (!src) throw Object.assign(new Error('L\'origine non esiste'), { code: 'ENOENT' });
     const dst = norm(to);
     if (keyOf(dst) === keyOf(from) && src.path === dst) return [];
     if ((keyOf(dst) + '/').startsWith(keyOf(from) + '/') && keyOf(dst) !== keyOf(from)) {
-      throw Object.assign(new Error('Não pode mover para dentro de si mesmo'), { code: 'EINVAL' });
+      throw Object.assign(new Error('Non si può spostare dentro se stessa'), { code: 'EINVAL' });
     }
     const parent = this.get(parentOf(dst));
-    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('Pasta destino não existe'), { code: 'ENOENT' });
+    if (!parent || parent.type !== 'dir') throw Object.assign(new Error('La cartella di destinazione non esiste'), { code: 'ENOENT' });
     let removed = [];
     const existing = this.get(dst);
     if (existing && keyOf(dst) !== keyOf(from)) {
@@ -196,7 +196,7 @@ class IndexStore {
 
   copy(from, to, overwrite) {
     const src = this.get(from);
-    if (!src) throw Object.assign(new Error('Origem não existe'), { code: 'ENOENT' });
+    if (!src) throw Object.assign(new Error('L\'origine non esiste'), { code: 'ENOENT' });
     const dst = norm(to);
     let removed = [];
     if (this.get(dst)) {

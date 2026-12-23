@@ -50,7 +50,7 @@ class Backup {
 
   /** Uma operação por vez (backup, restauração ou consulta). */
   async _ocupar(tipo, fn) {
-    if (this.rodando) throw new Error(t('Já há um backup ou uma restauração em andamento.'));
+    if (this.rodando) throw new Error(t('C\'è già un backup o un ripristino in corso.'));
     this.rodando = tipo; this.parado = false; this.onChange();
     try { return await fn(); } finally { this.rodando = null; this.fase = null; this.progresso = null; this.onChange(); }
   }
@@ -58,10 +58,10 @@ class Backup {
   // ---------- configuração ----------
   /** Primeira vez: cria o arquivo com esta senha. Se ele já existe (ex.: reinstalou o app), confere a senha. */
   async definirSenha(senha, nome) {
-    if (String(senha || '').length < 8) throw new Error(t('A senha precisa ter pelo menos 8 caracteres.'));
+    if (String(senha || '').length < 8) throw new Error(t('La password deve avere almeno 8 caratteri.'));
     if (nome !== undefined) {
       const n = String(nome).replace(/[^\w -]/g, '_').trim().slice(0, 40);
-      if (!n) throw new Error(t('Valor inválido.'));
+      if (!n) throw new Error(t('Valore non valido.'));
       this.op.nome = n;
     }
     return this._ocupar('config', async () => {
@@ -69,7 +69,7 @@ class Backup {
       const existe = !!index.get(`${raiz}/repo/config`);
       if (existe) {
         const r = await this.restic.rodar(['cat', 'config'], { senha });
-        if (r.codigo === 12) throw new Error(t('Senha errada: já existe um backup com o nome "{n}" e ele usa outra senha.', { n: this.op.nome }));
+        if (r.codigo === 12) throw new Error(t('Password errata: esiste già un backup con il nome "{n}" che usa un\'altra password.', { n: this.op.nome }));
         if (r.codigo) throw new Error(this.restic.erro(r));
       } else {
         for (const p of ['/Backup', raiz]) if (!index.get(p)) { index.mkdir(p); if (this.engine.pastas) this.engine.pastas.aoCriarPasta(p); }
@@ -77,16 +77,16 @@ class Backup {
       }
       this.config.backupSenha = senha;
       this._salvar();
-      this.log(existe ? t('Backup: arquivo existente aberto.') : t('Backup: arquivo criado em {p}.', { p: raiz }));
+      this.log(existe ? t('Backup: aperto l\'archivio esistente.') : t('Backup: archivio creato in {p}.', { p: raiz }));
       return { existia: existe };
     });
   }
 
   configurar(o) {
-    const int = (x, min, max) => { const n = Number(x); if (x === '' || x === null || !Number.isInteger(n) || n < min || n > max) throw new Error(t('Valor inválido.')); return n; };
+    const int = (x, min, max) => { const n = Number(x); if (x === '' || x === null || !Number.isInteger(n) || n < min || n > max) throw new Error(t('Valore non valido.')); return n; };
     const giorni = [...new Set((Array.isArray(o.giorni) ? o.giorni : []).map((x) => int(x, 0, 6)))].sort();
-    if (!giorni.length) throw new Error(t('Escolha pelo menos um dia.'));
-    if (!Array.isArray(o.tieni) || o.tieni.length !== 3) throw new Error(t('Valor inválido.'));
+    if (!giorni.length) throw new Error(t('Scegli almeno un giorno.'));
+    if (!Array.isArray(o.tieni) || o.tieni.length !== 3) throw new Error(t('Valore non valido.'));
     const ora = int(o.ora, 0, 23), mudou = !this.op.attivo || ora !== this.op.ora || String(giorni) !== String(this.op.giorni);
     Object.assign(this.op, { attivo: !!o.attivo, giorni, ora, tieni: [int(o.tieni[0], 1, 365), int(o.tieni[1], 0, 520), int(o.tieni[2], 0, 120)], nuvola: !!o.nuvola });
     if (mudou) this.op.inicio = Date.now(); // ligar não dispara na hora: vale a partir do próximo horário
@@ -96,7 +96,7 @@ class Backup {
   adicionarPastas(novas) {
     const unidade = this.engine.mounter && this.engine.mounter.letter;
     for (const p of novas) {
-      if (unidade && (p === unidade || p.startsWith(unidade + (WIN ? ':' : '/')))) throw new Error(t('A unidade T-Disk não pode entrar no backup dela mesma.'));
+      if (unidade && (p === unidade || p.startsWith(unidade + (WIN ? ':' : '/')))) throw new Error(t('L\'unità T-Disk non può far parte del proprio backup.'));
       if (!this.op.pastas.includes(p)) this.op.pastas.push(p);
     }
     this._salvar();
@@ -123,16 +123,16 @@ class Backup {
   // ---------- backup ----------
   async fazer() {
     const o = this.op;
-    if (!this.config.backupSenha) throw new Error(t('Escolha primeiro a senha do backup.'));
-    if (!o.pastas.length) throw new Error(t('Escolha pelo menos uma pasta.'));
+    if (!this.config.backupSenha) throw new Error(t('Scegli prima la password del backup.'));
+    if (!o.pastas.length) throw new Error(t('Scegli almeno una cartella.'));
     return this._ocupar('backup', async () => {
       const inicio = Date.now();
       o.tentativa = inicio; this.saveConfig(this.config);
       let u = { ok: false, inicio };
       try {
         const faltam = o.pastas.filter((p) => !fs.existsSync(p));
-        if (faltam.length === o.pastas.length) throw new Error(t('Pasta não encontrada: {p}', { p: faltam.join(', ') }));
-        this.log(t('Backup iniciado...'));
+        if (faltam.length === o.pastas.length) throw new Error(t('Cartella non trovata: {p}', { p: faltam.join(', ') }));
+        this.log(t('Backup avviato...'));
         await this.restic.rodar(['unlock']); // travas de processos que já morreram
         this._pare();
         let resumo = null; const naoLidos = [];
@@ -167,9 +167,9 @@ class Backup {
       o.ultimo = u;
       if (u.ok) { o.ultimoBom = u.fim; o.inicio = inicio; } else if (u.interrotto) { if (!this._saindo) o.inicio = inicio; }
       this._salvar();
-      if (u.ok) this.log(t('Backup pronto: {a} arquivos, {b} MB novos.', { a: u.arquivos, b: t.num(u.novos / 1e6, 1) }));
-      else if (u.interrotto) this.log(t('Backup interrompido: o próximo continua do que já foi enviado.'));
-      else { this.log(t('O backup falhou: {e}', { e: u.mensagem })); if (!antesFalhou) this.avisar(t('O backup falhou: {e}', { e: u.mensagem })); }
+      if (u.ok) this.log(t('Backup completato: {a} file, {b} MB nuovi.', { a: u.arquivos, b: t.num(u.novos / 1e6, 1) }));
+      else if (u.interrotto) this.log(t('Backup interrotto: il prossimo riparte da ciò che è già stato inviato.'));
+      else { this.log(t('Il backup non è riuscito: {e}', { e: u.mensagem })); if (!antesFalhou) this.avisar(t('Il backup non è riuscito: {e}', { e: u.mensagem })); }
       return u;
     });
   }
@@ -208,16 +208,16 @@ class Backup {
   /** Restaura itens de uma mesma pasta do backup para dentro de 'destino' (sem sobrescrever o que já existe lá). */
   async restaurar(id, pasta, nomes, destino) {
     validarId(id);
-    if (!nomes.length) throw new Error(t('Escolha o que restaurar.'));
+    if (!nomes.length) throw new Error(t('Scegli cosa ripristinare.'));
     return this._ocupar('ripristino', async () => {
-      this.log(t('Restaurando {n} item(ns) em {p}...', { n: nomes.length, p: destino }));
+      this.log(t('Ripristino di {n} elementi in {p}...', { n: nomes.length, p: destino }));
       let resumo = {};
       const r = await this.restic.rodar(['restore', '--no-lock', '--overwrite', 'never', ...nomes.map((n) => `--include=/${n.replace(/[\\*?[\]]/g, WIN ? '?' : '\\$&')}`), '--target', destino, `${id}:${pasta}`], { aoLer: (j) => {
         if (j.message_type === 'status') { this.progresso = { percento: j.percent_done || 0, fatti: j.bytes_restored || 0, totali: j.total_bytes || 0 }; if (Date.now() - (this._emitido || 0) > 1000) { this._emitido = Date.now(); this.onChange(); } } else if (j.message_type === 'summary') resumo = j;
       } });
-      if (this.parado) throw new Error(t('Restauração interrompida.'));
+      if (this.parado) throw new Error(t('Ripristino interrotto.'));
       if (r.codigo) throw new Error(this.restic.erro(r));
-      this.log(t('Restauração pronta: {n} arquivos em {p}.', { n: resumo.files_restored || 0, p: destino }));
+      this.log(t('Ripristino completato: {n} file in {p}.', { n: resumo.files_restored || 0, p: destino }));
       return { arquivos: resumo.files_restored || 0, bytes: resumo.bytes_restored || 0, destino };
     });
   }

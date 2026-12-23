@@ -55,7 +55,7 @@ function pedir(acao, dados) {
     const req = http.request({ host: '127.0.0.1', port: PAGINA_PORTA, method: 'POST', path: `/api/${acao}`, headers: { Authorization: `Bearer ${config.servidorToken}`, 'Content-Type': 'application/json' } }, (res) => {
       let s = ''; res.on('data', (d) => { s += d; }); res.on('end', () => { const r = JSON.parse(s); if (r.ok) ok(r.data); else falha(new Error(r.error)); });
     });
-    req.on('error', () => falha(new Error(t('O serviço não está respondendo: systemctl status tdisk'))));
+    req.on('error', () => falha(new Error(t('Il servizio non risponde: systemctl status tdisk'))));
     req.end(JSON.stringify(dados || {}));
   });
 }
@@ -77,10 +77,10 @@ async function servico() {
   const navegador = new Navegador({ engine, resticPath: bin('restic'), rclonePath: bin('rclone'), dirCache: path.join(DADOS, 'cache-restic') });
   const pagina = new Pagina({ engine, agentes, navegador, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
   await pagina.listen(PAGINA_PORTA, PAGINA_ENDERECO);
-  engine.log(t('Página do T-Disk Server: http://{h}:{p}/', { h: visivel(PAGINA_ENDERECO), p: PAGINA_PORTA }));
+  engine.log(t('Pagina di T-Disk Server: http://{h}:{p}/', { h: visivel(PAGINA_ENDERECO), p: PAGINA_PORTA }));
 
   let saindo = false;
-  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Encerrando...')); agentes.parar(); pagina.close(); navegador.fecharTudo(); await engine.shutdown().catch(() => {}); process.exit(0); };
+  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Chiusura in corso...')); agentes.parar(); pagina.close(); navegador.fecharTudo(); await engine.shutdown().catch(() => {}); process.exit(0); };
   process.on('SIGTERM', sair);
   process.on('SIGINT', sair);
   await engine.resume(); // sem login salvo: entra pela página
@@ -90,7 +90,7 @@ const comandos = {
   avvia: servico,
   async pagina() {
     const { codigo } = await pedir('convite');
-    console.log(t('Abra no navegador (vale por 1 hora, uma vez só):') + `\n\n   http://${visivel(PAGINA_ENDERECO)}:${PAGINA_PORTA}/#codice=${codigo}\n`);
+    console.log(t('Apri nel browser (vale 1 ora, una volta sola):') + `\n\n   http://${visivel(PAGINA_ENDERECO)}:${PAGINA_PORTA}/#codice=${codigo}\n`);
   },
   async accesso() {
     const { token, raiz } = await pedir('accesso', { nome: process.argv[3], ip: process.argv[4] });
@@ -98,7 +98,7 @@ const comandos = {
   },
   async stato() { console.log(JSON.stringify(await pedir('stato'), null, 2)); },
   token() {
-    console.log(t('Endereço: {u}', { u: `http://${visivel(ENDERECO)}:${PORTA}` }));
+    console.log(t('Indirizzo: {u}', { u: `http://${visivel(ENDERECO)}:${PORTA}` }));
     console.log(t('Token: {k}', { k: config.servidorToken }));
   },
 };

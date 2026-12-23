@@ -19,8 +19,8 @@ async function baixar(log) {
   if (!r.ok) throw new Error(`GitHub: HTTP ${r.status}`);
   const rel = await r.json();
   const pkg = (rel.assets || []).find((a) => /\.pkg$/i.test(a.name));
-  if (!pkg) throw new Error(t('Não achei o instalador do FUSE-T no GitHub.'));
-  log(t('Baixando o FUSE-T {v}...', { v: rel.tag_name }));
+  if (!pkg) throw new Error(t('Programma di installazione di FUSE-T non trovato su GitHub.'));
+  log(t('Download di FUSE-T {v}...', { v: rel.tag_name }));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 't-disk-fuse-t-'));
   const arq = path.join(dir, path.basename(pkg.name));
   const d = await fetch(pkg.browser_download_url, { headers: { 'User-Agent': 'T-Disk' }, redirect: 'follow' });
@@ -43,20 +43,20 @@ async function instalarFuseT({ log = () => {} } = {}) {
   if (fuseInstalled()) return true;
   const arq = await baixar(log);
   try {
-    log(t('Conferindo a assinatura do FUSE-T...'));
-    if (!(await conferirAssinatura(arq))) throw new Error(t('O pacote do FUSE-T não tem a assinatura esperada: não foi instalado.'));
-    const aviso = t('O T-Disk vai instalar o FUSE-T, que permite o envio direto ao Telegram sem cache no disco.');
+    log(t('Verifica della firma di FUSE-T...'));
+    if (!(await conferirAssinatura(arq))) throw new Error(t('Il pacchetto di FUSE-T non ha la firma prevista: non è stato installato.'));
+    const aviso = t('T-Disk installerà FUSE-T, che permette l\'invio diretto a Telegram senza cache sul disco.');
     const script = `do shell script "/usr/sbin/installer -pkg " & quoted form of ${JSON.stringify(arq)} & " -target /" with prompt ${JSON.stringify(aviso)} with administrator privileges`;
     const r = await run('/usr/bin/osascript', ['-e', script]);
     if (!r.ok) {
-      if (/-128|User cancel/i.test(r.out)) throw new Error(t('Instalação do FUSE-T cancelada.'));
-      throw new Error(t('A instalação do FUSE-T falhou: {e}', { e: r.out.trim() }));
+      if (/-128|User cancel/i.test(r.out)) throw new Error(t('Installazione di FUSE-T annullata.'));
+      throw new Error(t('Installazione di FUSE-T non riuscita: {e}', { e: r.out.trim() }));
     }
   } finally {
     fs.rm(path.dirname(arq), { recursive: true, force: true }, () => {});
   }
   const ok = fuseInstalled();
-  if (ok) log(t('FUSE-T instalado.'));
+  if (ok) log(t('FUSE-T installato.'));
   return ok;
 }
 

@@ -8,7 +8,7 @@ import SwiftUI
             .defaultSize(width: 980, height: 680)
             .commands {
                 CommandGroup(replacing: .newItem) {}
-                CommandGroup(after: .appInfo) { Button(t("Procurar atualizações")) { Task { await m.fazer("atualizacaoVerificar") } } }
+                CommandGroup(after: .appInfo) { Button(t("Cerca aggiornamenti")) { Task { await m.fazer("atualizacaoVerificar") } } }
             }
         MenuBarExtra { MenuBarra().environmentObject(m) } label: { Image(systemName: m.montada ? "externaldrive.fill.badge.icloud" : "externaldrive.badge.icloud") }
     }
@@ -18,15 +18,15 @@ struct MenuBarra: View {
     @EnvironmentObject var m: Modelo
     @Environment(\.openWindow) var abrir
     var body: some View {
-        Button(t("Abrir T-Disk")) { abrir(id: "principal"); NSApp.activate(ignoringOtherApps: true) }
+        Button(t("Apri T-Disk")) { abrir(id: "principal"); NSApp.activate(ignoringOtherApps: true) }
         Divider()
         if m.montada {
-            Button(t("Abrir unidade no Finder")) { m.abrirUnidade() }
-            Button(t("Desmontar")) { Task { await m.fazer("desmontar") } }
-        } else { Button(t("Montar unidade")) { Task { await m.fazer("montar") } }.disabled(!m.conectado) }
+            Button(t("Apri l'unità nel Finder")) { m.abrirUnidade() }
+            Button(t("Smonta")) { Task { await m.fazer("desmontar") } }
+        } else { Button(t("Monta unità")) { Task { await m.fazer("montar") } }.disabled(!m.conectado) }
         if let a = m.e["activity"].lista.first { Text("\(t(a["type"].s)): \(a["name"].s)") }
         Divider()
-        Button(t("Sair")) { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button(t("Esci")) { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
@@ -41,9 +41,9 @@ final class Delegado: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             let m = Modelo.eu
             if m.pronto, let r = try? await m.chamar("ocupado"), r.b {
-                let a = NSAlert(); a.messageText = t("Envio em andamento")
-                a.informativeText = t("Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Finder avisa que não terminaram: é só copiar de novo depois.")
-                a.addButton(withTitle: t("Esperar")); a.addButton(withTitle: t("Sair mesmo assim"))
+                let a = NSAlert(); a.messageText = t("Invio in corso")
+                a.informativeText = t("Ci sono file in invio a Telegram. Se esci, queste copie vengono interrotte e il Finder avviserà che non sono terminate: basterà copiarle di nuovo.")
+                a.addButton(withTitle: t("Aspetta")); a.addButton(withTitle: t("Esci comunque"))
                 if a.runModal() == .alertFirstButtonReturn { app.reply(toApplicationShouldTerminate: false); return }
             }
             if !m.fechar() { app.reply(toApplicationShouldTerminate: true) }

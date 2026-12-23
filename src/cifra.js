@@ -24,7 +24,7 @@ function criarCofre(senha) {
 }
 
 function embrulhar(chave, senha) {
-  if (!senha || String(senha).length < 6) throw new Error(t('A senha precisa ter pelo menos 6 caracteres.'));
+  if (!senha || String(senha).length < 6) throw new Error(t('La password deve avere almeno 6 caratteri.'));
   const sal = crypto.randomBytes(16), iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', derivar(senha, sal), iv);
   const emb = Buffer.concat([c.update(chave), c.final()]);
@@ -37,7 +37,7 @@ function abrirCofre(cofre, senha) {
     const d = crypto.createDecipheriv('aes-256-gcm', derivar(senha, Buffer.from(cofre.sal, 'base64')), Buffer.from(cofre.iv, 'base64'));
     d.setAuthTag(Buffer.from(cofre.tag, 'base64'));
     return Buffer.concat([d.update(Buffer.from(cofre.chave, 'base64')), d.final()]);
-  } catch { throw Object.assign(new Error(t('Senha de criptografia incorreta.')), { code: 'SENHA' }); }
+  } catch { throw Object.assign(new Error(t('Password di crittografia errata.')), { code: 'SENHA' }); }
 }
 
 /** Contador do CTR no byte 'offset' (múltiplo de 16 ou não). */

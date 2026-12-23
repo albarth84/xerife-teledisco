@@ -16,71 +16,71 @@
   <form class="cartao" id="formAcesso">
     <img src="/icon.png" alt="" width="64" height="64">
     <h1>T-Disk Server</h1>
-    <p class="dica oculto" id="semSenha" data-t>Esta página ainda não tem senha. Para criar uma, rode no Proxmox: <code>pct exec 102 -- tdisk-server pagina</code> e abra o endereço que aparece.</p>
-    <p class="dica oculto" id="novaSenhaDica" data-t>Escolha a senha desta página (pelo menos 8 caracteres).</p>
-    <label id="campoSenha"><span data-t>Senha da página</span><input type="password" id="senha" autocomplete="current-password" required></label>
-    <label id="campoSenha2" class="oculto"><span data-t>Repita a senha</span><input type="password" id="senha2" autocomplete="new-password"></label>
+    <p class="dica oculto" id="semSenha" data-t>Questa pagina non ha ancora una password. Per crearla, esegui su Proxmox: <code>pct exec 102 -- tdisk-server pagina</code> e apri l'indirizzo che compare.</p>
+    <p class="dica oculto" id="novaSenhaDica" data-t>Scegli la password di questa pagina (almeno 8 caratteri).</p>
+    <label id="campoSenha"><span data-t>Password della pagina</span><input type="password" id="senha" autocomplete="current-password" required></label>
+    <label id="campoSenha2" class="oculto"><span data-t>Ripeti la password</span><input type="password" id="senha2" autocomplete="new-password"></label>
     <p class="erro-inline oculto" id="erroAcesso" role="alert"></p>
-    <button class="prim" id="btEntrar" data-t>Entrar</button>
+    <button class="prim" id="btEntrar" data-t>Accedi</button>
   </form>
 </section>
 
 <aside class="lateral oculto" id="lateral">
   <div class="marca"><img src="/icon.png" alt=""><div><b>T-Disk</b><small>Server <span id="versao"></span></small></div></div>
   <nav>
-    <button class="nav ativo" data-tela="stato" data-t>Estado</button>
+    <button class="nav ativo" data-tela="stato" data-t>Stato</button>
     <button class="nav" data-tela="proxmox">Backup</button>
-    <button class="nav" data-tela="opzioni" data-t>Opções</button>
+    <button class="nav" data-tela="opzioni" data-t>Impostazioni</button>
     <button class="nav" data-tela="log" data-t>Registro</button>
   </nav>
-  <div class="usuario"><span id="usuario"></span><br><button class="link" id="btSair" data-t>Sair da página</button></div>
+  <div class="usuario"><span id="usuario"></span><br><button class="link" id="btSair" data-t>Esci dalla pagina</button></div>
 </aside>
 
 <main class="oculto" id="principal">
-  <p class="erro-inline oculto" id="semServico" role="alert" data-t>O servidor não está respondendo. Tentando de novo...</p>
+  <p class="erro-inline oculto" id="semServico" role="alert" data-t>Il server non risponde. Nuovo tentativo in corso...</p>
 
   <section class="tela" id="tela-stato">
-    <h1 data-t>Estado</h1>
+    <h1 data-t>Stato</h1>
     <div class="cartao oculto" id="cartaoLogin">
-      <h2 data-t>Conectar ao Telegram</h2>
+      <h2 data-t>Collega a Telegram</h2>
       <div class="qrcartao cartao-plano" id="blocoQr">
-        <div class="qrbox"><img id="qr" alt="QR Code"><span class="qrcarr" id="qrCarregando" data-t>Gerando o código...</span></div>
-        <ol class="passos"><li data-t>Abra o <b>Telegram</b> no celular</li><li data-t>Vá em <b>Configurações › Dispositivos</b></li><li data-t>Toque em <b>Conectar dispositivo</b> e leia o QR Code</li></ol>
+        <div class="qrbox"><img id="qr" alt="QR Code"><span class="qrcarr" id="qrCarregando" data-t>Creazione del codice...</span></div>
+        <ol class="passos"><li data-t>Apri <b>Telegram</b> sul telefono</li><li data-t>Vai in <b>Impostazioni › Dispositivi</b></li><li data-t>Tocca <b>Collega dispositivo</b> e inquadra il QR code</li></ol>
       </div>
-      <form class="linha oculto" id="form2fa"><label class="largo"><span data-t>Senha da verificação em duas etapas do Telegram</span><input type="password" id="senha2fa" autocomplete="off" required></label><button class="prim" data-t>Entrar</button></form>
+      <form class="linha oculto" id="form2fa"><label class="largo"><span data-t>Password della verifica in due passaggi di Telegram</span><input type="password" id="senha2fa" autocomplete="off" required></label><button class="prim" data-t>Accedi</button></form>
     </div>
     <div class="grade">
       <div class="numero"><b id="nTelegram"></b><span>Telegram</span></div>
-      <div class="numero"><b id="nArquivos"></b><span data-t>arquivos na unidade</span></div>
-      <div class="numero"><b id="nBytes"></b><span data-t>guardados no Telegram</span></div>
-      <div class="numero"><b id="nCifra"></b><span data-t>criptografia dos novos envios</span></div>
+      <div class="numero"><b id="nArquivos"></b><span data-t>file nell'unità</span></div>
+      <div class="numero"><b id="nBytes"></b><span data-t>salvati su Telegram</span></div>
+      <div class="numero"><b id="nCifra"></b><span data-t>cifratura dei nuovi invii</span></div>
     </div>
-    <div class="cartao"><h2 data-t>Transferências</h2><div class="atividade" id="atividade"></div></div>
+    <div class="cartao"><h2 data-t>Trasferimenti</h2><div class="atividade" id="atividade"></div></div>
   </section>
 
   <section class="tela oculto" id="tela-proxmox">
     <h1>Backup</h1>
     <div id="computadores" class="pilha"></div>
     <div class="cartao oculto" id="cartaoSfoglia">
-      <h2 data-t>Procurar e recuperar arquivos</h2>
+      <h2 data-t>Cerca e recupera file</h2>
       <form class="linha fim" id="formSfoglia">
-        <label><span data-t>Backup de</span><select id="sfNome"></select></label>
-        <label id="sfCampoSenha"><span data-t>Senha desse backup</span><input type="password" id="sfSenha" autocomplete="off"></label>
-        <button class="prim" id="btSfApri" data-t>Abrir</button>
+        <label><span data-t>Backup del</span><select id="sfNome"></select></label>
+        <label id="sfCampoSenha"><span data-t>Password di questo backup</span><input type="password" id="sfSenha" autocomplete="off"></label>
+        <button class="prim" id="btSfApri" data-t>Apri</button>
       </form>
       <div id="sfAberto" class="pilha oculto">
         <form class="linha fim" id="formCerca">
           <label><span data-t>Data</span><select id="sfVersao"></select></label>
-          <label class="largo"><span data-t>Procurar pelo nome</span><input id="sfTesto" type="search" placeholder="IMG_1234"></label>
-          <button class="sec" data-t>Procurar</button>
+          <label class="largo"><span data-t>Cerca per nome</span><input id="sfTesto" type="search" placeholder="IMG_1234"></label>
+          <button class="sec" data-t>Cerca</button>
         </form>
         <p id="sfCaminho" class="migalhas"></p>
         <div id="sfItens" class="convs sf-itens"></div>
       </div>
-      <p class="dica" data-t>Clique em um arquivo para ver a prévia (fotos, vídeos, áudio, PDF e texto) e use as setas para passar ao seguinte. Baixar recupera só aquele arquivo; as pastas baixam como .zip.</p>
+      <p class="dica" data-t>Clicca su un file per l'anteprima (foto, video, audio, PDF e testo) e usa le frecce per passare al successivo. Scarica recupera solo quel file; le cartelle si scaricano come .zip.</p>
     </div>
     <dialog id="sfVer" aria-labelledby="sfVerNome">
-      <header><button class="sec" id="btSfAntes" aria-label="←">‹</button><div class="sf-nome"><b id="sfVerNome"></b><small id="sfVerInfo"></small></div><a class="sec" id="sfVerBaixa" data-t>Baixar</a><button class="sec" id="btSfDepois" aria-label="→">›</button><button class="sec" id="btSfFecha" data-t>Fechar</button></header>
+      <header><button class="sec" id="btSfAntes" aria-label="←">‹</button><div class="sf-nome"><b id="sfVerNome"></b><small id="sfVerInfo"></small></div><a class="sec" id="sfVerBaixa" data-t>Scarica</a><button class="sec" id="btSfDepois" aria-label="→">›</button><button class="sec" id="btSfFecha" data-t>Chiudi</button></header>
       <div id="sfPrevia"></div>
     </dialog>
     <template id="modeloComputador">
@@ -89,52 +89,52 @@
         <p class="c-texto pre"></p>
         <div class="barra c-barra oculto"><i></i></div>
         <p class="erro-inline c-erro oculto"></p>
-        <div class="acoes"><button class="prim c-avvia" data-t>Fazer backup agora</button><button class="perigo c-ferma oculto" data-t>Parar o backup</button></div>
+        <div class="acoes"><button class="prim c-avvia" data-t>Fai il backup adesso</button><button class="perigo c-ferma oculto" data-t>Ferma il backup</button></div>
         <form class="c-form">
-          <label class="chave"><input type="checkbox" name="attivo"> <span data-t>Backup automático nos dias marcados</span></label>
-          <fieldset class="dias"><legend data-t>Dias</legend><div class="c-dias"></div><button type="button" class="link c-todos" data-t>Todos os dias</button></fieldset>
+          <label class="chave"><input type="checkbox" name="attivo"> <span data-t>Backup automatico nei giorni scelti</span></label>
+          <fieldset class="dias"><legend data-t>Giorni</legend><div class="c-dias"></div><button type="button" class="link c-todos" data-t>Tutti i giorni</button></fieldset>
           <div class="linha">
-            <label><span data-t>Hora</span><select name="ora"></select></label>
-            <label><span data-t>Dias guardados</span><input type="number" name="g" min="1" max="365" required></label>
-            <label><span data-t>Semanas guardadas</span><input type="number" name="s" min="0" max="520" required></label>
-            <label><span data-t>Meses guardados</span><input type="number" name="m" min="0" max="120" required></label>
+            <label><span data-t>Ora</span><select name="ora"></select></label>
+            <label><span data-t>Giorni conservati</span><input type="number" name="g" min="1" max="365" required></label>
+            <label><span data-t>Settimane conservate</span><input type="number" name="s" min="0" max="520" required></label>
+            <label><span data-t>Mesi conservati</span><input type="number" name="m" min="0" max="120" required></label>
           </div>
-          <p class="dica" data-t>Guarda um backup por dia, por semana e por mês, até esses números. Só vai para o Telegram o que mudou.</p>
-          <button class="sec" data-t>Salvar</button>
+          <p class="dica" data-t>Conserva un backup al giorno, uno a settimana e uno al mese, fino a questi numeri. Su Telegram va solo ciò che è cambiato.</p>
+          <button class="sec" data-t>Salva</button>
         </form>
-        <details><summary data-t>Pastas incluídas</summary><p class="dica pre c-pastas"></p></details>
+        <details><summary data-t>Cartelle incluse</summary><p class="dica pre c-pastas"></p></details>
       </div>
     </template>
     <div class="cartao">
       <h2>Proxmox</h2>
-      <p data-t>O Proxmox grava os backups direto no T-Disk, sem passar pelo disco do servidor. Dias, horários, VMs e quantas cópias manter se escolhem no Proxmox, em <b>Datacenter › Backup</b>, com o storage <b>T-Disk</b>. Para restaurar: storage <b>T-Disk › Backups</b>.</p>
+      <p data-t>Proxmox scrive i backup direttamente su T-Disk, senza passare dal disco del server. Giorni, orari, VM e quante copie tenere si scelgono in Proxmox, in <b>Datacenter › Backup</b>, con lo storage <b>T-Disk</b>. Per ripristinare: storage <b>T-Disk › Backup</b>.</p>
     </div>
-    <div class="cartao"><h2 data-t>Backups do Proxmox no Telegram</h2><div id="backups"></div></div>
+    <div class="cartao"><h2 data-t>Backup di Proxmox su Telegram</h2><div id="backups"></div></div>
   </section>
 
   <section class="tela oculto" id="tela-opzioni">
-    <h1 data-t>Opções</h1>
+    <h1 data-t>Impostazioni</h1>
     <form class="cartao" id="formNome">
-      <h2 data-t>Geral</h2>
+      <h2 data-t>Generali</h2>
       <label><span>Idioma · Lingua · Language</span><select id="idioma"></select></label>
-      <div class="linha fim"><label class="largo"><span data-t>Nome deste servidor no Telegram (Configurações › Dispositivos)</span><input id="dispositivo" maxlength="40" placeholder="T-Disk Server"></label><button class="sec" data-t>Salvar</button></div>
+      <div class="linha fim"><label class="largo"><span data-t>Nome di questo server in Telegram (Impostazioni › Dispositivi)</span><input id="dispositivo" maxlength="40" placeholder="T-Disk Server"></label><button class="sec" data-t>Salva</button></div>
     </form>
     <form class="cartao" id="formCifra">
-      <h2 data-t>Criptografia dos arquivos (opcional)</h2>
+      <h2 data-t>Crittografia dei file (facoltativa)</h2>
       <p id="cifraTexto"></p>
-      <p class="dica" data-t>Ligada, os próximos envios deste servidor vão cifrados: nem o Telegram consegue abrir. Os backups já enviados ficam como estão. <b>Se você esquecer a senha, os arquivos cifrados não podem ser recuperados.</b> No Mac e no Windows será preciso digitar a mesma senha para abri-los.</p>
-      <div id="cifraNova"><div class="linha"><label><span data-t>Senha da criptografia</span><input type="password" id="cifraSenha" autocomplete="off"></label><label id="cifraRepete"><span data-t>Repita a senha</span><input type="password" id="cifraSenha2" autocomplete="off"></label></div></div>
-      <div class="acoes"><button class="prim" id="btCifraLiga" data-t>Ligar a criptografia</button><button type="button" class="perigo" id="btCifraDesliga" data-t>Desligar para os próximos envios</button></div>
+      <p class="dica" data-t>Se è attiva, i prossimi invii di questo server saranno cifrati: nemmeno Telegram può aprirli. I backup già inviati restano come sono. <b>Se dimentichi la password, i file cifrati non si possono recuperare.</b> Sul Mac e su Windows servirà la stessa password per aprirli.</p>
+      <div id="cifraNova"><div class="linha"><label><span data-t>Password di cifratura</span><input type="password" id="cifraSenha" autocomplete="off"></label><label id="cifraRepete"><span data-t>Ripeti la password</span><input type="password" id="cifraSenha2" autocomplete="off"></label></div></div>
+      <div class="acoes"><button class="prim" id="btCifraLiga" data-t>Attiva la cifratura</button><button type="button" class="perigo" id="btCifraDesliga" data-t>Disattiva per i prossimi invii</button></div>
     </form>
     <form class="cartao" id="formSenha">
-      <h2 data-t>Senha da página</h2>
-      <div class="linha"><label><span data-t>Senha atual</span><input type="password" id="senhaAtual" autocomplete="current-password" required></label><label><span data-t>Senha nova</span><input type="password" id="senhaNova" autocomplete="new-password" minlength="8" required></label></div>
-      <div class="acoes"><button class="sec" data-t>Trocar a senha</button></div>
+      <h2 data-t>Password della pagina</h2>
+      <div class="linha"><label><span data-t>Password attuale</span><input type="password" id="senhaAtual" autocomplete="current-password" required></label><label><span data-t>Nuova password</span><input type="password" id="senhaNova" autocomplete="new-password" minlength="8" required></label></div>
+      <div class="acoes"><button class="sec" data-t>Cambia la password</button></div>
     </form>
     <div class="cartao">
-      <h2 data-t>Conta do Telegram</h2>
-      <p class="dica" data-t>Desconectar para as cópias deste servidor. Os arquivos continuam no Telegram e os outros computadores continuam conectados.</p>
-      <div class="acoes"><button class="perigo" id="btDesconectar" data-t>Desconectar do Telegram</button></div>
+      <h2 data-t>Account Telegram</h2>
+      <p class="dica" data-t>Scollegando l'account le copie di questo server si fermano. I file restano su Telegram e gli altri computer restano collegati.</p>
+      <div class="acoes"><button class="perigo" id="btDesconectar" data-t>Scollega da Telegram</button></div>
     </div>
   </section>
 

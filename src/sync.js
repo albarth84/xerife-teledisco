@@ -1,7 +1,7 @@
 'use strict';
 // Sincronização:
 //  1) importa arquivos que já estão no Telegram (Mensagens Salvas, grupos, canais) para a unidade,
-//     organizados em \Telegram\<conversa>\<Fotos|Vídeos|...>. Nada é reenviado: a unidade só aponta
+//     organizados em \Telegram\<conversa>\<Foto|Video|...>. Nada é reenviado: a unidade só aponta
 //     para a mensagem original. Apagar na unidade NÃO apaga a mensagem original.
 //  2) mescla o índice entre computadores (merge de 3 vias: base, local, remoto).
 const path = require('path');
@@ -11,25 +11,25 @@ const { t } = require('./i18n');
 const PASTA_RAIZ = '/Telegram';
 
 const CATEGORIAS = [
-  ['Fotos', /^(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|svg|ico|raw|cr2|nef|dng|psd)$/],
-  ['Vídeos', /^(mp4|mkv|avi|mov|wmv|flv|webm|m4v|3gp|ts|mts|m2ts|mpe?g|vob)$/],
-  ['Músicas', /^(mp3|wav|flac|aac|ogg|oga|opus|m4a|wma|aiff?|mid|midi)$/],
-  ['Documentos', /^(pdf|docx?|xlsx?|xlsm|pptx?|txt|rtf|odt|ods|odp|csv|epub|mobi|azw3?|md|json|xml|html?|srt|ass)$/],
-  ['Programas', /^(exe|msi|msix|appx|apk|apks|xapk|apkm|aab|dmg|pkg|deb|rpm|appimage|bat|cmd|ps1|jar|sh|reg)$/],
-  ['Compactados', /^(zip|rar|7z|tar|gz|tgz|bz2|xz|zst|iso|img|cab)$/],
+  ['Foto', /^(jpe?g|png|gif|webp|bmp|heic|heif|tiff?|svg|ico|raw|cr2|nef|dng|psd)$/],
+  ['Video', /^(mp4|mkv|avi|mov|wmv|flv|webm|m4v|3gp|ts|mts|m2ts|mpe?g|vob)$/],
+  ['Musica', /^(mp3|wav|flac|aac|ogg|oga|opus|m4a|wma|aiff?|mid|midi)$/],
+  ['Documenti', /^(pdf|docx?|xlsx?|xlsm|pptx?|txt|rtf|odt|ods|odp|csv|epub|mobi|azw3?|md|json|xml|html?|srt|ass)$/],
+  ['Programmi', /^(exe|msi|msix|appx|apk|apks|xapk|apkm|aab|dmg|pkg|deb|rpm|appimage|bat|cmd|ps1|jar|sh|reg)$/],
+  ['Archivi', /^(zip|rar|7z|tar|gz|tgz|bz2|xz|zst|iso|img|cab)$/],
 ];
 
 function categoria(nome, mime) {
   const ext = path.extname(nome || '').slice(1).toLowerCase();
   for (const [cat, re] of CATEGORIAS) if (re.test(ext)) return cat;
   const m = String(mime || '');
-  if (m.startsWith('image/')) return 'Fotos';
-  if (m.startsWith('video/')) return 'Vídeos';
-  if (m.startsWith('audio/')) return 'Músicas';
-  if (/pdf|msword|officedocument|text\//.test(m)) return 'Documentos';
-  if (/android\.package|msdownload|x-msi/.test(m)) return 'Programas';
-  if (/zip|rar|7z|compressed|tar/.test(m)) return 'Compactados';
-  return 'Outros';
+  if (m.startsWith('image/')) return 'Foto';
+  if (m.startsWith('video/')) return 'Video';
+  if (m.startsWith('audio/')) return 'Musica';
+  if (/pdf|msword|officedocument|text\//.test(m)) return 'Documenti';
+  if (/android\.package|msdownload|x-msi/.test(m)) return 'Programmi';
+  if (/zip|rar|7z|compressed|tar/.test(m)) return 'Archivi';
+  return 'Altro';
 }
 
 /** Nome válido no Windows. */
@@ -73,7 +73,7 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
       if (!info || conhecidas.has(ck + ':' + msg.id)) continue;
       const dir = `${pasta}/${categoria(info.name, info.mime)}`;
       index.mkdirp(dir, true);
-      const p = caminhoLivre(index, `${dir}/${nomeSeguro(info.name, 'arquivo_' + msg.id)}`);
+      const p = caminhoLivre(index, `${dir}/${nomeSeguro(info.name, 'file_' + msg.id)}`);
       const parte = { msgId: msg.id, size: info.size, chat: c.ref };
       if (info.thumb) parte.thumb = info.thumb;
       index.putFile(p, { size: info.size, parts: [parte], mtime: (msg.date || 0) * 1000 || Date.now() });
@@ -84,7 +84,7 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
     c.lastId = maior;
     c.sinc = Date.now();
     index.changed();
-    if (log) log(t('Sincronização: {a} -> {b} arquivo(s) novo(s).', { a: c.title, b: novos }));
+    if (log) log(t('Sincronizzazione: {a} -> {b} file nuovi.', { a: c.title, b: novos }));
   }
   return total;
 }

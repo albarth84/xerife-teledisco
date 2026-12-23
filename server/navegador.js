@@ -31,7 +31,7 @@ class Navegador {
   nomes() { return this.engine.index.list('/Backup').filter((d) => d.type === 'dir' && this.engine.index.get(`${d.path}/repo/config`)).map((d) => path.posix.basename(d.path)).sort(); }
 
   _restic(nome, senha) {
-    if (!this.nomes().includes(nome)) throw new Error(t('Valor inválido.'));
+    if (!this.nomes().includes(nome)) throw new Error(t('Valore non valido.'));
     return new Restic({ engine: this.engine, resticPath: this.resticPath, rclonePath: this.rclonePath, dirCache: this.dirCache, nome: () => nome, senha: () => senha });
   }
   async abrir(sessao, nome, senha) {
@@ -42,7 +42,7 @@ class Navegador {
   _de(sessao, nome) {
     for (const [k, x] of this.abertos) if (Date.now() - x.uso > OCIOSO) this.abertos.delete(k);
     const x = this.abertos.get(`${sessao}/${nome}`);
-    if (!x) throw new Error(t('Abra o backup com a senha dele.'));
+    if (!x) throw new Error(t('Apri il backup con la sua password.'));
     x.uso = Date.now();
     return this._restic(nome, x.senha);
   }
@@ -109,10 +109,10 @@ class Navegador {
           const fim = new Promise((ok) => { p.on('close', ok); p.on('error', () => ok(-1)); });
           await pipeline(p.stdout, fs.createWriteStream(arq, { mode: 0o600 }));
           const c = await fim;
-          if (n > MAX_PREVIA) throw new Error(t('Arquivo grande demais para a prévia: use Baixar.'));
+          if (n > MAX_PREVIA) throw new Error(t('File troppo grande per l\'anteprima: usa Scarica.'));
           if (c) throw new Error(r.erro({ codigo: c, erros }));
           if (/\.hei[cf]$/i.test(caminho)) {
-            await new Promise((ok, falha) => execFile('heif-convert', ['-q', '88', arq, `${arq}.jpg`], { timeout: 60000 }, (e) => (e ? falha(new Error(t('Não dá para mostrar este arquivo aqui: use Baixar.'))) : ok())));
+            await new Promise((ok, falha) => execFile('heif-convert', ['-q', '88', arq, `${arq}.jpg`], { timeout: 60000 }, (e) => (e ? falha(new Error(t('Questo file non si può mostrare qui: usa Scarica.'))) : ok())));
             // fotos com imagens auxiliares saem numeradas
             const saiu = [`${arq}.jpg`, `${arq}-1.jpg`].find((f) => fs.existsSync(f));
             await fs.promises.rename(saiu, arq);
@@ -130,7 +130,7 @@ class Navegador {
   /** Prévia no navegador, com trechos (Range): sem eles o Safari não toca vídeos. */
   async mostrar(sessao, { nome, id, caminho }, req, res) {
     const r = this._de(sessao, nome), ext = path.posix.extname(caminho).toLowerCase(), texto = TEXTO.test(caminho);
-    if (!TIPOS[ext] && !texto) throw new Error(t('Não dá para mostrar este arquivo aqui: use Baixar.'));
+    if (!TIPOS[ext] && !texto) throw new Error(t('Questo file non si può mostrare qui: usa Scarica.'));
     const x = await this._previa(r, nome, id, caminho);
     const tam = texto ? Math.min(x.tam, 512 * 1024) : x.tam, h = { 'Content-Type': texto ? 'text/plain; charset=utf-8' : TIPOS[ext], 'Cache-Control': 'private, no-store', 'Content-Disposition': 'inline', 'Accept-Ranges': 'bytes' };
     // só o PDF abre dentro de um quadro, e só na própria página

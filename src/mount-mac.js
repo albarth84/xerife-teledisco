@@ -57,12 +57,12 @@ class Mounter {
 
   async mount({ letter, port, token, label, cacheSizeGB, comCache }) {
     const alvo = letter && path.isAbsolute(letter) ? letter : pontoPadrao();
-    if (!this.hasRclone()) throw new Error(t('O rclone não foi encontrado em {p}.', { p: this.rclonePath }));
+    if (!this.hasRclone()) throw new Error(t('rclone non trovato in {p}.', { p: this.rclonePath }));
     await desmontarSobra(alvo);
-    if (await estaMontado(alvo)) throw new Error(t('A pasta {p} já tem algo montado. Escolha outra.', { p: alvo }));
+    if (await estaMontado(alvo)) throw new Error(t('Nella cartella {p} c\'è già qualcosa di montato. Scegline un\'altra.', { p: alvo }));
     // assíncrono: se a pasta ainda estiver presa, trava só uma thread de fundo, não o app
     await fs.promises.mkdir(alvo, { recursive: true });
-    if ((await fs.promises.readdir(alvo)).filter((n) => n !== '.DS_Store').length) throw new Error(t('A pasta {p} não está vazia. Escolha uma pasta vazia para montar a unidade.', { p: alvo }));
+    if ((await fs.promises.readdir(alvo)).filter((n) => n !== '.DS_Store').length) throw new Error(t('La cartella {p} non è vuota. Scegli una cartella vuota per montare l\'unità.', { p: alvo }));
     await fs.promises.mkdir(this.cacheDir, { recursive: true });
     // o rclone cria uma pasta de cache nova a cada montagem: guarda as que já existiam para achar a desta
     this._cacheAntigo = new Set(await fs.promises.readdir(path.join(this.cacheDir, 'vfsMeta')).catch(() => []));
@@ -94,7 +94,7 @@ class Mounter {
       '--no-checksum',
       `--config=${this._emptyConf()}`,
     ];
-    this.log(t('Montando com rclone em'), alvo, fuse ? '(FUSE)' : t('(NFS, sem driver)'), cache === 'off' ? t('(envio direto, sem cache no disco)') : t('(com cache no disco)'));
+    this.log(t('Montaggio con rclone in'), alvo, fuse ? '(FUSE)' : t('(NFS, senza driver)'), cache === 'off' ? t('(invio diretto, senza cache su disco)') : t('(con cache su disco)'));
     const proc = spawn(this.rclonePath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     this.proc = proc;
     let lastErr = '';
@@ -103,14 +103,14 @@ class Mounter {
     proc.stdout.on('data', onData);
     proc.stderr.on('data', onData);
     let exited = false;
-    proc.on('exit', (code) => { exited = true; this.log(t('rclone saiu com código'), code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
+    proc.on('exit', (code) => { exited = true; this.log(t('rclone terminato con codice'), code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
     for (let i = 0; i < 60; i++) {
-      if (exited) throw new Error(t('rclone não conseguiu montar: ') + lastErr);
+      if (exited) throw new Error(t('rclone non è riuscito a montare: ') + lastErr);
       if (await estaMontado(alvo)) { this.mode = fuse ? 'rclone' : 'nfs'; this.letter = alvo; return { mode: this.mode, letter: alvo }; }
       await sleep(500);
     }
     await this.unmount();
-    throw new Error(t('Tempo esgotado esperando a unidade aparecer. ') + lastErr);
+    throw new Error(t('Tempo scaduto in attesa che l\'unità compaia. ') + lastErr);
   }
 
   /** Arquivos que o rclone ainda não enviou (marcados "Dirty" no cache desta montagem). */
@@ -132,9 +132,9 @@ class Mounter {
   async esperarEnvios(maxMs = 10 * 60 * 1000) {
     const fim = Date.now() + maxMs;
     let n = await this._pendentes();
-    if (n) this.log(t('Esperando o envio de {n} arquivo(s) antes de desmontar...', { n }));
+    if (n) this.log(t('Attendo l\'invio di {n} file prima di smontare...', { n }));
     while (n && Date.now() < fim && this.proc) { await sleep(1000); n = await this._pendentes(); }
-    if (n) this.log(t('{n} arquivo(s) não terminaram de ser enviados e ficaram no cache do disco.', { n }));
+    if (n) this.log(t('{n} file non hanno finito l\'invio e sono rimasti nella cache del disco.', { n }));
     return n;
   }
 
@@ -147,7 +147,7 @@ class Mounter {
       // desmonta antes de matar o rclone: senão o Finder fica com a pasta "presa"
       let r = await run('/sbin/umount', [alvo], 30000);
       if (!r.ok) r = await run('/usr/sbin/diskutil', ['unmount', 'force', alvo], 30000);
-      if (!r.ok) this.log(t('Não consegui desmontar {p}: {e}', { p: alvo, e: r.out.trim() }));
+      if (!r.ok) this.log(t('Impossibile smontare {p}: {e}', { p: alvo, e: r.out.trim() }));
     }
     if (p) {
       try { p.kill('SIGTERM'); } catch {}

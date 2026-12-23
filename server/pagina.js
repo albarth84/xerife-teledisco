@@ -54,7 +54,7 @@ class Pagina {
     return { 'Set-Cookie': `tdisk=${s}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DURACAO / 1000}` };
   }
   _definirSenha(nova) {
-    if (String(nova || '').length < 8) throw new Error(t('A senha da página precisa ter pelo menos 8 caracteres.'));
+    if (String(nova || '').length < 8) throw new Error(t('La password della pagina deve avere almeno 8 caratteri.'));
     const sal = crypto.randomBytes(16).toString('hex');
     this.config.paginaSenha = { sal, hash: hash(nova, sal) };
     this.salvarConfig();
@@ -62,7 +62,7 @@ class Pagina {
   }
   /** Depois de 5 erros seguidos, espera 1 minuto. */
   _tentar(certo, erro) {
-    if (Date.now() < this.bloqueio) throw new Error(t('Muitas tentativas. Espere um minuto.'));
+    if (Date.now() < this.bloqueio) throw new Error(t('Troppi tentativi. Attendi un minuto.'));
     if (certo()) { this.erros = 0; return; }
     if (++this.erros >= 5) { this.erros = 0; this.bloqueio = Date.now() + 60000; }
     throw new Error(erro);
@@ -117,7 +117,7 @@ class Pagina {
       }
       if (m[1] === 'sair') { this.sessoes.delete(sessao); this.navegador.fechar(sessao); return this._json(res, 200, { ok: true }); }
       if (m[1] === 'senha-pagina') {
-        this._tentar(() => igual(hash(o.atual, this.config.paginaSenha.sal), this.config.paginaSenha.hash), t('A senha atual não está certa.'));
+        this._tentar(() => igual(hash(o.atual, this.config.paginaSenha.sal), this.config.paginaSenha.hash), t('La password attuale non è corretta.'));
         this._definirSenha(o.nova);
         return this._json(res, 200, { ok: true }, this._novaSessao());
       }
@@ -129,12 +129,12 @@ class Pagina {
 
   _entrar(res, { senha, codigo, nova }) {
     if (codigo) {
-      this._tentar(() => this.convite && Date.now() < this.convite.ate && igual(codigo, this.convite.codigo), t('Código vencido ou já usado: rode "tdisk-server pagina" de novo.'));
+      this._tentar(() => this.convite && Date.now() < this.convite.ate && igual(codigo, this.convite.codigo), t('Codice scaduto o già usato: esegui di nuovo "tdisk-server pagina".'));
       this._definirSenha(nova);
       this.convite = null;
     } else {
       const s = this.config.paginaSenha;
-      this._tentar(() => s && igual(hash(senha, s.sal), s.hash), t('Senha errada.'));
+      this._tentar(() => s && igual(hash(senha, s.sal), s.hash), t('Password errata.'));
     }
     return this._json(res, 200, { ok: true }, this._novaSessao());
   }
@@ -156,7 +156,7 @@ class Pagina {
       'cifra-liga': (o) => engine.ligarCifra(String(o.senha || '')),
       'cifra-desliga': () => engine.desligarCifra(),
       dispositivo: (o) => engine.setNomeDispositivo(o.nome),
-      idioma: (o) => { if (!i18n.IDIOMAS.some(([k]) => k === o.idioma)) throw new Error(t('Valor inválido.')); i18n.setIdioma(o.idioma); config.idioma = o.idioma; this.salvarConfig(); },
+      idioma: (o) => { if (!i18n.IDIOMAS.some(([k]) => k === o.idioma)) throw new Error(t('Valore non valido.')); i18n.setIdioma(o.idioma); config.idioma = o.idioma; this.salvarConfig(); },
     };
   }
 

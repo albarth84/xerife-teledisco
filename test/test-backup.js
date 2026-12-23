@@ -57,7 +57,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('OK: versões, navegação e restauração');
 
   // reinstalou o app: a mesma senha reabre, outra não
-  const outro = novo({}); await assert.rejects(outro.definirSenha('senha-diferente', 'Mac di Prova'), /senha|Senha/);
+  const outro = novo({}); await assert.rejects(outro.definirSenha('senha-diferente', 'Mac di Prova'), /assword/);
   assert.deepStrictEqual(await outro.definirSenha('senha-do-backup', 'Mac di Prova'), { existia: true });
   assert.strictEqual((await outro.versoes()).length, vs.length);
   console.log('OK: reabre o backup depois de reinstalar');

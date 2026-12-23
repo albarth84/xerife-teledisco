@@ -68,7 +68,7 @@ function render(s) {
   aplicarIdioma(s);
   const logado = s.status === 'conectado' || s.status === 'montado';
   document.querySelector('nav').classList.toggle('oculto', !logado);
-  $('usuario').innerHTML = s.user ? `${t('Conectado como')}<br><b></b>` : '';
+  $('usuario').innerHTML = s.user ? `${t('Connesso come')}<br><b></b>` : '';
   if (s.user) $('usuario').querySelector('b').textContent = s.user.name || s.user.phone;
 
   $('semChave').classList.toggle('oculto', !!s.hasApi);
@@ -76,7 +76,7 @@ function render(s) {
     mostrar('telaLogin');
     const reconectando = s.status === 'reconectando';
     $('passoReconectando').classList.toggle('oculto', !reconectando);
-    $('dicaReconectando').textContent = s.semRede ? t('Sem internet ou o Telegram não respondeu. Tentando de novo sozinho... (o login continua salvo)') : t('Usando o login salvo. Não precisa escanear de novo.');
+    $('dicaReconectando').textContent = s.semRede ? t('Niente internet o Telegram non ha risposto. Nuovo tentativo automatico... (l\'accesso resta salvato)') : t('Uso l\'accesso salvato. Non serve scansionare di nuovo.');
     const inicio = s.status === 'desconectado' || s.status === 'aguardando-qr';
     $('abas').classList.toggle('oculto', !inicio);
     $('passoQr').classList.toggle('oculto', !(inicio && aba === 'qr'));
@@ -99,8 +99,8 @@ function render(s) {
   const m = s.mounted;
   $('disco').classList.toggle('montado', !!m);
   $('discoTitulo').textContent = m && !MAC() ? `T-Disk (${m.letter}:)` : 'T-Disk';
-  $('discoSub').textContent = m ? (MAC() ? t('Montado — abra pelo Finder como um disco comum') : t('Montado — abra pelo Explorador de Arquivos como um HD comum')) : (logado ? t('Pronto para montar') : t('Desconectado'));
-  $('discoUso').textContent = t('{u} usados · espaço ilimitado', { u: fmt(s.stats.bytes) });
+  $('discoSub').textContent = m ? (MAC() ? t('Montata — aprila dal Finder come un disco normale') : t('Montata — aprila da Esplora file come un disco normale')) : (logado ? t('Pronta per il montaggio') : t('Disconnesso'));
+  $('discoUso').textContent = t('{u} usati · spazio illimitato', { u: fmt(s.stats.bytes) });
   $('pontoMontagem').textContent = m ? m.letter : (s.pontoMontagem || '');
   $('btPontoMontagem').classList.toggle('oculto', !!m);
   $('btMontar').classList.toggle('oculto', !!m);
@@ -118,21 +118,21 @@ function render(s) {
   $('nArq').textContent = n(s.stats.files);
   $('nPastas').textContent = n(s.stats.dirs);
   $('nUso').textContent = fmt(s.stats.bytes);
-  $('nModo').textContent = m ? (m.mode === 'rclone' ? t('Completo') : m.mode === 'nfs' ? 'NFS' : t('Nativo')) : '—';
+  $('nModo').textContent = m ? (m.mode === 'rclone' ? t('Completa') : m.mode === 'nfs' ? 'NFS' : t('Nativa')) : '—';
   $('avisoWinfsp').classList.toggle('oculto', s.winfsp);
   $('avisoFuse').classList.toggle('oculto', !(m && m.mode === 'nfs'));
   if (s.channel) $('nomeCanal').textContent = s.channel.title;
   const mi = s.miniaturas;
-  $('infoMiniaturas').textContent = !mi || !mi.ligado ? t('Desligado.') : !s.mounted ? t('Começa quando a unidade estiver montada.')
-    : mi.total ? t('{a} de {b} prontos', { a: n(mi.feitos), b: n(mi.total) }) + (mi.rodando ? t(' — preparando...') : mi.feitos >= mi.total ? ' ✓' : '') : (mi.ativo ? t('Começando...') : '');
-  $('infoPrevias').textContent = s.previas ? t('Em uso: {a} de {b} ({c} prévias)', { a: fmt(s.previas.bytes), b: fmt(s.previas.limite), c: n(s.previas.arquivos) }) : (s.cachePreviasMB === 0 ? t('Desligado: nada é guardado no disco.') : '');
+  $('infoMiniaturas').textContent = !mi || !mi.ligado ? t('Disattivato.') : !s.mounted ? t('Inizia quando l\'unità è montata.')
+    : mi.total ? t('{a} di {b} pronti', { a: n(mi.feitos), b: n(mi.total) }) + (mi.rodando ? t(' — in preparazione...') : mi.feitos >= mi.total ? ' ✓' : '') : (mi.ativo ? t('Avvio...') : '');
+  $('infoPrevias').textContent = s.previas ? t('In uso: {a} di {b} ({c} anteprime)', { a: fmt(s.previas.bytes), b: fmt(s.previas.limite), c: n(s.previas.arquivos) }) : (s.cachePreviasMB === 0 ? t('Disattivata: niente viene salvato sul disco.') : '');
   $('infoPastaCache').textContent = s.pastaCache || '';
   renderCifra(s.cifra);
   renderAtualizacao(s.atualizacao);
   renderBackup(s.backup);
 
   const at = $('atividade');
-  if (!s.activity.length) at.innerHTML = `<p class="vazio">${t('Nenhuma transferência agora.')}</p>`;
+  if (!s.activity.length) at.innerHTML = `<p class="vazio">${t('Nessun trasferimento in corso.')}</p>`;
   else {
     at.innerHTML = '';
     for (const a of s.activity) {
@@ -169,7 +169,6 @@ function normalizaTelefone(p) {
   let d = s.replace(/[^0-9]/g, '');
   if (s.startsWith('00')) d = d.slice(2);
   const idioma = window.I18N.idioma();
-  if (!temMais && idioma === 'pt') { d = d.replace(/^0+/, ''); if (d.length === 10 || d.length === 11) d = '55' + d; }
   if (!temMais && idioma === 'it' && d.length <= 10) d = '39' + d;
   // Brasil: tira o 0 antes do DDD (+55 0 92 ...) e confere o formato
   if (d.startsWith('55')) {
@@ -181,7 +180,7 @@ function normalizaTelefone(p) {
   return '+' + d;
 }
 
-function previa() { const v = $('tel').value.trim(); const num = normalizaTelefone(v); $('telPrevia').textContent = v ? (num ? t('O código vai para: ') + num : t('Número incompleto: digite DDD + número.')) : ''; }
+function previa() { const v = $('tel').value.trim(); const num = normalizaTelefone(v); $('telPrevia').textContent = v ? (num ? t('Il codice verrà inviato a: ') + num : t('Numero incompleto: inserisci prefisso + numero.')) : ''; }
 $('tel').addEventListener('input', previa);
 document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () => {
   aba = b.dataset.aba;
@@ -193,34 +192,34 @@ document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () 
 api.aoErro((m) => { toast(m, true); qrPedido = aba === 'qr'; setTimeout(() => { qrPedido = false; if (estado) render(estado); }, 5000); });
 $('btCodigo').onclick = async () => {
   const r = await chamar($('btCodigo'), 'enviarCodigo', $('tel').value);
-  if (r) { $('dicaCod').textContent = r.viaApp ? t('O código chegou no app do Telegram (conversa "Telegram").') : t('O código foi enviado por SMS.'); setTimeout(() => $('cod').focus(), 50); }
+  if (r) { $('dicaCod').textContent = r.viaApp ? t('Il codice è arrivato nell\'app di Telegram (chat "Telegram").') : t('Il codice è stato inviato via SMS.'); setTimeout(() => $('cod').focus(), 50); }
 };
 $('btVoltarTel').onclick = () => { aba = 'tel'; render({ ...estado, status: 'desconectado' }); };
 $('btEntrar').onclick = async () => {
   const r = await chamar($('btEntrar'), 'entrar', $('cod').value);
-  if (r && !r.needPassword) toast(t('Conectado! Montando a unidade...'));
+  if (r && !r.needPassword) toast(t('Connesso! Montaggio dell\'unità...'));
   if (r && r.needPassword) setTimeout(() => $('senha').focus(), 50);
 };
 $('btSenha').onclick = async () => {
   const r = await chamar($('btSenha'), 'senha', $('senha').value);
   $('senha').value = '';
-  if (r) toast(t('Conectado! Montando a unidade...'));
+  if (r) toast(t('Connesso! Montaggio dell\'unità...'));
 };
 for (const [inp, bt] of [['tel', 'btCodigo'], ['cod', 'btEntrar'], ['senha', 'btSenha']]) {
   $(inp).addEventListener('keydown', (e) => { if (e.key === 'Enter') $(bt).click(); });
 }
 
 $('btMontar').onclick = async () => {
-  toast(t('Montando a unidade...'));
-  if (await chamar($('btMontar'), 'montar', MAC() ? undefined : $('letra').value)) toast(MAC() ? t('Unidade montada! Abra o Finder.') : t('Unidade montada! Abra o Explorador de Arquivos.'));
+  toast(t('Montaggio dell\'unità...'));
+  if (await chamar($('btMontar'), 'montar', MAC() ? undefined : $('letra').value)) toast(MAC() ? t('Unità montata! Aprila dal Finder.') : t('Unità montata! Aprila da Esplora file.'));
 };
 $('btAbrir').onclick = () => api.abrirUnidade();
 $('btOutraConta').onclick = () => { qrPedido = false; api.pararReconexao(); };
-$('btWinfsp').onclick = async () => { toast(t('Instalando o WinFsp... confirme a permissão do Windows.')); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast(t('WinFsp instalado! A unidade agora aceita arquivos de qualquer tamanho.')); };
+$('btWinfsp').onclick = async () => { toast(t('Installazione di WinFsp... conferma il permesso di Windows.')); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast(t('WinFsp installato! Ora l\'unità accetta file di qualsiasi dimensione.')); };
 $('btFuse').onclick = async () => {
-  toast(t('Baixando e instalando o FUSE-T... o macOS vai pedir a senha do Mac.'));
+  toast(t('Download e installazione di FUSE-T... macOS chiederà la password del Mac.'));
   const r = await chamar($('btFuse'), 'instalarFuse');
-  if (r) toast(r.remontado === true ? t('FUSE-T instalado! A unidade foi montada de novo com o envio direto.') : r.remontado === 'depois' ? t('FUSE-T instalado! Ele vale quando os envios terminarem e a unidade for montada de novo.') : t('FUSE-T instalado.'));
+  if (r) toast(r.remontado === true ? t('FUSE-T installato! L\'unità è stata rimontata con l\'invio diretto.') : r.remontado === 'depois' ? t('FUSE-T installato! Verrà usato quando gli invii saranno finiti e l\'unità verrà rimontata.') : t('FUSE-T installato.'));
 };
 $('btPontoMontagem').onclick = async () => { const p = await chamar($('btPontoMontagem'), 'escolherPontoMontagem'); if (p) { estado.pontoMontagem = p; render(estado); } };
 $('btDesmontar').onclick = () => chamar($('btDesmontar'), 'desmontar');
@@ -252,12 +251,12 @@ async function carregarOpcoes() {
 }
 $('btPastaCache').onclick = async () => {
   const p = await chamar($('btPastaCache'), 'escolherPastaCache');
-  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  ' + t('(clique em Salvar)'); }
+  if (p) { pastaCacheEscolhida = p; $('infoPastaCache').textContent = p + '  ' + t('(fai clic su Salva)'); }
 };
-$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = t('Pasta padrão (clique em Salvar)'); };
+$('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = t('Cartella predefinita (fai clic su Salva)'); };
 // idioma e atualização automática valem na hora, sem precisar de Salvar
 $('optIdioma').onchange = () => chamar(null, 'salvarOpcoes', { idioma: $('optIdioma').value });
-$('optDispositivo').onchange = async () => { const r = await chamar(null, 'salvarOpcoes', { nomeDispositivo: $('optDispositivo').value }); if (r) { $('optDispositivo').value = r; toast(t('Nome do dispositivo salvo.')); } };
+$('optDispositivo').onchange = async () => { const r = await chamar(null, 'salvarOpcoes', { nomeDispositivo: $('optDispositivo').value }); if (r) { $('optDispositivo').value = r; toast(t('Nome del dispositivo salvato.')); } };
 $('optAtualizarAuto').onchange = () => chamar(null, 'salvarOpcoes', { atualizarAuto: $('optAtualizarAuto').checked });
 $('btSalvarOpc').onclick = async () => {
   const o = { autoMount: $('optAutoMount').checked, autoStart: $('optAutoStart').checked, cacheSizeGB: Number($('optCache').value), miniaturas: $('optMiniaturas').checked, modoEnvio: modoEscolhido(), cachePreviasMB: Number($('optPrevias').value) };
@@ -265,7 +264,7 @@ $('btSalvarOpc').onclick = async () => {
   const r = await chamar($('btSalvarOpc'), 'salvarOpcoes', o);
   if (!r) return;
   pastaCacheEscolhida = undefined;
-  toast(r.remontar === 'feito' ? t('Opções salvas. A unidade foi remontada com o novo modo.') : r.remontar === 'depois' ? t('Opções salvas. O novo modo vale quando os envios terminarem e a unidade for montada de novo.') : t('Opções salvas.'));
+  toast(r.remontar === 'feito' ? t('Impostazioni salvate. L\'unità è stata rimontata con la nuova modalità.') : r.remontar === 'depois' ? t('Impostazioni salvate. La nuova modalità varrà quando gli invii saranno finiti e l\'unità verrà rimontata.') : t('Impostazioni salvate.'));
   carregarOpcoes();
 };
 
@@ -276,33 +275,33 @@ function renderCifra(c) {
   $('cifraDesbloq').classList.toggle('oculto', !c.precisaSenha);
   $('cifraAtiva').classList.toggle('oculto', !(c.existe && c.desbloqueada));
   if (document.activeElement !== $('optCifrar')) $('optCifrar').checked = c.ligado;
-  $('cifraStatus').textContent = !c.existe ? t('Desligada.')
-    : c.precisaSenha ? t('Esta conta tem arquivos cifrados. Digite a senha para abri-los neste computador.')
-    : c.ligado ? t('🔒 Ligada: os próximos arquivos enviados vão cifrados.') : t('Desligada para os próximos envios (os arquivos já cifrados continuam abrindo).');
+  $('cifraStatus').textContent = !c.existe ? t('Disattivata.')
+    : c.precisaSenha ? t('Questo account ha file cifrati. Inserisci la password per aprirli su questo computer.')
+    : c.ligado ? t('🔒 Attiva: i prossimi file inviati saranno cifrati.') : t('Disattivata per i prossimi invii (i file già cifrati continuano ad aprirsi).');
 }
 const limpaSenhas = () => ['cifraSenha1', 'cifraSenha2', 'cifraSenhaDesbloq', 'cifraAtual', 'cifraNova1', 'cifraNova2'].forEach((id) => { $(id).value = ''; });
 $('btCifraLigar').onclick = async () => {
-  if ($('cifraSenha1').value.length < 6) return toast(t('A senha precisa ter pelo menos 6 caracteres.'), true);
-  if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast(t('As duas senhas não são iguais.'), true);
-  if (!confirm(t('Anote essa senha em um lugar seguro. Se esquecer, ninguém consegue abrir os arquivos cifrados. Ligar a criptografia?'))) return;
-  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast(t('Criptografia ligada.')); }
+  if ($('cifraSenha1').value.length < 6) return toast(t('La password deve avere almeno 6 caratteri.'), true);
+  if ($('cifraSenha1').value !== $('cifraSenha2').value) return toast(t('Le due password non coincidono.'), true);
+  if (!confirm(t('Annota questa password in un luogo sicuro. Se la dimentichi, nessuno potrà aprire i file cifrati. Attivare la crittografia?'))) return;
+  if (await chamar($('btCifraLigar'), 'cifraLigar', $('cifraSenha1').value)) { limpaSenhas(); toast(t('Crittografia attivata.')); }
 };
 $('btCifraDesbloq').onclick = async () => {
-  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast(t('Senha aceita: os arquivos cifrados já abrem aqui.')); }
+  if (await chamar($('btCifraDesbloq'), 'cifraDesbloquear', $('cifraSenhaDesbloq').value)) { limpaSenhas(); toast(t('Password accettata: i file cifrati ora si aprono qui.')); }
 };
 $('optCifrar').onchange = async () => {
   const r = await chamar(null, $('optCifrar').checked ? 'cifraLigar' : 'cifraDesligar', '');
-  if (r) toast($('optCifrar').checked ? t('Os próximos arquivos vão cifrados.') : t('Criptografia desligada para os próximos envios.'));
+  if (r) toast($('optCifrar').checked ? t('I prossimi file saranno cifrati.') : t('Crittografia disattivata per i prossimi invii.'));
 };
 $('btCifraTrocar').onclick = async () => {
-  if ($('cifraNova1').value !== $('cifraNova2').value) return toast(t('As duas senhas novas não são iguais.'), true);
-  if (await chamar($('btCifraTrocar'), 'cifraTrocar', $('cifraAtual').value, $('cifraNova1').value)) { limpaSenhas(); toast(t('Senha trocada.')); }
+  if ($('cifraNova1').value !== $('cifraNova2').value) return toast(t('Le due nuove password non coincidono.'), true);
+  if (await chamar($('btCifraTrocar'), 'cifraTrocar', $('cifraAtual').value, $('cifraNova1').value)) { limpaSenhas(); toast(t('Password cambiata.')); }
 };
-$('btBackup').onclick = async () => { if (await chamar($('btBackup'), 'backup')) toast(t('Índice salvo no canal.')); };
+$('btBackup').onclick = async () => { if (await chamar($('btBackup'), 'backup')) toast(t('Indice salvato nel canale.')); };
 $('btDados').onclick = () => api.abrirDados();
-$('btLimparPrevias').onclick = async () => { if (await chamar($('btLimparPrevias'), 'limparPrevias')) toast(t('Cache de carregamento limpo.')); };
+$('btLimparPrevias').onclick = async () => { if (await chamar($('btLimparPrevias'), 'limparPrevias')) toast(t('Cache di caricamento svuotata.')); };
 $('btSair').onclick = async () => {
-  if (!confirm(t('Sair da conta? A unidade será desmontada. Os arquivos continuam no canal do Telegram.'))) return;
+  if (!confirm(t('Uscire dall\'account? L\'unità verrà smontata. I file restano nel canale di Telegram.'))) return;
   await chamar($('btSair'), 'sair');
 };
 
@@ -314,21 +313,21 @@ function renderSync(sy) {
   const st = $('syncStatus');
   if (sy.rodando) {
     const p = sy.progresso;
-    st.textContent = p ? t('Sincronizando "{c}"... {v} verificados, {n} novos', { c: p.conversa, v: p.vistos, n: p.novos }) : t('Sincronizando...');
-  } else if (sy.ultimo) st.textContent = t('Última sincronização: {q} · {m} conversa(s) marcada(s)', { q: quando(sy.ultimo), m: sy.marcadas });
-  else st.textContent = sy.marcadas ? t('{m} conversa(s) marcada(s). Clique em Sincronizar agora.', { m: sy.marcadas }) : t('Ainda não sincronizado. Marque as conversas abaixo e clique em Sincronizar agora.');
+    st.textContent = p ? t('Sincronizzazione di "{c}"... {v} controllati, {n} nuovi', { c: p.conversa, v: p.vistos, n: p.novos }) : t('Sincronizzazione...');
+  } else if (sy.ultimo) st.textContent = t('Ultima sincronizzazione: {q} · {m} chat selezionate', { q: quando(sy.ultimo), m: sy.marcadas });
+  else st.textContent = sy.marcadas ? t('{m} chat selezionate. Fai clic su Sincronizza ora.', { m: sy.marcadas }) : t('Non ancora sincronizzato. Seleziona le chat qui sotto e fai clic su Sincronizza ora.');
   $('syncBarra').classList.toggle('oculto', !sy.rodando);
   $('btSincronizar').disabled = !!sy.rodando;
   if (document.activeElement !== $('optSyncAuto')) $('optSyncAuto').checked = sy.auto;
   if (!agendaMexida) {
     $('syncModo').value = sy.modo;
     const si = $('syncIntervalo');
-    if (![...si.options].some((x) => Number(x.value) === sy.intervaloMin)) si.add(new Option(t('{n} minutos', { n: sy.intervaloMin }), String(sy.intervaloMin)));
+    if (![...si.options].some((x) => Number(x.value) === sy.intervaloMin)) si.add(new Option(t('{n} minuti', { n: sy.intervaloMin }), String(sy.intervaloMin)));
     si.value = String(sy.intervaloMin);
     $('syncHorario').value = sy.horario;
     atualizaAgenda();
   }
-  $('syncProxima').textContent = !sy.auto ? t('Sincronização automática desligada.') : !sy.marcadas ? t('Marque pelo menos uma conversa para a sincronização automática funcionar.') : sy.proxima ? t('Próxima sincronização: {q}', { q: quando(Math.max(sy.proxima, Date.now())) }) : '';
+  $('syncProxima').textContent = !sy.auto ? t('Sincronizzazione automatica disattivata.') : !sy.marcadas ? t('Seleziona almeno una chat perché la sincronizzazione automatica funzioni.') : sy.proxima ? t('Prossima sincronizzazione: {q}', { q: quando(Math.max(sy.proxima, Date.now())) }) : '';
   desenharPastas(sy.pastas || []);
 }
 let pastasAssin = '';
@@ -337,30 +336,34 @@ function desenharPastas(lista) {
   if (assin === pastasAssin) return;
   pastasAssin = assin;
   const el = $('listaPastas');
-  if (!lista.length) { el.innerHTML = `<p class="vazio">${t('Nenhuma pasta ainda. Crie uma pasta na unidade ou um canal privado no Telegram.')}</p>`; return; }
+  if (!lista.length) { el.innerHTML = `<p class="vazio">${t('Ancora nessuna cartella. Crea una cartella nell\'unità o un canale privato su Telegram.')}</p>`; return; }
   el.innerHTML = '';
   for (const p of lista) {
     const row = document.createElement('div');
     row.className = 'conv';
     row.innerHTML = '<span class="t"></span><span class="tag"></span>';
-    row.querySelector('.t').textContent = p.path.slice(1) + (p.title && p.title !== p.path.slice(1) ? '  ' + t('(canal "{c}")', { c: p.title }) : '');
-    row.querySelector('.tag').textContent = p.apagado ? t('canal apagado no Telegram') : p.off ? t('fora da unidade') : t('{n} arquivo(s) · sincronizada', { n: p.arquivos });
-    if (p.off && !p.apagado) {
+    row.querySelector('.t').textContent = p.path.slice(1) + (p.title && p.title !== p.path.slice(1) ? '  ' + t('(canale "{c}")', { c: p.title }) : '');
+    row.querySelector('.tag').textContent = p.apagado ? t('canale eliminato su Telegram') : p.off ? t('fuori dall\'unità') : t('{n} file · sincronizzata', { n: p.arquivos });
+    if (p.off) {
+      if (p.eliminaAlle) row.querySelector('.tag').textContent = t('verrà eliminata da Telegram: {q}', { q: quando(p.eliminaAlle) });
       const b = document.createElement('button');
-      b.className = 'sec'; b.textContent = t('Trazer de volta');
-      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast(t('Pasta de volta na unidade. Os arquivos vão aparecendo.')); };
-      row.appendChild(b);
+      b.className = 'sec'; b.textContent = p.eliminaAlle ? t('Annulla eliminazione') : t('Riporta nell\'unità');
+      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast(t('Cartella di nuovo nell\'unità. I file compariranno a poco a poco.')); };
+      const x = document.createElement('button');
+      x.className = 'perigo'; x.textContent = t('Elimina ora');
+      x.onclick = async () => { if (confirm(t('Eliminare per sempre da Telegram il canale "{c}" e tutto il suo contenuto?', { c: p.title }))) await chamar(x, 'eliminaCanale', p.chave); };
+      row.append(b, x);
     }
     el.appendChild(row);
   }
 }
-const rotulo = { salvas: 'Mensagens Salvas', canal: 'Canal', grupo: 'Grupo' }; // traduzido ao desenhar
+const rotulo = { salvas: 'Messaggi salvati', canal: 'Canale', grupo: 'Gruppo' }; // traduzido ao desenhar
 function desenharConversas() {
   const lista = $('listaConv');
   const f = $('filtroConv').value.trim().toLowerCase();
   lista.innerHTML = '';
   const mostrar = conversas.filter((c) => !f || c.title.toLowerCase().includes(f));
-  if (!mostrar.length) { lista.innerHTML = `<p class="vazio">${t('Nenhuma conversa encontrada.')}</p>`; return; }
+  if (!mostrar.length) { lista.innerHTML = `<p class="vazio">${t('Nessuna chat trovata.')}</p>`; return; }
   for (const c of mostrar) {
     const el = document.createElement('label');
     el.className = 'conv';
@@ -368,14 +371,14 @@ function desenharConversas() {
     el.querySelector('input').checked = c.on;
     el.querySelector('input').onchange = (e) => { c.on = e.target.checked; };
     el.querySelector('.t').textContent = c.title;
-    el.querySelector('.tag').textContent = [rotulo[c.kind] && t(rotulo[c.kind]), c.kind !== 'salvas' && c.criador ? t('seu') : '', c.jaSincronizada ? t('sincronizada') : ''].filter(Boolean).join(' · ');
+    el.querySelector('.tag').textContent = [rotulo[c.kind] && t(rotulo[c.kind]), c.kind !== 'salvas' && c.criador ? t('tuo') : '', c.jaSincronizada ? t('sincronizzata') : ''].filter(Boolean).join(' · ');
     lista.appendChild(el);
   }
 }
 async function carregarConversas() {
-  $('listaConv').innerHTML = `<p class="vazio">${t('Carregando suas conversas...')}</p>`;
+  $('listaConv').innerHTML = `<p class="vazio">${t('Caricamento delle tue chat...')}</p>`;
   const r = await chamar(null, 'conversas');
-  if (!r) { $('listaConv').innerHTML = `<p class="vazio">${t('Não consegui carregar as conversas.')}</p>`; return; }
+  if (!r) { $('listaConv').innerHTML = `<p class="vazio">${t('Impossibile caricare le chat.')}</p>`; return; }
   conversas = r;
   desenharConversas();
 }
@@ -383,7 +386,7 @@ const escolha = () => (conversas || []).map(({ key, title, kind, ref, on }) => (
 $('filtroConv').addEventListener('input', () => conversas && desenharConversas());
 $('btMarcarMeus').onclick = () => { if (!conversas) return; conversas.forEach((c) => { c.on = c.kind === 'salvas' || c.criador; }); desenharConversas(); };
 $('btDesmarcar').onclick = () => { if (!conversas) return; conversas.forEach((c) => { c.on = false; }); desenharConversas(); };
-$('btSalvarConv').onclick = async () => { if (conversas && await chamar($('btSalvarConv'), 'salvarSync', { conversas: escolha() })) toast(t('Escolha salva.')); };
+$('btSalvarConv').onclick = async () => { if (conversas && await chamar($('btSalvarConv'), 'salvarSync', { conversas: escolha() })) toast(t('Selezione salvata.')); };
 $('optSyncAuto').onchange = () => chamar(null, 'salvarSync', { conversas: [], auto: $('optSyncAuto').checked });
 let agendaMexida = false;
 function atualizaAgenda() {
@@ -393,28 +396,28 @@ function atualizaAgenda() {
 for (const id of ['syncModo', 'syncIntervalo', 'syncHorario']) $(id).addEventListener('input', () => { agendaMexida = true; atualizaAgenda(); });
 $('btSalvarAgenda').onclick = async () => {
   const r = await chamar($('btSalvarAgenda'), 'salvarSync', { conversas: [], auto: $('optSyncAuto').checked, modo: $('syncModo').value, intervaloMin: Number($('syncIntervalo').value), horario: $('syncHorario').value });
-  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? t('Agenda salva: todo dia às {h}.', { h: $('syncHorario').value }) : t('Agenda salva.')); }
+  if (r) { agendaMexida = false; toast($('syncModo').value === 'horario' ? t('Pianificazione salvata: ogni giorno alle {h}.', { h: $('syncHorario').value }) : t('Pianificazione salvata.')); }
 };
 $('btSincronizar').onclick = async () => {
   if (conversas && !(await chamar($('btSincronizar'), 'salvarSync', { conversas: escolha() }))) return;
-  if (conversas && !conversas.some((c) => c.on)) return toast(t('Marque pelo menos uma conversa.'), true);
-  if (await chamar($('btSincronizar'), 'sincronizar')) toast(t('Sincronizando... os arquivos vão aparecendo na pasta Telegram da unidade.'));
+  if (conversas && !conversas.some((c) => c.on)) return toast(t('Seleziona almeno una chat.'), true);
+  if (await chamar($('btSincronizar'), 'sincronizar')) toast(t('Sincronizzazione... i file compariranno nella cartella Telegram dell\'unità.'));
 };
 $('btBuscar').onclick = async () => {
   const r = await chamar($('btBuscar'), 'buscarMudancas');
-  if (r !== null) toast(r === true ? t('Mudanças do outro computador aplicadas.') : t('Já está tudo igual.'));
+  if (r !== null) toast(r === true ? t('Modifiche dell\'altro computer applicate.') : t('È già tutto aggiornato.'));
 };
 
 // ---------- atualizações ----------
 function renderAtualizacao(a) {
   if (!a) return;
-  $('atuVersao').textContent = t('Versão instalada: {v}', { v: a.versao });
+  $('atuVersao').textContent = t('Versione installata: {v}', { v: a.versao });
   const nova = a.nova;
   $('atuStatus').textContent = a.erro ? a.erro
-    : a.verificando ? t('Procurando atualizações...')
-    : a.baixando ? t('Baixando a versão {v}... {a} de {b}', { v: nova.versao, a: fmt(a.baixando.feito), b: fmt(a.baixando.total) })
-    : nova ? (a.baixado ? t('Versão {v} baixada e pronta para instalar.', { v: nova.versao }) : t('Nova versão disponível: {v}', { v: nova.versao }))
-    : a.ultima ? t('Você está com a versão mais nova (verificado em {q}).', { q: quando(a.ultima) }) : '';
+    : a.verificando ? t('Ricerca aggiornamenti...')
+    : a.baixando ? t('Download della versione {v}... {a} di {b}', { v: nova.versao, a: fmt(a.baixando.feito), b: fmt(a.baixando.total) })
+    : nova ? (a.baixado ? t('Versione {v} scaricata e pronta da installare.', { v: nova.versao }) : t('Nuova versione disponibile: {v}', { v: nova.versao }))
+    : a.ultima ? t('Hai la versione più recente (controllato il {q}).', { q: quando(a.ultima) }) : '';
   $('atuStatus').classList.toggle('erro-inline', !!a.erro);
   $('atuBarra').classList.toggle('oculto', !a.baixando);
   if (a.baixando) $('atuBarra').firstElementChild.style.width = (a.baixando.total ? Math.min(100, (a.baixando.feito / a.baixando.total) * 100) : 5).toFixed(1) + '%';
@@ -422,7 +425,7 @@ function renderAtualizacao(a) {
   if (nova) $('atuNotas').textContent = nova.notas || '';
   $('btAtuInstalar').classList.toggle('oculto', !(nova && nova.arquivo));
   $('btAtuInstalar').disabled = !!a.baixando;
-  $('btAtuInstalar').textContent = a.baixado ? t('Instalar agora') : t('Baixar e instalar');
+  $('btAtuInstalar').textContent = a.baixado ? t('Installa ora') : t('Scarica e installa');
   $('btAtuVerificar').disabled = !!a.verificando;
 }
 $('btAtuVerificar').onclick = () => chamar($('btAtuVerificar'), 'atualizacaoVerificar');
@@ -430,9 +433,9 @@ $('btAtuPagina').onclick = () => api.atualizacaoPagina();
 $('btAtuInstalar').onclick = async () => {
   const r = await chamar($('btAtuInstalar'), 'atualizacaoInstalar');
   if (!r) return;
-  if (r.feito === 'dmg') toast(t('Arraste o T-Disk para Aplicativos, substitua a versão antiga e abra de novo.'));
-  else if (r.feito === 'pasta') toast(t('A versão portátil nova foi baixada: feche o T-Disk e use o novo .exe.'));
-  else if (r.feito === 'instalando') toast(t('Abrindo o instalador...'));
+  if (r.feito === 'dmg') toast(t('Trascina T-Disk in Applicazioni, sostituisci la versione vecchia e riaprilo.'));
+  else if (r.feito === 'pasta') toast(t('La nuova versione portatile è stata scaricata: chiudi T-Disk e usa il nuovo .exe.'));
+  else if (r.feito === 'instalando') toast(t('Apertura del programma di installazione...'));
 };
 
 api.aoMudarEstado(render);
@@ -459,25 +462,25 @@ function renderBackup(b) {
   ver('bkInicio', !b.temSenha); ver('bkPronto', b.temSenha);
   $('bkTitulo').textContent = b.nome;
   const u = b.ultimo, p = b.progresso, linhas = [];
-  if (b.emCurso === 'backup') linhas.push(b.fase === 'limpeza' ? t('Apagando as versões antigas...') : b.fase === 'conferencia' ? t('Conferindo o backup no Telegram...') : p && p.totali ? t('Backup em andamento: {a} de {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Preparando o backup...'));
-  if (b.emCurso === 'ripristino') linhas.push(p && p.totali ? t('Restaurando: {a} de {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Preparando a restauração...'));
-  linhas.push(b.ultimoBom ? t('Último backup: {d}', { d: dataHora(b.ultimoBom) }) : t('Nenhum backup completo ainda.'));
-  if (u && u.ok) linhas.push(t('{a} arquivos, {b} no total; {c} novos na última vez.', { a: n(u.arquivos), b: fmt(u.total), c: fmt(u.novos) }));
-  if (u && u.interrotto && !b.emCurso) linhas.push(t('O último foi interrompido: o próximo continua do que já foi enviado.'));
-  linhas.push(b.proximo ? t('Próximo: {d}', { d: dataHora(b.proximo) }) : t('O backup automático está desligado.'));
+  if (b.emCurso === 'backup') linhas.push(b.fase === 'limpeza' ? t('Eliminazione delle versioni vecchie...') : b.fase === 'conferencia' ? t('Controllo del backup su Telegram...') : p && p.totali ? t('Backup in corso: {a} di {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Preparazione del backup...'));
+  if (b.emCurso === 'ripristino') linhas.push(p && p.totali ? t('Ripristino in corso: {a} di {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Preparazione del ripristino...'));
+  linhas.push(b.ultimoBom ? t('Ultimo backup: {d}', { d: dataHora(b.ultimoBom) }) : t('Ancora nessun backup completo.'));
+  if (u && u.ok) linhas.push(t('{a} file, {b} in totale; {c} nuovi l\'ultima volta.', { a: n(u.arquivos), b: fmt(u.total), c: fmt(u.novos) }));
+  if (u && u.interrotto && !b.emCurso) linhas.push(t('L\'ultimo è stato interrotto: il prossimo riparte da ciò che è già stato inviato.'));
+  linhas.push(b.proximo ? t('Prossimo: {d}', { d: dataHora(b.proximo) }) : t('Il backup automatico è disattivato.'));
   $('bkTexto').textContent = linhas.join('\n');
   ver('bkBarra', !!(b.emCurso && p && p.totali)); if (p) $('bkBarra').firstElementChild.style.width = `${p.percento * 100}%`;
   const falhou = !!(u && !u.ok && !u.interrotto && !b.emCurso);
-  ver('bkErro', falhou); if (falhou) $('bkErro').textContent = `${t('O último backup falhou ({d})', { d: dataHora(u.fim) })}\n${u.mensagem}`;
+  ver('bkErro', falhou); if (falhou) $('bkErro').textContent = `${t('L\'ultimo backup non è riuscito ({d})', { d: dataHora(u.fim) })}\n${u.mensagem}`;
   const nl = $('bkNaoLidos'), tem = !!(u && u.ok && u.nNaoLidos);
   nl.classList.toggle('oculto', !tem);
-  if (tem) { nl.firstElementChild.textContent = t('{n} itens não puderam ser lidos e ficaram fora', { n: u.nNaoLidos }); nl.lastElementChild.textContent = u.naoLidos.join('\n') + (MAC() ? '\n\n' + t('Se forem pastas inteiras, dê ao T-Disk o "Acesso total ao disco" em Ajustes do Sistema > Privacidade e Segurança e abra o app de novo.') : ''); }
+  if (tem) { nl.firstElementChild.textContent = t('{n} elementi non sono stati letti e sono rimasti fuori', { n: u.nNaoLidos }); nl.lastElementChild.textContent = u.naoLidos.join('\n') + (MAC() ? '\n\n' + t('Se sono intere cartelle, dai a T-Disk l\'"Accesso completo al disco" in Impostazioni di Sistema > Privacy e sicurezza e riapri l\'app.') : ''); }
   ver('btBkFazer', !b.emCurso); $('btBkFazer').disabled = !b.pastas.length;
   ver('btBkParar', b.emCurso === 'backup' || b.emCurso === 'ripristino');
   const chave = JSON.stringify([b.pastas, idiomaAtual]);
   if ($('bkPastas').dataset.k !== chave) {
     $('bkPastas').dataset.k = chave;
-    $('bkPastas').replaceChildren(...(b.pastas.length ? b.pastas.map((x) => { const d = elem('div', 'pasta'), bt = elem('button', 'link', t('Tirar')); bt.setAttribute('aria-label', `${t('Tirar')} ${x}`); bt.onclick = () => chamar(bt, 'bkTirar', x); d.append(elem('span', '', x), bt); return d; }) : [elem('p', 'vazio', t('Nenhuma pasta escolhida.'))]));
+    $('bkPastas').replaceChildren(...(b.pastas.length ? b.pastas.map((x) => { const d = elem('div', 'pasta'), bt = elem('button', 'link', t('Togli')); bt.setAttribute('aria-label', `${t('Togli')} ${x}`); bt.onclick = () => chamar(bt, 'bkTirar', x); d.append(elem('span', '', x), bt); return d; }) : [elem('p', 'vazio', t('Nessuna cartella scelta.'))]));
   }
   if (renderBackup.bom !== undefined && renderBackup.bom !== b.ultimoBom) carregarVersoes(); // terminou um backup novo
   renderBackup.bom = b.ultimoBom;
@@ -489,7 +492,7 @@ async function carregarVersoes() {
   if (!v) return;
   bkVersoes = v;
   const antes = $('bkVersao').value;
-  $('bkVersao').replaceChildren(...(v.length ? v.map((x) => new Option(`${dataHora(x.data)} · ${n(x.arquivos)} ${t('arquivos')} · ${fmt(x.total)}`, x.id)) : [new Option(t('Nenhum backup completo ainda.'), '')]));
+  $('bkVersao').replaceChildren(...(v.length ? v.map((x) => new Option(`${dataHora(x.data)} · ${n(x.arquivos)} ${t('file')} · ${fmt(x.total)}`, x.id)) : [new Option(t('Ancora nessun backup completo.'), '')]));
   if (v.some((x) => x.id === antes)) $('bkVersao').value = antes; else abrirPasta(null);
 }
 /** Caminho como o restic guarda: C:\\Fotos vira /C/Fotos. */
@@ -500,13 +503,13 @@ async function abrirPasta(pasta) {
   bkPasta = pasta; $('btBkRestaurar').disabled = true;
   ver('bkItens', !!v); if (!v) { $('bkCaminho').replaceChildren(); return; }
   const raizes = v.pastas.map(noRestic), raiz = pasta && raizes.find((r) => pasta === r || pasta.startsWith(r + '/'));
-  const partes = [[t('Pastas salvas'), null]];
+  const partes = [[t('Cartelle salvate'), null]];
   if (raiz) { partes.push([raiz.split('/').pop(), raiz]); let c = raiz; for (const x of pasta.slice(raiz.length).split('/').filter(Boolean)) { c += '/' + x; partes.push([x, c]); } }
   $('bkCaminho').replaceChildren(...partes.flatMap(([nome, c], i) => { const b = elem('button', 'link', nome); b.onclick = () => abrirPasta(c); return i ? [elem('span', '', '›'), b] : [b]; }));
   let itens;
   if (!pasta) itens = raizes.map((r) => ({ nome: r, caminho: r, dir: true, raiz: true }));
   else {
-    caixa.replaceChildren(elem('p', 'vazio', t('Abrindo...')));
+    caixa.replaceChildren(elem('p', 'vazio', t('Apertura...')));
     itens = await chamar(null, 'bkListar', v.id, pasta);
     if (vez !== bkCarregando) return;
     if (!itens) itens = [];
@@ -521,25 +524,25 @@ function desenharItens(itens, busca) {
     i.onchange = () => { $('btBkRestaurar').disabled = !caixa.querySelector('input:checked'); };
     const nome = elem('button', 'link t', x.nome);
     if (busca) nome.title = x.caminho;
-    nome.onclick = () => { if (x.dir) return abrirPasta(x.caminho); toast(t('Buscando no Telegram...')); return chamar(nome, 'bkVer', $('bkVersao').value, x.caminho, x.tam); };
+    nome.onclick = () => { if (x.dir) return abrirPasta(x.caminho); toast(t('Recupero da Telegram...')); return chamar(nome, 'bkVer', $('bkVersao').value, x.caminho, x.tam); };
     l.append(i, nome, elem('span', 'tag', x.dir ? '' : `${fmt(x.tam)} · ${dataHora(x.data)}`));
     return l;
-  }) : [elem('p', 'vazio', busca ? t('Nada encontrado.') : t('Pasta vazia.'))]));
+  }) : [elem('p', 'vazio', busca ? t('Nessun risultato.') : t('Cartella vuota.'))]));
 }
 $('bkInicio').onsubmit = async (ev) => {
   ev.preventDefault();
-  if ($('bkSenha1').value !== $('bkSenha2').value) return toast(t('As senhas não são iguais.'), true);
+  if ($('bkSenha1').value !== $('bkSenha2').value) return toast(t('Le password non coincidono.'), true);
   const r = await chamar(ev.submitter, 'bkSenha', $('bkSenha1').value, $('bkNome').value);
-  if (r) { $('bkSenha1').value = $('bkSenha2').value = ''; toast(r.existia ? t('Backup existente encontrado.') : t('Agora escolha as pastas.')); carregarVersoes(); }
+  if (r) { $('bkSenha1').value = $('bkSenha2').value = ''; toast(r.existia ? t('Trovato un backup esistente.') : t('Ora scegli le cartelle.')); carregarVersoes(); }
 };
 $('btBkFazer').onclick = () => chamar($('btBkFazer'), 'bkFazer');
-$('btBkParar').onclick = () => { if (confirm(t('Parar? O que já foi enviado não se perde.'))) chamar($('btBkParar'), 'bkParar'); };
+$('btBkParar').onclick = () => { if (confirm(t('Fermare? Ciò che è già stato inviato non si perde.'))) chamar($('btBkParar'), 'bkParar'); };
 $('btBkAdicionar').onclick = () => chamar($('btBkAdicionar'), 'bkAdicionar');
 $('btBkSugeridas').onclick = () => chamar($('btBkSugeridas'), 'bkSugeridas');
 $('btBkTodos').onclick = () => document.querySelectorAll('#bkDias input').forEach((i) => { i.checked = true; });
 $('bkForm').onsubmit = async (ev) => {
   ev.preventDefault();
-  if (await chamar(ev.submitter, 'bkConfigurar', { attivo: $('bkAttivo').checked, giorni: [...document.querySelectorAll('#bkDias input:checked')].map((i) => Number(i.value)), ora: Number($('bkOra').value), tieni: ['bkG', 'bkS', 'bkM'].map((k) => Number($(k).value)), nuvola: $('bkNuvola').checked })) toast(t('Programação salva.'));
+  if (await chamar(ev.submitter, 'bkConfigurar', { attivo: $('bkAttivo').checked, giorni: [...document.querySelectorAll('#bkDias input:checked')].map((i) => Number(i.value)), ora: Number($('bkOra').value), tieni: ['bkG', 'bkS', 'bkM'].map((k) => Number($(k).value)), nuvola: $('bkNuvola').checked })) toast(t('Programmazione salvata.'));
 };
 $('btBkVersoes').onclick = () => carregarVersoes();
 $('bkVersao').onchange = () => abrirPasta(null);
@@ -547,12 +550,12 @@ $('bkBusca').onsubmit = async (ev) => {
   ev.preventDefault();
   if (!$('bkVersao').value) return;
   const vez = ++bkCarregando; $('btBkRestaurar').disabled = true;
-  $('bkItens').replaceChildren(elem('p', 'vazio', t('Abrindo...')));
+  $('bkItens').replaceChildren(elem('p', 'vazio', t('Apertura...')));
   const r = await chamar(ev.submitter, 'bkBuscar', $('bkVersao').value, $('bkTexto2').value);
   if (vez !== bkCarregando) return;
   if (!r) return abrirPasta(null);
-  const b = elem('button', 'link', t('Pastas salvas')); b.onclick = () => abrirPasta(null);
-  $('bkCaminho').replaceChildren(b, elem('span', '', '› ' + (r.total > r.itens.length ? t('{a} resultados, mostrando {b}', { a: n(r.total), b: r.itens.length }) : t('{a} resultados', { a: r.total }))));
+  const b = elem('button', 'link', t('Cartelle salvate')); b.onclick = () => abrirPasta(null);
+  $('bkCaminho').replaceChildren(b, elem('span', '', '› ' + (r.total > r.itens.length ? t('{a} risultati, mostrati {b}', { a: n(r.total), b: r.itens.length }) : t('{a} risultati', { a: r.total }))));
   desenharItens(r.itens, true);
 };
 $('btBkRestaurar').onclick = async () => {
@@ -560,5 +563,5 @@ $('btBkRestaurar').onclick = async () => {
   const grupos = new Map(); // o restic restaura por pasta
   for (const c of marcados) { const k = c.lastIndexOf('/'), pai = c.slice(0, k) || '/'; if (!grupos.has(pai)) grupos.set(pai, []); grupos.get(pai).push(c.slice(k + 1)); }
   const r = await chamar($('btBkRestaurar'), 'bkRestaurar', $('bkVersao').value, [...grupos]);
-  if (r && r !== true) toast(t('Restauração pronta: {n} arquivos em {p}.', { n: n(r.arquivos), p: r.destino }));
+  if (r && r !== true) toast(t('Ripristino completato: {n} file in {p}.', { n: n(r.arquivos), p: r.destino }));
 };

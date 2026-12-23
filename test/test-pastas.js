@@ -25,6 +25,7 @@ class FakeTG {
   async deleteMessages(ids, ref) { const b = this._box(ref); ids.forEach((i) => { b.msgs.delete(i); this.apagadas.push((ref ? ref.id : 'tdc') + ':' + i); }); }
   async encaminhar(de, ids, para) { const s = this._box(de), d = this._box(para); return ids.map((i) => { const m = s.msgs.get(i); if (!m) return null; const id = d.n++; d.msgs.set(id, { ...m, id }); return id; }); }
   async mensagensExistem(ref, ids) { const b = this._box(ref); return ids.map((i) => b.msgs.has(i)); }
+  async eliminaCanale(ref) { if (!this.canais.delete(String(ref.id))) throw Object.assign(new Error('x'), { errorMessage: 'CHANNEL_INVALID' }); }
   async canalExiste(ref) { return this.canais.has(String(ref.id)); }
   async meusCanais() { return [...this.canais.values()].map((c) => ({ id: c.id, hash: c.hash, title: c.title })); }
   async *varrerCanal(ref, minId) { const b = this._box(ref); for (const m of [...b.msgs.values()].reverse()) if (m.id > minId) yield { msg: m, info: m.info }; }
@@ -128,6 +129,23 @@ function req(port, method, p, body, headers = {}) {
   assert.ok(index.get('/Imagens/2024/c.txt'), 'volta no mesmo caminho (subpasta)');
   assert.ok(index.get('/Imagens/a.jpg') && index.get('/Imagens/solto.txt'));
   console.log('OK: apagar a pasta preserva o canal e dá para trazer de volta');
+
+  // 7b) eliminare la cartella elimina anche il canale, ma solo dopo 10 minuti e se non servono più i suoi dati
+  const chiave = () => pa.lista().find((x) => x.path === '/Imagens').chave;
+  await req(port, 'DELETE', '/Imagens');
+  assert.ok(pa.lista().find((x) => x.path === '/Imagens').eliminaAlle);
+  await pa.eliminaScaduti(); assert.ok(tg.canais.has(canalFotos.id), 'prima dei 10 minuti il canale resta');
+  pa.reativar(chiave()); await pa.eliminaScaduti(Date.now() + 3600e3); assert.ok(tg.canais.has(canalFotos.id), 'annullata'); await pa.importar();
+  const nodo = index.get('/Imagens/a.jpg');
+  index.putFile('/copia.jpg', { size: nodo.size, parts: nodo.parts });
+  await req(port, 'DELETE', '/Imagens');
+  await pa.eliminaScaduti(Date.now() + 3600e3); assert.ok(tg.canais.has(canalFotos.id), 'un file spostato altrove usa ancora quei dati');
+  await assert.rejects(pa.eliminaCanale(chiave())); await assert.rejects(pa.eliminaCanale('/backup celular'), 'cartella ancora in uso');
+  index.remove('/copia.jpg');
+  await pa.eliminaScaduti(Date.now() + 3 * 3600e3);
+  assert.ok(!tg.canais.has(canalFotos.id)); assert.ok(!pa.lista().some((x) => x.path === '/Imagens'));
+  await pa.detectar(); assert.ok(!index.get('/Imagens'));
+  console.log('OK: eliminare la cartella elimina il canale dopo 10 minuti, annullabile');
 
   // 8) canal apagado no Telegram -> pasta sai da unidade
   tg.canais.delete(cel.id);

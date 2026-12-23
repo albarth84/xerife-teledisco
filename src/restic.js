@@ -5,7 +5,7 @@ const path = require('path');
 const { t } = require('./i18n');
 
 const WIN = process.platform === 'win32';
-const validarId = (id) => { if (!/^[a-f0-9]{64}$/.test(id)) throw new Error(t('Valor inválido.')); };
+const validarId = (id) => { if (!/^[a-f0-9]{64}$/.test(id)) throw new Error(t('Valore non valido.')); };
 const item = (j) => ({ nome: j.name, caminho: j.path, dir: j.type === 'dir', tam: j.size || 0, data: Date.parse(j.mtime) || 0 });
 const porNome = (a, b) => (a.dir === b.dir ? a.nome.localeCompare(b.nome, undefined, { numeric: true }) : a.dir ? -1 : 1);
 
@@ -31,7 +31,7 @@ class Restic {
     };
   }
   _abrir(args, senha) {
-    if (!this.engine.server) throw new Error(t('Conecte ao Telegram primeiro.'));
+    if (!this.engine.server) throw new Error(t('Connettiti prima a Telegram.'));
     return spawn(this.resticPath, ['-o', 'rclone.connections=3', '--pack-size', '64', ...args], { env: this._env(senha), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   }
 
@@ -54,7 +54,7 @@ class Restic {
   }
   /** Mensagem legível do que o restic escreveu nos erros (linhas JSON ou texto). */
   erro({ codigo, erros }) {
-    if (codigo === 12) return t('Senha errada.');
+    if (codigo === 12) return t('Password errata.');
     const l = erros.split('\n').map((x) => { try { const j = JSON.parse(x); return j.message || (j.error && `${j.error.message || j.error}${j.item ? ` (${j.item})` : ''}`) || ''; } catch { return x; } }).map((x) => x.trim()).filter(Boolean);
     return l.slice(-3).join('\n').slice(0, 500) || `restic: ${codigo}`;
   }
@@ -75,7 +75,7 @@ class Restic {
   async buscar(id, texto) {
     validarId(id);
     const q = String(texto || '').trim().slice(0, 100);
-    if (q.length < 2) throw new Error(t('Digite pelo menos 2 letras.'));
+    if (q.length < 2) throw new Error(t('Scrivi almeno 2 lettere.'));
     const r = await this.certo(['find', '--no-lock', '--ignore-case', '--snapshot', id, '--', `*${q.replace(/[\\*?[\]]/g, WIN ? '?' : '\\$&')}*`], { consulta: true });
     const achados = JSON.parse(r.saida || '[]').flatMap((s) => s.matches || []);
     return { itens: achados.slice(0, 500).map((j) => item({ ...j, name: path.posix.basename(j.path) })).sort(porNome), total: achados.length };

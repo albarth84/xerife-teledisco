@@ -4,7 +4,7 @@ enum Tela: String, CaseIterable, Identifiable {
     case unidade, backup, sync, opcoes, registro
     var id: String { rawValue }
     var simbolo: String { ["unidade": "externaldrive.badge.icloud", "backup": "clock.arrow.circlepath", "sync": "arrow.triangle.2.circlepath", "opcoes": "gearshape", "registro": "doc.plaintext"][rawValue]! }
-    @MainActor var nome: String { ["unidade": t("Unidade"), "backup": "Backup", "sync": t("Sincronizar"), "opcoes": t("Opções"), "registro": t("Registro")][rawValue]! }
+    @MainActor var nome: String { ["unidade": t("Unità"), "backup": "Backup", "sync": t("Sincronizza"), "opcoes": t("Impostazioni"), "registro": t("Registro")][rawValue]! }
 }
 
 struct Raiz: View {
@@ -13,7 +13,7 @@ struct Raiz: View {
     var body: some View {
         Group {
             if let p = m.parou {
-                ContentUnavailable(titulo: "T-Disk", texto: p, simbolo: "exclamationmark.triangle") { Button(t("Tentar de novo")) { m.reiniciar() }.buttonStyle(.borderedProminent) }
+                ContentUnavailable(titulo: "T-Disk", texto: p, simbolo: "exclamationmark.triangle") { Button(t("Riprova")) { m.reiniciar() }.buttonStyle(.borderedProminent) }
             } else if !m.pronto { ProgressView() }
             else if !m.conectado { Login() }
             else {
@@ -22,9 +22,9 @@ struct Raiz: View {
                         .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
                         .safeAreaInset(edge: .bottom) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(t("Conectado como")).foregroundStyle(.secondary)
+                                Text(t("Connesso come")).foregroundStyle(.secondary)
                                 Text(m.e["user"]["name"].s).fontWeight(.medium)
-                                if m.e["semRede"].b { Label(t("Sem internet"), systemImage: "wifi.slash").foregroundStyle(.orange) }
+                                if m.e["semRede"].b { Label(t("Nessuna connessione"), systemImage: "wifi.slash").foregroundStyle(.orange) }
                             }.font(.caption).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         }
                 } detail: {
@@ -89,27 +89,27 @@ struct Login: View {
             switch st {
             case "reconectando":
                 ProgressView()
-                Dica(m.e["semRede"].b ? t("Sem internet ou o Telegram não respondeu. Tentando de novo sozinho... (o login continua salvo)") : t("Usando o login salvo. Não precisa escanear de novo."))
-                Acao(t("Entrar com outra conta")) { await m.fazer("pararReconexao") }
+                Dica(m.e["semRede"].b ? t("Niente internet o Telegram non ha risposto. Nuovo tentativo automatico... (l'accesso resta salvato)") : t("Uso l'accesso salvato. Non serve scansionare di nuovo."))
+                Acao(t("Accedi con un altro account")) { await m.fazer("pararReconexao") }
             case "aguardando-codigo":
-                Dica(t("Digite o código que chegou no app do Telegram."))
-                TextField(t("Código"), text: $cod).frame(width: 160).onSubmit { Task { await m.fazer("entrar", cod) } }
-                Acao(t("Entrar"), destaque: true) { await m.fazer("entrar", cod) }
+                Dica(t("Inserisci il codice arrivato nell'app di Telegram."))
+                TextField(t("Codice"), text: $cod).frame(width: 160).onSubmit { Task { await m.fazer("entrar", cod) } }
+                Acao(t("Accedi"), destaque: true) { await m.fazer("entrar", cod) }
             case "aguardando-senha":
-                Dica(t("Sua conta tem senha de duas etapas. Digite-a para concluir."))
-                SecureField(t("Senha da nuvem do Telegram"), text: $senha).frame(width: 260).onSubmit { Task { await m.fazer("senha", senha) } }
-                Acao(t("Confirmar"), destaque: true) { await m.fazer("senha", senha); senha = "" }
+                Dica(t("Il tuo account ha una password per la verifica in due passaggi. Inseriscila per completare."))
+                SecureField(t("Password cloud di Telegram"), text: $senha).frame(width: 260).onSubmit { Task { await m.fazer("senha", senha) } }
+                Acao(t("Conferma"), destaque: true) { await m.fazer("senha", senha); senha = "" }
             default:
-                Picker("", selection: $porTelefone) { Text("QR Code").tag(false); Text(t("Telefone")).tag(true) }.pickerStyle(.segmented).labelsHidden().frame(width: 260)
+                Picker("", selection: $porTelefone) { Text("QR Code").tag(false); Text(t("Telefono")).tag(true) }.pickerStyle(.segmented).labelsHidden().frame(width: 260)
                 if porTelefone {
                     TextField("+39 333 1234567", text: $tel).frame(width: 260).onSubmit { Task { await m.fazer("enviarCodigo", tel) } }
-                    Acao(t("Enviar código"), destaque: true) { await m.fazer("qrCancelar"); await m.fazer("enviarCodigo", tel) }
+                    Acao(t("Invia codice"), destaque: true) { await m.fazer("qrCancelar"); await m.fazer("enviarCodigo", tel) }
                 } else {
                     ZStack {
                         RoundedRectangle(cornerRadius: 14).fill(.white).frame(width: 236, height: 236)
                         if let i = imagem(m.e["qr"]["dataUrl"].s) { Image(nsImage: i).interpolation(.none).resizable().frame(width: 216, height: 216) } else { ProgressView().colorScheme(.light) }
                     }
-                    Dica(t("No celular: Telegram > Configurações > Dispositivos > Conectar dispositivo, e leia o QR Code."))
+                    Dica(t("Sul telefono: Telegram > Impostazioni > Dispositivi > Collega dispositivo, poi inquadra il QR code."))
                 }
             }
         }
@@ -130,40 +130,40 @@ struct TelaUnidade: View {
                     Image(systemName: m.montada ? "externaldrive.fill.badge.icloud" : "externaldrive.badge.icloud").font(.system(size: 44)).symbolRenderingMode(.hierarchical).foregroundStyle(m.montada ? Color.accentColor : Color.secondary)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("T-Disk").font(.title2.bold())
-                        Text(m.montada ? t("Montado — abra pelo Finder como um disco comum") : t("Pronto para montar")).foregroundStyle(.secondary)
+                        Text(m.montada ? t("Montata — aprila dal Finder come un disco normale") : t("Pronta per il montaggio")).foregroundStyle(.secondary)
                         Text(m.montada ? d["letter"].s : e["pontoMontagem"].s).font(.caption).foregroundStyle(.tertiary).textSelection(.enabled)
                     }
                     Spacer()
                     if m.montada {
-                        Button(t("Abrir no Finder")) { m.abrirUnidade() }.buttonStyle(.borderedProminent)
-                        Acao(t("Desmontar")) { await m.fazer("desmontar") }
+                        Button(t("Apri nel Finder")) { m.abrirUnidade() }.buttonStyle(.borderedProminent)
+                        Acao(t("Smonta")) { await m.fazer("desmontar") }
                     } else {
-                        Acao(t("Trocar pasta...")) { await m.fazer("pontoMontagem") }
-                        Acao(t("Montar unidade"), destaque: true) { await m.fazer("montar") }
+                        Acao(t("Cambia cartella...")) { await m.fazer("pontoMontagem") }
+                        Acao(t("Monta unità"), destaque: true) { await m.fazer("montar") }
                     }
                 }.padding(.vertical, 6)
             }
             Section {
-                LabeledContent(t("arquivos").capitalized, value: m.num(e["stats"]["files"].i))
-                LabeledContent(t("pastas").capitalized, value: m.num(e["stats"]["dirs"].i))
-                LabeledContent(t("no Telegram").prefix(1).uppercased() + t("no Telegram").dropFirst(), value: m.tam(e["stats"]["bytes"].d))
-                if m.montada { LabeledContent(t("modo").capitalized, value: d["mode"].s == "nfs" ? "NFS" : t("Completo")) }
+                LabeledContent(t("file").capitalized, value: m.num(e["stats"]["files"].i))
+                LabeledContent(t("cartelle").capitalized, value: m.num(e["stats"]["dirs"].i))
+                LabeledContent(t("su Telegram").prefix(1).uppercased() + t("su Telegram").dropFirst(), value: m.tam(e["stats"]["bytes"].d))
+                if m.montada { LabeledContent(t("modalità").capitalized, value: d["mode"].s == "nfs" ? "NFS" : t("Completa")) }
             }
             if d["mode"].s == "nfs" {
                 Section {
-                    Dica(t("A unidade está no <b>modo NFS</b>, que já vem no macOS: funciona sem instalar nada, mas cada cópia passa antes por um cache no disco do Mac. Para o <b>envio direto</b> (nada no disco), instale o <b>FUSE-T</b> (grátis): o T-Disk baixa, instala e monta de novo sozinho; o macOS pede a senha do Mac."))
-                    Acao(t("Instalar FUSE-T")) { if let r = await m.fazer("instalarFuse") { m.avisar(r.s == "depois" ? t("FUSE-T instalado! Ele vale quando os envios terminarem e a unidade for montada de novo.") : t("FUSE-T instalado! A unidade foi montada de novo com o envio direto.")) } }
+                    Dica(t("L'unità è in <b>modalità NFS</b>, già inclusa in macOS: funziona senza installare nulla, ma ogni copia passa prima da una cache sul disco del Mac. Per l'<b>invio diretto</b> (niente sul disco), installa <b>FUSE-T</b> (gratuito): T-Disk lo scarica, lo installa e rimonta l'unità da solo; macOS chiede la password del Mac."))
+                    Acao(t("Installa FUSE-T")) { if let r = await m.fazer("instalarFuse") { m.avisar(r.s == "depois" ? t("FUSE-T installato! Verrà usato quando gli invii saranno finiti e l'unità verrà rimontata.") : t("FUSE-T installato! L'unità è stata rimontata con l'invio diretto.")) } }
                 }
             }
-            Section(t("Símbolos no Finder")) {
-                Label(t("Só no Telegram: baixa quando você abre"), systemImage: "icloud").foregroundStyle(.primary, .blue)
-                Label(t("Também neste computador"), systemImage: "checkmark.circle.fill").foregroundStyle(.primary, .green)
-                Label(t("Sendo enviado"), systemImage: "arrow.up.circle.fill").foregroundStyle(.primary, .orange)
-                Button(t("Ativar os símbolos...")) { FinderExt.abrirAjustes() }
+            Section(t("Simboli nel Finder")) {
+                Label(t("Solo su Telegram: si scarica quando lo apri"), systemImage: "icloud").foregroundStyle(.primary, .blue)
+                Label(t("Anche su questo computer"), systemImage: "checkmark.circle.fill").foregroundStyle(.primary, .green)
+                Label(t("In caricamento"), systemImage: "arrow.up.circle.fill").foregroundStyle(.primary, .orange)
+                Button(t("Attiva i simboli...")) { FinderExt.abrirAjustes() }
             }
-            Section(t("Transferências")) {
+            Section(t("Trasferimenti")) {
                 let a = e["activity"].lista
-                if a.isEmpty { Text(t("Nenhuma transferência agora.")).foregroundStyle(.secondary) }
+                if a.isEmpty { Text(t("Nessun trasferimento in corso.")).foregroundStyle(.secondary) }
                 ForEach(Array(a.enumerated()), id: \.offset) { Transferencia(a: $1) }
             }
         }.formStyle(.grouped)
@@ -185,58 +185,63 @@ struct TelaSync: View {
     struct Conversa: Identifiable { let id: String; let bruto: [String: Any]; let j: J; var on: Bool }
     @State private var conversas: [Conversa]?
     @State private var filtro = ""
+    @State private var eliminare: String?; @State private var nomeEliminare = ""
     @State private var auto = true; @State private var modo = "intervalo"; @State private var cada = 15; @State private var hora = Date()
     var body: some View {
         let s = m.e["sync"]
         Form {
             Section {
-                Dica(t("Traz para a unidade os arquivos que você já tem no Telegram, organizados em pastas. Nada é reenviado nem ocupa espaço extra."))
-                if s["rodando"].b { HStack { ProgressView().controlSize(.small); Text(s["progresso"].tem ? t("Sincronizando \"{c}\"... {v} verificados, {n} novos", ["c": s["progresso"]["conversa"].s, "v": s["progresso"]["vistos"].i, "n": s["progresso"]["novos"].i]) : t("Sincronizando...")) } }
-                else if s["ultimo"].tem { Text(t("Última sincronização: {q} · {m} conversa(s) marcada(s)", ["q": m.quando(s["ultimo"].data), "m": s["marcadas"].i])) }
-                Acao(t("Sincronizar agora"), destaque: true) { if await salvar() { await m.fazer("sincronizar", ok: t("Sincronizando... os arquivos vão aparecendo na pasta Telegram da unidade.")) } }.disabled(s["rodando"].b)
+                Dica(t("Porta nell'unità i file che hai già su Telegram, organizzati in cartelle. Niente viene ricaricato né occupa spazio extra."))
+                if s["rodando"].b { HStack { ProgressView().controlSize(.small); Text(s["progresso"].tem ? t("Sincronizzazione di \"{c}\"... {v} controllati, {n} nuovi", ["c": s["progresso"]["conversa"].s, "v": s["progresso"]["vistos"].i, "n": s["progresso"]["novos"].i]) : t("Sincronizzazione...")) } }
+                else if s["ultimo"].tem { Text(t("Ultima sincronizzazione: {q} · {m} chat selezionate", ["q": m.quando(s["ultimo"].data), "m": s["marcadas"].i])) }
+                Acao(t("Sincronizza ora"), destaque: true) { if await salvar() { await m.fazer("sincronizar", ok: t("Sincronizzazione... i file compariranno nella cartella Telegram dell'unità.")) } }.disabled(s["rodando"].b)
             }
-            Section(t("Agenda")) {
-                Toggle(t("Sincronizar sozinho"), isOn: $auto)
+            Section(t("Pianificazione")) {
+                Toggle(t("Sincronizza automaticamente"), isOn: $auto)
                 if auto {
-                    Picker(t("Quando"), selection: $modo) { Text(t("A cada intervalo")).tag("intervalo"); Text(t("Todo dia no horário")).tag("horario") }
-                    if modo == "intervalo" { Picker(t("Intervalo"), selection: $cada) { ForEach(opcoesIntervalo, id: \.0) { Text($0.1).tag($0.0) } } }
-                    else { DatePicker(t("Horário"), selection: $hora, displayedComponents: .hourAndMinute) }
+                    Picker(t("Quando"), selection: $modo) { Text(t("A intervalli regolari")).tag("intervalo"); Text(t("Ogni giorno all'ora")).tag("horario") }
+                    if modo == "intervalo" { Picker(t("Intervallo"), selection: $cada) { ForEach(opcoesIntervalo, id: \.0) { Text($0.1).tag($0.0) } } }
+                    else { DatePicker(t("Ora"), selection: $hora, displayedComponents: .hourAndMinute) }
                 }
-                Acao(t("Salvar agenda")) {
+                Acao(t("Salva pianificazione")) {
                     let c = Calendar.current.dateComponents([.hour, .minute], from: hora)
-                    await m.fazer("salvarSync", ["conversas": [], "auto": auto, "modo": modo, "intervaloMin": cada, "horario": String(format: "%02d:%02d", c.hour ?? 3, c.minute ?? 0)], ok: t("Agenda salva."))
+                    await m.fazer("salvarSync", ["conversas": [], "auto": auto, "modo": modo, "intervaloMin": cada, "horario": String(format: "%02d:%02d", c.hour ?? 3, c.minute ?? 0)], ok: t("Pianificazione salvata."))
                 }
             }
-            Section(t("Conversas para sincronizar")) {
-                Dica(t("Marque de onde trazer os arquivos (vão para a pasta Telegram). Seus canais privados não aparecem aqui porque já viram pastas."))
+            Section(t("Chat da sincronizzare")) {
+                Dica(t("Scegli da dove prendere i file (finiscono nella cartella Telegram). I tuoi canali privati non compaiono qui perché sono già cartelle."))
                 if let lista = conversas {
                     HStack {
-                        TextField("", text: $filtro, prompt: Text(t("Procurar conversa..."))).labelsHidden()
-                        Button(t("Só os meus")) { for i in lista.indices { conversas![i].on = lista[i].j["kind"].s == "salvas" || lista[i].j["criador"].b } }
-                        Button(t("Desmarcar todos")) { for i in lista.indices { conversas![i].on = false } }
+                        TextField("", text: $filtro, prompt: Text(t("Cerca chat..."))).labelsHidden()
+                        Button(t("Solo i miei")) { for i in lista.indices { conversas![i].on = lista[i].j["kind"].s == "salvas" || lista[i].j["criador"].b } }
+                        Button(t("Deseleziona tutti")) { for i in lista.indices { conversas![i].on = false } }
                     }
                     ForEach(lista.indices.filter { filtro.isEmpty || lista[$0].j["title"].s.localizedCaseInsensitiveContains(filtro) }, id: \.self) { i in
                         Toggle(isOn: Binding(get: { conversas?[i].on ?? false }, set: { conversas?[i].on = $0 })) {
                             HStack { Text(lista[i].j["title"].s); Spacer(); Text(rotulo(lista[i].j)).font(.caption).foregroundStyle(.secondary) }
                         }.toggleStyle(.checkbox)
                     }
-                    Acao(t("Salvar escolha")) { if await salvar() { m.avisar(t("Escolha salva.")) } }
-                } else { HStack { ProgressView().controlSize(.small); Text(t("Carregando suas conversas...")) } }
+                    Acao(t("Salva selezione")) { if await salvar() { m.avisar(t("Selezione salvata.")) } }
+                } else { HStack { ProgressView().controlSize(.small); Text(t("Caricamento delle tue chat...")) } }
             }
-            Section(t("Pastas = canais privados")) {
-                Dica(t("Apagar a pasta inteira só tira ela da unidade: o canal continua no Telegram, com tudo, e você traz de volta aqui."))
+            Section(t("Cartelle = canali privati")) {
+                Dica(t("Eliminando una cartella principale si elimina anche il suo canale su Telegram, con tutto il contenuto, dopo 10 minuti. Fino ad allora puoi annullare qui."))
                 ForEach(Array(s["pastas"].lista.enumerated()), id: \.offset) { _, p in
                     HStack {
                         Label(String(p["path"].s.dropFirst()), systemImage: "folder"); Spacer()
-                        Text(p["apagado"].b ? t("canal apagado no Telegram") : p["off"].b ? t("fora da unidade") : t("{n} arquivo(s) · sincronizada", ["n": p["arquivos"].i])).font(.caption).foregroundStyle(.secondary)
-                        if p["off"].b && !p["apagado"].b { Acao(t("Trazer de volta")) { await m.fazer("reativarPasta", p["chave"].s, ok: t("Pasta de volta na unidade. Os arquivos vão aparecendo.")) } }
+                        Text(p["eliminaAlle"].tem ? t("verrà eliminata da Telegram: {q}", ["q": m.quando(p["eliminaAlle"].data)]) : p["off"].b ? t("fuori dall'unità") : t("{n} file · sincronizzata", ["n": p["arquivos"].i])).font(.caption).foregroundStyle(p["eliminaAlle"].tem ? Color.orange : Color.secondary)
+                        if p["off"].b {
+                            Acao(p["eliminaAlle"].tem ? t("Annulla eliminazione") : t("Riporta nell'unità")) { await m.fazer("reativarPasta", p["chave"].s, ok: t("Cartella di nuovo nell'unità. I file compariranno a poco a poco.")) }
+                            Button(t("Elimina ora"), role: .destructive) { eliminare = p["chave"].s; nomeEliminare = p["title"].s }
+                        }
                     }
                 }
             }
-            Section(t("Outros computadores")) {
-                Acao(t("Buscar mudanças agora")) { if let r = await m.fazer("buscarMudancas") { m.avisar(r.b ? t("Mudanças do outro computador aplicadas.") : t("Já está tudo igual.")) } }
+            Section(t("Altri computer")) {
+                Acao(t("Cerca modifiche ora")) { if let r = await m.fazer("buscarMudancas") { m.avisar(r.b ? t("Modifiche dell'altro computer applicate.") : t("È già tutto aggiornato.")) } }
             }
         }.formStyle(.grouped)
+        .confirmationDialog(t("Eliminare per sempre da Telegram il canale \"{c}\" e tutto il suo contenuto?", ["c": nomeEliminare]), isPresented: Binding(get: { eliminare != nil }, set: { if !$0 { eliminare = nil } })) { Button(t("Elimina ora"), role: .destructive) { if let k = eliminare { Task { await m.fazer("eliminaCanale", k) } } } }
         .task {
             auto = s["auto"].b; modo = s["modo"].s; cada = s["intervaloMin"].i
             let p = s["horario"].s.split(separator: ":").compactMap { Int($0) }
@@ -245,11 +250,11 @@ struct TelaSync: View {
         }
     }
     var opcoesIntervalo: [(Int, String)] {
-        var l = [(5, t("5 minutos")), (15, t("15 minutos")), (30, t("30 minutos")), (60, t("1 hora")), (120, t("2 horas")), (360, t("6 horas")), (720, t("12 horas")), (1440, t("1 vez por dia"))]
-        if !l.contains(where: { $0.0 == cada }) { l.append((cada, t("{n} minutos", ["n": cada]))) }
+        var l = [(5, t("5 minuti")), (15, t("15 minuti")), (30, t("30 minuti")), (60, t("1 ora")), (120, t("2 ore")), (360, t("6 ore")), (720, t("12 ore")), (1440, t("1 volta al giorno"))]
+        if !l.contains(where: { $0.0 == cada }) { l.append((cada, t("{n} minuti", ["n": cada]))) }
         return l
     }
-    func rotulo(_ c: J) -> String { [["canal": t("Canal"), "grupo": t("Grupo")][c["kind"].s], c["kind"].s != "salvas" && c["criador"].b ? t("seu") : nil, c["jaSincronizada"].b ? t("sincronizada") : nil].compactMap { $0 }.joined(separator: " · ") }
+    func rotulo(_ c: J) -> String { [["canal": t("Canale"), "grupo": t("Gruppo")][c["kind"].s], c["kind"].s != "salvas" && c["criador"].b ? t("tuo") : nil, c["jaSincronizada"].b ? t("sincronizzata") : nil].compactMap { $0 }.joined(separator: " · ") }
     func salvar() async -> Bool {
         guard let l = conversas else { return true }
         return await m.fazer("salvarSync", ["conversas": l.map { c in var o: [String: Any] = ["on": c.on]; for k in ["key", "title", "kind", "ref"] { o[k] = c.bruto[k] }; return o }]) != nil
@@ -264,6 +269,6 @@ struct TelaRegistro: View {
                 Text(m.e["log"].lista.map(\.s).joined(separator: "\n")).font(.system(size: 11, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(16)
                 Color.clear.frame(height: 1).id("fim")
             }.onAppear { r.scrollTo("fim") }
-        }.toolbar { Button(t("Abrir pasta de dados"), systemImage: "folder") { NSWorkspace.shared.open(URL(fileURLWithPath: m.e["dataDir"].s)) } }
+        }.toolbar { Button(t("Apri cartella dei dati"), systemImage: "folder") { NSWorkspace.shared.open(URL(fileURLWithPath: m.e["dataDir"].s)) } }
     }
 }

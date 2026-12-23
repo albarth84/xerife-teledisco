@@ -73,7 +73,7 @@ struct Aviso: Identifiable, Equatable { let id = UUID(); let texto: String; let 
         proc = nil
         for (_, k) in esperas { k.resume(throwing: Falha(msg: "\(c)")) }
         esperas = [:]
-        if fechando { NSApp.reply(toApplicationShouldTerminate: true) } else { pronto = false; parou = t("O motor do T-Disk parou (código {c}).", ["c": c]) }
+        if fechando { NSApp.reply(toApplicationShouldTerminate: true) } else { pronto = false; parou = t("Il motore di T-Disk si è fermato (codice {c}).", ["c": c]) }
     }
     func reiniciar() { parou = nil; iniciar() }
 
@@ -91,14 +91,14 @@ struct Aviso: Identifiable, Equatable { let id = UUID(); let texto: String; let 
     }
 
     @discardableResult func chamar(_ m: String, _ a: Any...) async throws -> J {
-        guard proc != nil else { throw Falha(msg: t("O motor do T-Disk não está rodando.")) }
+        guard proc != nil else { throw Falha(msg: t("Il motore di T-Disk non è in funzione.")) }
         n += 1; let id = n
         return try await withCheckedThrowingContinuation { k in esperas[id] = k; escrever(["id": id, "m": m, "a": a]) }
     }
     /// Chama e mostra o erro, se houver. Devolve nil quando falhou.
     @discardableResult func fazer(_ m: String, _ a: Any..., ok: String? = nil) async -> J? {
         do {
-            guard proc != nil else { throw Falha(msg: t("O motor do T-Disk não está rodando.")) }
+            guard proc != nil else { throw Falha(msg: t("Il motore di T-Disk non è in funzione.")) }
             n += 1; let id = n
             let r: J = try await withCheckedThrowingContinuation { k in esperas[id] = k; escrever(["id": id, "m": m, "a": a]) }
             if let ok { avisar(ok) }
@@ -141,13 +141,13 @@ struct Aviso: Identifiable, Equatable { let id = UUID(); let texto: String; let 
         p.begin { r in self.escrever(["resposta": j["pede"].i, "data": r == .OK ? p.urls.map(\.path) : []]) }
     }
 
-    // ---------- textos: a chave é a frase em português, como no resto do projeto ----------
+    // ---------- textos: la chiave è la frase in italiano, come nel resto del progetto ----------
     func t(_ k: String, _ v: [String: Any] = [:]) -> String {
         var s = textos[k] ?? k
         for (a, b) in v { s = s.replacingOccurrences(of: "{\(a)}", with: "\(b)") }
         return s.replacingOccurrences(of: "<b>", with: "**").replacingOccurrences(of: "</b>", with: "**")
     }
-    var local: Locale { Locale(identifier: ["pt": "pt_BR", "it": "it_IT", "en": "en_US"][idioma] ?? "it_IT") }
+    var local: Locale { Locale(identifier: ["it": "it_IT", "en": "en_US"][idioma] ?? "it_IT") }
     func quando(_ d: Date) -> String { d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: local)) }
     func tam(_ b: Double) -> String {
         if b < 1 { return "0 B" }

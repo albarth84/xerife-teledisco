@@ -11,7 +11,7 @@ const { DriveServer } = require('../src/webdav');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdsync-'));
 
-// mensagens falsas da conversa "Mensagens Salvas"
+// mensagens falsas da conversa "Messaggi salvati"
 const msgs = [
   { id: 10, date: 1700000000, info: { name: 'foto_1.jpg', size: 1000, mime: 'image/jpeg', thumb: 'y' } },
   { id: 11, date: 1700000100, info: { name: 'App Legal.apk', size: 5000, mime: 'application/vnd.android.package-archive' } },
@@ -26,45 +26,45 @@ const tg = {
 
 (async () => {
   // categorias
-  assert.strictEqual(categoria('a.EXE'), 'Programas');
-  assert.strictEqual(categoria('x', 'video/mp4'), 'Vídeos');
-  assert.strictEqual(categoria('x.rar'), 'Compactados');
-  assert.strictEqual(categoria('x.qqq'), 'Outros');
+  assert.strictEqual(categoria('a.EXE'), 'Programmi');
+  assert.strictEqual(categoria('x', 'video/mp4'), 'Video');
+  assert.strictEqual(categoria('x.rar'), 'Archivi');
+  assert.strictEqual(categoria('x.qqq'), 'Altro');
   assert.strictEqual(nomeSeguro('a:b?c.'), 'a_b_c');
 
   const index = new IndexStore(path.join(tmp, 'i.json'));
-  const chat = { key: 'self', title: 'Mensagens Salvas', kind: 'salvas', ref: { type: 'self' }, on: true };
+  const chat = { key: 'self', title: 'Messaggi salvati', kind: 'salvas', ref: { type: 'self' }, on: true };
   index.meta.sync = { chats: { self: chat } };
   const n1 = await importarConversas(tg, index, [chat]);
   assert.strictEqual(n1, 5, 'deveria importar 5 arquivos');
-  const raiz = '/Telegram/Mensagens Salvas';
-  assert.ok(index.get(raiz + '/Fotos/foto_1.jpg'));
-  assert.ok(index.get(raiz + '/Programas/App Legal.apk'));
-  assert.ok(index.get(raiz + '/Documentos/contrato.pdf'));
-  assert.ok(index.get(raiz + '/Documentos/contrato (2).pdf'), 'nome repetido vira (2)');
-  assert.ok(index.get(raiz + '/Vídeos/filme_parte 1_.mkv'), 'nome inválido no Windows corrigido');
+  const raiz = '/Telegram/Messaggi salvati';
+  assert.ok(index.get(raiz + '/Foto/foto_1.jpg'));
+  assert.ok(index.get(raiz + '/Programmi/App Legal.apk'));
+  assert.ok(index.get(raiz + '/Documenti/contrato.pdf'));
+  assert.ok(index.get(raiz + '/Documenti/contrato (2).pdf'), 'nome repetido vira (2)');
+  assert.ok(index.get(raiz + '/Video/filme_parte 1_.mkv'), 'nome inválido no Windows corrigido');
   assert.strictEqual(chat.lastId, 15);
-  const foto = index.get(raiz + '/Fotos/foto_1.jpg');
+  const foto = index.get(raiz + '/Foto/foto_1.jpg');
   assert.deepStrictEqual(foto.parts[0], { msgId: 10, size: 1000, chat: { type: 'self' }, thumb: 'y' });
   assert.strictEqual(foto.mtime, 1700000000 * 1000, 'data do arquivo = data da mensagem');
   console.log('OK: importa e organiza por pastas');
 
   // de novo: nada duplicado; mesmo apagando lastId (varre tudo), reconhece o que já veio
   chat.lastId = 0;
-  index.move(raiz + '/Programas/App Legal.apk', '/App renomeado.apk');
+  index.move(raiz + '/Programmi/App Legal.apk', '/App renomeado.apk');
   const n2 = await importarConversas(tg, index, [chat]);
   assert.strictEqual(n2, 0, 'não pode duplicar (nem o que foi movido/renomeado)');
   msgs.push({ id: 20, date: 1700001000, info: { name: 'novo.zip', size: 10, mime: 'application/zip' } });
   const n3 = await importarConversas(tg, index, [chat]);
   assert.strictEqual(n3, 1);
-  assert.ok(index.get(raiz + '/Compactados/novo.zip'));
+  assert.ok(index.get(raiz + '/Archivi/novo.zip'));
   console.log('OK: sincronização incremental sem duplicar');
 
   // apagar arquivo importado NÃO apaga mensagem da conversa original; do canal sim
   const apagadas = [];
   const srv = new DriveServer({ index, storage: { deleteMessages: async (ids) => apagadas.push(...ids) }, tmpDir: tmp, token: 'x', log: () => {} });
   index.putFile('/meu.txt', { size: 3, parts: [{ msgId: 999, size: 3 }] });
-  await srv._deleteOrphans(index.remove(raiz + '/Fotos/foto_1.jpg'));
+  await srv._deleteOrphans(index.remove(raiz + '/Foto/foto_1.jpg'));
   await srv._deleteOrphans(index.remove('/meu.txt'));
   assert.deepStrictEqual(apagadas, [999], 'só a mensagem do canal do TeleDisco pode ser apagada');
   console.log('OK: apagar na unidade não apaga a mensagem original');

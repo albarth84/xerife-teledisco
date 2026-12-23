@@ -88,7 +88,7 @@ class DriveServer {
   _fail(res, e) {
     const map = { ENOENT: 404, EEXIST: 412, EISDIR: 405, ENOTDIR: 409, EPERM: 403, EACCES: 403, EINVAL: 400 };
     const code = map[e.code] || 500;
-    if (code === 500) this.log('Erro:', e.stack || e.message);
+    if (code === 500) this.log('Errore:', e.stack || e.message);
     if (!res.headersSent) { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); }
     res.end(String(e.message || e));
   }
@@ -281,8 +281,8 @@ class DriveServer {
       }
     }
     if ((node.parts || []).some((x) => x.cx) && this.ganchos.podeAbrirCifrado && !this.ganchos.podeAbrirCifrado()) {
-      this.log(tr('Arquivo cifrado sem a senha neste PC:'), node.path, tr('(digite a senha em Opções > Criptografia)'));
-      res.writeHead(403); return res.end('Arquivo cifrado: falta a senha de criptografia neste PC');
+      this.log(tr('File cifrato senza password su questo computer:'), node.path, tr('(inserisci la password in Impostazioni > Crittografia)'));
+      res.writeHead(403); return res.end('File cifrato: manca la password di cifratura su questo PC');
     }
     const ext = path.extname(node.path).toLowerCase();
     const headers = {
@@ -318,7 +318,7 @@ class DriveServer {
       }
       res.end();
     } catch (e) {
-      this.log(tr('Falha ao ler'), node.path, e.message);
+      this.log(tr('Lettura non riuscita'), node.path, e.message);
       res.destroy(e);
     } finally { this._untrack(t); }
   }
@@ -326,7 +326,7 @@ class DriveServer {
   async _put(req, res, p) {
     if (p === '/') { res.writeHead(405); return res.end(); }
     const parent = this.index.get(parentOf(p));
-    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('Pasta pai não existe'); }
+    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('La cartella superiore non esiste'); }
     const existing = this.index.get(p);
     if (existing && existing.type === 'dir') { await this._readBody(req); res.writeHead(405); return res.end(); }
 
@@ -352,7 +352,7 @@ class DriveServer {
       };
       const fechar = async () => {
         const i = parts.length;
-        const caption = chave ? '🔒 Xerife TeleDisco (arquivo cifrado)' : `📁 ${p}${nPartes > 1 || (nPartes === null && i > 0) ? ` (parte ${i + 1}${nPartes ? '/' + nPartes : ''})` : ''}`;
+        const caption = chave ? '🔒 T-Disk (file cifrato)' : `📁 ${p}${nPartes > 1 || (nPartes === null && i > 0) ? ` (parte ${i + 1}${nPartes ? '/' + nPartes : ''})` : ''}`;
         const r = await envio.concluir(caption);
         enviadoAntes += r.size;
         const x = ref ? { msgId: r.msgId, size: r.size, chat: ref, dono: true } : { msgId: r.msgId, size: r.size };
@@ -372,10 +372,10 @@ class DriveServer {
           if (noEnvio >= PART_SIZE) await fechar();
         }
       }
-      if (fim || req.aborted) throw new Error('Envio cancelado');
+      if (fim || req.aborted) throw new Error('Invio annullato');
       if (envio && noEnvio > 0) await fechar();
       const recebido = parts.reduce((a, x) => a + x.size, 0);
-      if (total !== null && recebido !== total) throw new Error(`Envio incompleto (${recebido} de ${total} bytes)`);
+      if (total !== null && recebido !== total) throw new Error(`Invio incompleto (${recebido} di ${total} byte)`);
     } catch (e) {
       if (envio) envio.cancelar();
       // desfaz o que já subiu
@@ -389,7 +389,7 @@ class DriveServer {
     const size = parts.reduce((a, x) => a + x.size, 0);
     const old = this.index.putFile(p, { size, parts });
     const seg = Math.max((Date.now() - t.started) / 1000, 0.1);
-    this.log(tr('Enviado ao Telegram: {p} ({mb} MB em {s} s{c})', { p, mb: tr.num(size / 1048576, 1), s: Math.round(seg), c: chave ? tr(', cifrado') : '' }));
+    this.log(tr('Inviato a Telegram: {p} ({mb} MB in {s} s{c})', { p, mb: tr.num(size / 1048576, 1), s: Math.round(seg), c: chave ? tr(', cifrato') : '' }));
     await this._deleteOrphans(old, this.carenciaApagar);
     res.writeHead(existing ? 204 : 201);
     res.end();
@@ -413,14 +413,14 @@ class DriveServer {
       grupos.get(k).add(x.msgId);
     }
     for (const [k, ids] of grupos) {
-      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log(tr('Não consegui apagar mensagens antigas'), e.message); }
+      try { await this.storage.deleteMessages([...ids], k ? JSON.parse(k) : null); } catch (e) { this.log(tr('Impossibile eliminare i messaggi vecchi'), e.message); }
     }
   }
 
   async _delete(req, res, p) {
     const manter = this.ganchos.antesDeApagar ? this.ganchos.antesDeApagar(p) : false;
     const removed = this.index.remove(p);
-    this.log(tr('Apagado pela unidade:'), p);
+    this.log(tr('Eliminato dall\'unità:'), p);
     if (!manter) await this._deleteOrphans(removed);
     res.writeHead(204);
     res.end();
@@ -440,7 +440,7 @@ class DriveServer {
 
   async _moveCopy(req, res, p) {
     const destHeader = req.headers.destination;
-    if (!destHeader) { res.writeHead(400); return res.end('Sem Destination'); }
+    if (!destHeader) { res.writeHead(400); return res.end('Manca Destination'); }
     let dest;
     try { dest = norm(decodeURIComponent(new URL(destHeader, 'http://x').pathname)); } catch { res.writeHead(400); return res.end(); }
     const overwrite = (req.headers.overwrite || 'T').toUpperCase() !== 'F';
