@@ -155,6 +155,12 @@ struct TelaUnidade: View {
                     Acao(t("Installa FUSE-T")) { if let r = await m.fazer("instalarFuse") { m.avisar(r.s == "depois" ? t("FUSE-T installato! Verrà usato quando gli invii saranno finiti e l'unità verrà rimontata.") : t("FUSE-T installato! L'unità è stata rimontata con l'invio diretto.")) } }
                 }
             }
+            if e["nomeFinder"].tem && !e["nomeFinder"].b {
+                Section {
+                    Dica(t("Nella barra laterale del Finder l'unità compare come \"fuse-t\". Per vedere \"T-Disk\" macOS chiede una volta la password."))
+                    Acao(t("Mostra come T-Disk")) { if let r = await m.fazer("nomeFinder"), r.s != "annullato" { m.avisar(r.s == "depois" ? t("Fatto: il nome cambia quando finiscono gli invii e rimonti l'unità.") : t("Fatto: ora nella barra laterale trovi T-Disk.")) } }
+                }
+            }
             Section(t("Simboli nel Finder")) {
                 Label(t("Solo su Telegram: si scarica quando lo apri"), systemImage: "icloud").foregroundStyle(.primary, .blue)
                 Label(t("Anche su questo computer"), systemImage: "checkmark.circle.fill").foregroundStyle(.primary, .green)

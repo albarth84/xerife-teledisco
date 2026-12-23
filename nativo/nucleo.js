@@ -140,6 +140,10 @@ const acoes = {
     if (!(await require('../src/fuse-mac').instalarFuseT({ log: engine.log }))) throw new Error(t('FUSE-T non è stato installato.'));
     return engine.mounter.mode === 'nfs' ? remontar() : 'nao';
   },
+  async nomeFinder() {
+    if (!(await require('../src/fuse-mac').usaNomeTDisk())) return 'annullato';
+    return engine.mounter.letter ? remontar() : 'feito';
+  },
   salvarIndice: () => engine.backupNow(),
   buscarMudancas: () => engine.buscarMudancas(),
   limparPrevias: () => engine.limparPrevias(),

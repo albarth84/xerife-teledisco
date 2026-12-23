@@ -7,7 +7,11 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { t } = require('./i18n');
-const { fuseInstalled } = require('./mount-mac');
+const { fuseInstalled, nomeServer, NOME_SERVER } = require('./mount-mac');
+
+/** Riga per /etc/hosts: aggiunta in fondo, senza toccare il resto. */
+const COMANDO_NOME = `/usr/bin/printf '\\n127.0.0.1 ${NOME_SERVER}\\n' >> /etc/hosts`;
+const perScript = (s) => JSON.stringify(s); // testo tra virgolette per AppleScript
 
 const REPO = 'macos-fuse-t/fuse-t';
 const TIME_FUSE_T = '6DY7Z4SVDZ'; // "Developer ID Installer: alex fishman", quem assina o FUSE-T
@@ -46,7 +50,7 @@ async function instalarFuseT({ log = () => {} } = {}) {
     log(t('Verifica della firma di FUSE-T...'));
     if (!(await conferirAssinatura(arq))) throw new Error(t('Il pacchetto di FUSE-T non ha la firma prevista: non è stato installato.'));
     const aviso = t('T-Disk installerà FUSE-T, che permette l\'invio diretto a Telegram senza cache sul disco.');
-    const script = `do shell script "/usr/sbin/installer -pkg " & quoted form of ${JSON.stringify(arq)} & " -target /" with prompt ${JSON.stringify(aviso)} with administrator privileges`;
+    const script = `do shell script "/usr/sbin/installer -pkg " & quoted form of ${perScript(arq)} & " -target /" & ${perScript(nomeServer() ? '' : ` && ${COMANDO_NOME}`)} with prompt ${perScript(aviso)} with administrator privileges`;
     const r = await run('/usr/bin/osascript', ['-e', script]);
     if (!r.ok) {
       if (/-128|User cancel/i.test(r.out)) throw new Error(t('Installazione di FUSE-T annullata.'));
@@ -60,4 +64,12 @@ async function instalarFuseT({ log = () => {} } = {}) {
   return ok;
 }
 
-module.exports = { instalarFuseT, conferirAssinatura };
+/** Fa comparire "T-Disk" al posto di "fuse-t" nella barra laterale del Finder (macOS chiede la password). */
+async function usaNomeTDisk() {
+  if (nomeServer()) return true;
+  const r = await run('/usr/bin/osascript', ['-e', `do shell script ${perScript(COMANDO_NOME)} with prompt ${perScript(t('T-Disk aggiunge il proprio nome a quelli conosciuti dal Mac, per mostrarlo nella barra laterale del Finder.'))} with administrator privileges`]);
+  if (!r.ok && !/-128|User cancel/i.test(r.out)) throw new Error(r.out.trim());
+  return nomeServer();
+}
+
+module.exports = { usaNomeTDisk, instalarFuseT, conferirAssinatura };

@@ -2,6 +2,9 @@
 
 ## In arrivo
 - **App nativa per Mac** (Swift), senza Electron: più leggera, con simboli nel Finder per i file su Telegram, sul Mac o in caricamento.
+- **App nativa per Windows** (C#), senza Electron, con installer e versione portatile.
+- Mac: nella barra laterale del Finder l'unità può comparire come **T-Disk** invece di "fuse-t".
+- Backup: non si può più scegliere l'intero disco, che su Mac salvava il sistema ma non i documenti.
 - **Eliminare una cartella elimina anche il suo canale su Telegram**, con tutto il contenuto, dopo 10 minuti. Fino ad allora si può annullare dalla scheda Sincronizza.
 - **Italiano come lingua principale.** Il portoghese non c'è più; resta l'inglese come seconda lingua.
 - Le cartelle dei file sincronizzati dalle chat hanno nomi italiani: Foto, Video, Musica, Documenti, Programmi, Archivi, Altro.

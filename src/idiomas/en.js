@@ -597,6 +597,11 @@
     "🔒 Attivata: i prossimi file inviati saranno cifrati.": "🔒 On: new files you send will be encrypted.",
     "Disattivata per i prossimi invii (i file già cifrati si aprono comunque).": "Off for new uploads (files already encrypted still open).",
     "Annota questa password in un posto sicuro. Se la dimentichi, nessuno potrà aprire i file cifrati. Attivare la crittografia?": "Write this password down somewhere safe. If you forget it, nobody can open the encrypted files. Turn on encryption?",
+    "T-Disk aggiunge il proprio nome a quelli conosciuti dal Mac, per mostrarlo nella barra laterale del Finder.": "T-Disk adds its name to the ones this Mac knows, to show it in the Finder sidebar.",
+    "Nella barra laterale del Finder l'unità compare come \"fuse-t\". Per vedere \"T-Disk\" macOS chiede una volta la password.": "In the Finder sidebar the drive shows as \"fuse-t\". To see \"T-Disk\", macOS asks for your password once.",
+    "Mostra come T-Disk": "Show as T-Disk",
+    "Fatto: il nome cambia quando finiscono gli invii e rimonti l'unità.": "Done: the name changes when uploads finish and you mount the drive again.",
+    "Fatto: ora nella barra laterale trovi T-Disk.": "Done: the sidebar now shows T-Disk.",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).en = d;

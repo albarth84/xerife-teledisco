@@ -103,6 +103,7 @@ class Engine {
       freeLetters: this._letters || [],
       winfsp: winfspInstalled(),
       fuse: fuseInstalled(),
+      nomeFinder: MAC && fuseInstalled() ? require('./mount-mac').nomeServer() : null, // falso = la barra laterale mostra "fuse-t"
       rclone: this.mounter.hasRclone(),
       stats: s,
       activity: this._atividadeVisivel(),

@@ -14,6 +14,12 @@ const FUSE = [
   '/usr/local/lib/libfuse-t.dylib', // FUSE-T (instalador oficial)
   '/opt/homebrew/lib/libfuse-t.dylib', // FUSE-T (Homebrew)
 ];
+/**
+ * Il FUSE-T monta l'unità da un server locale e il Finder ne mostra il nome nella barra laterale ("fuse-t").
+ * Con "T-Disk" in /etc/hosts si può usare quel nome; senza, macOS mostrerebbe "localhost".
+ */
+const NOME_SERVER = 'T-Disk';
+function nomeServer() { try { return !fs.existsSync(FUSE[0]) && new RegExp(`^\\s*127\\.0\\.0\\.1\\s+(.*\\s)?${NOME_SERVER}(\\s|$)`, 'im').test(fs.readFileSync('/etc/hosts', 'utf8')); } catch { return false; } }
 function fuseInstalled() { return FUSE.some((p) => fs.existsSync(p)); }
 
 const pontoPadrao = () => path.join(os.homedir(), 'T-Disk');
@@ -89,7 +95,7 @@ class Mounter {
       `--volname=${label || 'T-Disk'}`,
       // NFS: travas (locks) locais, senão apps como o Office não abrem os arquivos
       // intr + deadtimeout: se o rclone morrer, o macOS desmonta sozinho em vez de travar o Finder e o app
-      ...(fuse ? ['--noappledouble', '--noapplexattr'] : ['-o', 'locallocks', '-o', 'intr', '-o', 'deadtimeout=30']),
+      ...(fuse ? ['--noappledouble', '--noapplexattr', ...(nomeServer() ? ['-o', `location=${NOME_SERVER}`] : [])] : ['-o', 'locallocks', '-o', 'intr', '-o', 'deadtimeout=30']),
       '--log-level=NOTICE',
       '--no-checksum',
       `--config=${this._emptyConf()}`,
@@ -159,4 +165,4 @@ class Mounter {
 
 async function freeLetters() { return []; }
 
-module.exports = { Mounter, fuseInstalled, freeLetters, pontoPadrao, estaMontado };
+module.exports = { nomeServer, NOME_SERVER, Mounter, fuseInstalled, freeLetters, pontoPadrao, estaMontado };
