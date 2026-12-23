@@ -14,7 +14,8 @@ R=(restic -o rclone.program=/usr/local/bin/rclone -o rclone.connections=3 --pack
 [ "${1:-}" = restic ] && { shift; exec systemd-run --quiet --scope -p MemoryMax=900M -p MemorySwapMax=0 "${R[@]}" "$@"; }
 exec 9>/run/tdisk-backup.lock; flock -n 9 || { echo "backup già in corso"; exit 0; }
 E=/var/lib/tdisk-backup; mkdir -p $E /run/tdisk-backup; INICIO=$(date +%s%3N); LOG=$(mktemp); trap 'rm -f "$LOG" /run/tdisk-backup/progresso' EXIT
-trap 'relatorio 0 "" 0 0 0 1; exit 143' TERM INT
+# (o systemd repete o sinal: ignora, para o relatório conseguir terminar)
+trap 'trap "" TERM INT; relatorio 0 "" 0 0 0 1; exit 143' TERM INT
 read -r G S M < <(cat $E/tieni 2>/dev/null || echo 7 5 12)
 
 relatorio() { # ok mensagem novos total arquivos interrompido
