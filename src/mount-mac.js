@@ -20,13 +20,25 @@ const pontoPadrao = () => path.join(os.homedir(), 'T-Disk');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, (err, stdout, stderr) => resolve({ ok: !err, out: String(stdout) + String(stderr) })));
+// timeout: um umount numa montagem NFS morta pode ficar parado para sempre
+const run = (cmd, args, timeout = 0) => new Promise((resolve) => execFile(cmd, args, { timeout, killSignal: 'SIGKILL' }, (err, stdout, stderr) => resolve({ ok: !err, out: String(stdout) + String(stderr) })));
 
-/** Pasta montada agora? (pelo "mount", sem tocar na pasta: este processo serve a unidade) */
+/**
+ * Pasta montada agora? (pelo "mount", sem tocar na pasta: este processo serve a unidade, e uma montagem
+ * NFS cujo rclone morreu trava qualquer leitura dela, até um realpath)
+ */
 async function estaMontado(p) {
   const r = await run('/sbin/mount', []);
-  const real = (() => { try { return fs.realpathSync(p); } catch { return p; } })();
+  const real = (() => { try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch { return p; } })();
   return r.out.split('\n').some((l) => l.includes(` on ${p} (`) || l.includes(` on ${real} (`));
+}
+
+/** Desmonta à força uma sobra de sessão anterior (o rclone já morreu, mas o macOS ainda mostra a pasta montada). */
+async function desmontarSobra(p) {
+  if (!(await estaMontado(p))) return;
+  await run('/sbin/umount', ['-f', p], 15000);
+  if (await estaMontado(p)) await run('/usr/sbin/diskutil', ['unmount', 'force', p], 15000);
+  await sleep(500);
 }
 
 class Mounter {
@@ -50,12 +62,12 @@ class Mounter {
   async mount({ letter, port, token, label, cacheSizeGB, comCache, forcarNfs, subpasta }) {
     const alvo = letter && path.isAbsolute(letter) ? letter : pontoPadrao();
     if (!this.hasRclone()) throw new Error(t('O rclone não foi encontrado em {p}.', { p: this.rclonePath }));
-    // sobra de uma sessão que fechou à força: o rclone já morreu, mas o macOS ainda mostra a pasta montada
-    if (await estaMontado(alvo)) { await run('/sbin/umount', ['-f', alvo]); await sleep(500); }
+    await desmontarSobra(alvo);
     if (await estaMontado(alvo)) throw new Error(t('A pasta {p} já tem algo montado. Escolha outra.', { p: alvo }));
-    fs.mkdirSync(alvo, { recursive: true });
-    if (fs.readdirSync(alvo).filter((n) => n !== '.DS_Store').length) throw new Error(t('A pasta {p} não está vazia. Escolha uma pasta vazia para montar a unidade.', { p: alvo }));
-    fs.mkdirSync(this.cacheDir, { recursive: true });
+    // assíncrono: se a pasta ainda estiver presa, trava só uma thread de fundo, não o app
+    await fs.promises.mkdir(alvo, { recursive: true });
+    if ((await fs.promises.readdir(alvo)).filter((n) => n !== '.DS_Store').length) throw new Error(t('A pasta {p} não está vazia. Escolha uma pasta vazia para montar a unidade.', { p: alvo }));
+    await fs.promises.mkdir(this.cacheDir, { recursive: true });
     // o rclone cria uma pasta de cache nova a cada montagem: guarda as que já existiam para achar a desta
     this._cacheAntigo = new Set(await fs.promises.readdir(path.join(this.cacheDir, 'vfsMeta')).catch(() => []));
     const fuse = !forcarNfs && fuseInstalled();
@@ -80,7 +92,8 @@ class Mounter {
       `--cache-dir=${this.cacheDir}`,
       `--volname=${label || 'T-Disk'}`,
       // NFS: travas (locks) locais, senão o hdiutil (Time Machine) e apps como o Office não abrem os arquivos
-      ...(fuse ? ['--noappledouble', '--noapplexattr'] : ['-o', 'locallocks']),
+      // intr + deadtimeout: se o rclone morrer, o macOS desmonta sozinho em vez de travar o Finder e o app
+      ...(fuse ? ['--noappledouble', '--noapplexattr'] : ['-o', 'locallocks', '-o', 'intr', '-o', 'deadtimeout=30']),
       '--log-level=NOTICE',
       '--no-checksum',
       `--config=${this._emptyConf()}`,
@@ -136,8 +149,8 @@ class Mounter {
     this.proc = null; this.mode = null; this.letter = null;
     if (alvo) {
       // desmonta antes de matar o rclone: senão o Finder fica com a pasta "presa"
-      let r = await run('/sbin/umount', [alvo]);
-      if (!r.ok) r = await run('/usr/sbin/diskutil', ['unmount', 'force', alvo]);
+      let r = await run('/sbin/umount', [alvo], 30000);
+      if (!r.ok) r = await run('/usr/sbin/diskutil', ['unmount', 'force', alvo], 30000);
       if (!r.ok) this.log(t('Não consegui desmontar {p}: {e}', { p: alvo, e: r.out.trim() }));
     }
     if (p) {
@@ -150,4 +163,4 @@ class Mounter {
 
 async function freeLetters() { return []; }
 
-module.exports = { Mounter, fuseInstalled, freeLetters, pontoPadrao, estaMontado };
+module.exports = { Mounter, fuseInstalled, freeLetters, pontoPadrao, estaMontado, desmontarSobra };

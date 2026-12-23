@@ -55,6 +55,20 @@ const sh = (c, a) => new Promise((ok, falha) => execFile(c, a, (e, so, se) => (e
     for (let i = 0; i < 120 && !storage.uploads; i++) await new Promise((r) => setTimeout(r, 500));
     assert.ok(storage.uploads > 0 && index.get('/Time Machine'), 'nada foi enviado para o Telegram');
     console.log(`OK: ${storage.uploads} mensagens enviadas ao Telegram falso`);
+
+    // o rclone da pasta morre com a imagem montada (app fechado à força): não pode travar o app nem a pasta
+    await tm.anexar();
+    let maiorAtraso = 0, ultimo = Date.now();
+    const relogio = setInterval(() => { maiorAtraso = Math.max(maiorAtraso, Date.now() - ultimo - 200); ultimo = Date.now(); }, 200);
+    tm.montagem.proc.kill('SIGKILL');
+    for (let i = 0; i < 240 && (tm.volume || (await sh('/sbin/mount', [])).includes(tm.ponto)); i++) await new Promise((r) => setTimeout(r, 500));
+    clearInterval(relogio);
+    assert.strictEqual(tm.volume, null, 'a imagem continuou montada depois que o rclone morreu');
+    assert.ok(!(await sh('/sbin/mount', [])).includes(tm.ponto), 'a pasta do Time Machine ficou presa');
+    assert.ok(maiorAtraso < 2000, `o app travou ${maiorAtraso} ms`);
+    assert.ok(await tm.anexar(), 'não montou de novo depois da queda');
+    await tm.desanexar();
+    console.log(`OK: queda do rclone solta a imagem e a pasta sem travar o app (atraso máximo ${maiorAtraso} ms)`);
   } finally {
     await tm.desanexar().catch(() => {});
     await mounter.unmount();

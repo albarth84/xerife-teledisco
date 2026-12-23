@@ -92,19 +92,28 @@ async function importarConversas(tg, index, conversas, { log, progresso, cancela
 // ---------- mesclagem entre computadores ----------
 const assinatura = (n) => (!n ? null : n.type === 'dir' ? 'd' : JSON.stringify([n.size, n.parts, n.mtime]));
 
+/** JSON com as chaves em ordem: os dois computadores montam os objetos em ordens diferentes. */
+const canonico = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+
+/**
+ * Desempate igual nos dois computadores (o mais novo; empatado, o de assinatura "maior").
+ * Se cada um ficasse com o seu, os dois reenviariam o índice um para o outro sem parar.
+ */
+const maisNovo = (l, r, tempo, sig) => ((tempo(r) || 0) !== (tempo(l) || 0) ? ((tempo(r) || 0) > (tempo(l) || 0) ? r : l) : sig(r) > sig(l) ? r : l);
+
 function mesclarMeta(base, local, remoto) {
   const out = { ...(remoto || {}), ...(local || {}) };
   const cb = base?.sync?.chats || {}, cl = local?.sync?.chats || {}, cr = remoto?.sync?.chats || {};
   const chats = {};
   for (const k of new Set([...Object.keys(cl), ...Object.keys(cr)])) {
     const l = cl[k], r = cr[k];
-    let esc = !l ? r : !r ? l : (l.at || 0) >= (r.at || 0) ? l : r;
+    let esc = !l ? r : !r ? l : maisNovo(l, r, (c) => c.at, canonico);
     esc = { ...esc, lastId: Math.max(l?.lastId || 0, r?.lastId || 0, cb[k]?.lastId || 0) };
     chats[k] = esc;
   }
   out.sync = { ...(remoto?.sync || {}), ...(local?.sync || {}), chats };
   // chave de criptografia: vale a mais nova (troca de senha feita em outro PC)
-  if (local?.cifra || remoto?.cifra) out.cifra = (local?.cifra?.at || 0) >= (remoto?.cifra?.at || 0) ? (local?.cifra || remoto.cifra) : remoto.cifra;
+  if (local?.cifra || remoto?.cifra) out.cifra = !local?.cifra ? remoto.cifra : !remoto?.cifra ? local.cifra : maisNovo(local.cifra, remoto.cifra, (c) => c.at, canonico);
   // pastas = canais: junta por canal (a mais recente vence; lastId = maior)
   const porCanal = new Map();
   for (const lado of [base?.pastas, remoto?.pastas, local?.pastas]) {
@@ -113,7 +122,7 @@ function mesclarMeta(base, local, remoto) {
       const id = String(e.ref.id);
       const atual = porCanal.get(id);
       const lastId = Math.max(atual?.lastId || 0, e.lastId || 0);
-      porCanal.set(id, !atual || (e.at || 0) >= (atual.at || 0) ? { ...e, lastId } : { ...atual, lastId });
+      porCanal.set(id, { ...(!atual ? e : maisNovo(atual, e, (c) => c.at, (c) => canonico({ ...c, lastId: 0 }))), lastId });
     }
   }
   const ids = new Set([...Object.values(local?.pastas || {}), ...Object.values(remoto?.pastas || {})].filter((e) => e && e.ref).map((e) => String(e.ref.id)));
@@ -131,7 +140,7 @@ function mesclarIndices(base, local, remoto) {
     const b = B.get(k), l = L.get(k), r = R.get(k);
     const sb = assinatura(b), sl = assinatura(l), sr = assinatura(r);
     let pega = null;
-    if (l && r) pega = sl === sr ? l : sl === sb ? r : sr === sb ? l : ((r.mtime || 0) > (l.mtime || 0) ? r : l);
+    if (l && r) pega = sl === sr ? l : sl === sb ? r : sr === sb ? l : maisNovo(l, r, (n) => n.mtime, assinatura);
     else if (l) pega = b && sl === sb ? null : l;       // apagado no outro computador
     else pega = b && sr === sb ? null : r;              // apagado neste computador
     if (pega) out.set(k, pega);
@@ -139,7 +148,7 @@ function mesclarIndices(base, local, remoto) {
   const meta = mesclarMeta(base?.meta, local?.meta, remoto?.meta);
   const nodes = [...out.values()];
   let igual = nodes.length === R.size && nodes.every((n) => assinatura(R.get(keyOf(n.path))) === assinatura(n));
-  if (igual) igual = JSON.stringify(meta.sync?.chats || {}) === JSON.stringify(remoto?.meta?.sync?.chats || {}) && JSON.stringify(meta.pastas || {}) === JSON.stringify(remoto?.meta?.pastas || {}) && JSON.stringify(meta.cifra || null) === JSON.stringify(remoto?.meta?.cifra || null);
+  if (igual) igual = canonico(meta.sync?.chats || {}) === canonico(remoto?.meta?.sync?.chats || {}) && canonico(meta.pastas || {}) === canonico(remoto?.meta?.pastas || {}) && canonico(meta.cifra || null) === canonico(remoto?.meta?.cifra || null);
   return {
     json: { app: 'xerife-teledisco', version: 1, rev: Math.max(local?.rev || 0, remoto?.rev || 0) + (igual ? 0 : 1), nodes, meta },
     igualAoRemoto: igual,

@@ -61,7 +61,7 @@ class Engine {
     this.index = new IndexStore(path.join(dataDir, 'indice.json'));
     this.server = null;
     this.mounter = new Mounter({ rclonePath, cacheDir: path.join(this._pastaCache(), 'cache'), log: this.log });
-    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); if (this.timeMachine) this.timeMachine.volume = null; this.log(t('A unidade foi desmontada inesperadamente.')); this._emit(); };
+    this.mounter.onUnexpectedExit = () => { this.miniaturas.parar(); this.log(t('A unidade foi desmontada inesperadamente.')); this._emit(); };
     // miniaturas: só no Windows (o pré-carregador usa o thumbcache do Explorador)
     this.miniaturas = new Miniaturas({ dir: dataDir, index: this.index, letra: () => (!MAC && this.mounter.mode === 'rclone' ? this.mounter.letter : null), log: this.log, onChange: () => this._emit() });
     this.user = null;

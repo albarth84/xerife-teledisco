@@ -88,6 +88,21 @@ const tg = {
   assert.strictEqual(r2.igualAoRemoto, true);
   console.log('OK: mesclagem entre computadores');
 
+  // os dois computadores precisam chegar ao mesmo índice, senão reenviam um para o outro sem parar:
+  // chats com o mesmo "at" e "sinc" diferente, pastas em outra ordem, arquivo mudado nos dois com o mesmo mtime
+  const canal = (id, p) => ({ ref: { id, hash: '1' }, path: p, at: 5, lastId: 1 });
+  const lado = (sinc, ordem, size) => ({
+    rev: 10,
+    nodes: [{ path: '/x.txt', type: 'file', size, mtime: 7, parts: [{ msgId: size }] }],
+    meta: { sync: { chats: { self: { title: 'S', at: 3, sinc, lastId: 9 } } }, pastas: Object.fromEntries(ordem.map((p, i) => [p, canal(100 + i, p)])) },
+  });
+  const pc1 = lado(111, ['/a', '/b'], 1), pc2 = lado(222, ['/b', '/a'], 2);
+  pc2.meta.pastas = { '/b': canal(101, '/b'), '/a': canal(100, '/a') };
+  const em1 = mesclarIndices(null, pc1, pc2).json, em2 = mesclarIndices(null, pc2, pc1).json;
+  assert.strictEqual(mesclarIndices(null, em1, em2).igualAoRemoto, true, 'os dois lados chegam ao mesmo índice');
+  assert.strictEqual(mesclarIndices(null, em2, em1).igualAoRemoto, true, 'os dois lados chegam ao mesmo índice');
+  console.log('OK: os dois computadores convergem (sem reenviar o índice sem parar)');
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('TUDO OK');
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });
