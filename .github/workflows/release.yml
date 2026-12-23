@@ -33,6 +33,14 @@ jobs:
       - name: Chave do app no Telegram
         run: |
           if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID, o app vai pedir a chave"; fi
+      - name: Testa a unidade de verdade (WinFsp)
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $p = Start-Process msiexec -ArgumentList '/i', (Resolve-Path vendor/winfsp.msi), '/qn', '/norestart' -Wait -PassThru
+          if ($p.ExitCode -notin 0, 3010) { throw "WinFsp: $($p.ExitCode)" }
+          node test/test-drive.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - run: npm run dist
       - name: Publicar
         if: startsWith(github.ref, 'refs/tags/')
