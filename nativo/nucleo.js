@@ -158,8 +158,10 @@ const acoes = {
   conversas: () => engine.listarConversas(),
   salvarSync: (x) => engine.salvarSync(x),
   sincronizar: () => { engine.sincronizar().catch((e) => evento('erro', traduz(e))); },
-  eliminaCanale: (k) => engine.eliminaCanale(k),
-  reativarPasta: (k) => engine.reativarPasta(k),
+  cestinoLista: (p) => engine.cestino.lista(p),
+  cestinoRipristina: (x) => engine.cestinoRipristina(x),
+  cestinoElimina: (x) => engine.cestinoElimina(x),
+  cestinoSvuota: () => engine.cestinoSvuota(),
 
   opcoes: () => ({
     autoMount: config.autoMount !== false, idioma: config.idioma || 'auto', idiomas: i18n.IDIOMAS, dispositivo: engine.nomeDispositivo(), atualizarAuto: config.atualizarAuto !== false,

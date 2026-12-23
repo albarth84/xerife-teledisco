@@ -344,16 +344,6 @@ function desenharPastas(lista) {
     row.innerHTML = '<span class="t"></span><span class="tag"></span>';
     row.querySelector('.t').textContent = p.path.slice(1) + (p.title && p.title !== p.path.slice(1) ? '  ' + t('(canale "{c}")', { c: p.title }) : '');
     row.querySelector('.tag').textContent = p.apagado ? t('canale eliminato su Telegram') : p.off ? t('fuori dall\'unità') : t('{n} file · sincronizzata', { n: p.arquivos });
-    if (p.off) {
-      if (p.eliminaAlle) row.querySelector('.tag').textContent = t('verrà eliminata da Telegram: {q}', { q: quando(p.eliminaAlle) });
-      const b = document.createElement('button');
-      b.className = 'sec'; b.textContent = p.eliminaAlle ? t('Annulla eliminazione') : t('Riporta nell\'unità');
-      b.onclick = async () => { if (await chamar(b, 'reativarPasta', p.chave)) toast(t('Cartella di nuovo nell\'unità. I file compariranno a poco a poco.')); };
-      const x = document.createElement('button');
-      x.className = 'perigo'; x.textContent = t('Elimina ora');
-      x.onclick = async () => { if (confirm(t('Eliminare per sempre da Telegram il canale "{c}" e tutto il suo contenuto?', { c: p.title }))) await chamar(x, 'eliminaCanale', p.chave); };
-      row.append(b, x);
-    }
     el.appendChild(row);
   }
 }

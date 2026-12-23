@@ -7,6 +7,7 @@ const fs = require('fs');
 const http = require('http');
 const { IndexStore } = require('../src/index-store');
 const { DriveServer } = require('../src/webdav');
+const { Cestino } = require('../src/cestino');
 const { Pastas } = require('../src/pastas');
 const { mesclarIndices } = require('../src/sync');
 
@@ -49,9 +50,10 @@ function req(port, method, p, body, headers = {}) {
   let srv;
   const engine = { index, tg, log: () => {}, apagarOrfas: (p) => srv._deleteOrphans(p) };
   const pa = new Pastas(engine);
+  const ce = new Cestino(engine); Object.assign(engine, { pastas: pa, cestino: ce });
   pa._agendar = () => {}; // no teste chamamos processarPendentes na mão
   srv = new DriveServer({ index, storage: tg, tmpDir: path.join(tmp, 't'), token: 't', log: () => {},
-    ganchos: { canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p) } });
+    ganchos: { cestino: (n) => ce.aggiungi(n), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p) } });
   const port = await srv.listen(0);
   const url = (p) => p;
 
@@ -89,8 +91,9 @@ function req(port, method, p, body, headers = {}) {
 
   // 4) apagar arquivo dentro da pasta apaga a mensagem do canal
   await req(port, 'DELETE', '/Imagens/b.jpg');
-  assert.strictEqual(canalFotos.msgs.size, 3);
-  console.log('OK: apagar arquivo apaga no canal');
+  assert.strictEqual(canalFotos.msgs.size, 4, 'nel cestino il messaggio resta');
+  await ce.svuota(); assert.strictEqual(canalFotos.msgs.size, 3);
+  console.log('OK: eliminare un file e svuotare il cestino elimina il messaggio dal canale');
 
   // 5) canal criado pelo celular vira pasta; envios do celular aparecem
   const cel = tg.novoCanal('Meus backup de fotos');
@@ -117,35 +120,45 @@ function req(port, method, p, body, headers = {}) {
   assert.ok(index.get('/Backup Celular/praia.jpg'), 'pasta acompanhou o nome do canal');
   console.log('OK: apagar e renomear pelo celular reflete na unidade');
 
-  // 7) apagar a pasta inteira: canal e mensagens ficam; não volta sozinha; dá para trazer de volta
-  const antes = canalFotos.msgs.size;
-  await req(port, 'DELETE', '/Imagens');
-  assert.strictEqual(canalFotos.msgs.size, antes, 'apagar a pasta não apaga o canal');
-  await pa.detectar(); await pa.importar();
-  assert.ok(!index.get('/Imagens'), 'pasta tirada não volta sozinha');
-  for (const m of canalFotos.msgs.values()) m.date -= 3600; // mensagens antigas (recuperáveis)
-  pa.reativar(pa.lista().find((x) => x.path === '/Imagens').chave);
-  await pa.importar();
-  assert.ok(index.get('/Imagens/2024/c.txt'), 'volta no mesmo caminho (subpasta)');
-  assert.ok(index.get('/Imagens/a.jpg') && index.get('/Imagens/solto.txt'));
-  console.log('OK: apagar a pasta preserva o canal e dá para trazer de volta');
+  // 7) cestino: eliminare non tocca Telegram; si sfoglia, si ripristina un file o una cartella, si svuota
+  const prima = canalFotos.msgs.size, voci = (d) => ce.lista(d).map((x) => x.nome);
+  await req(port, 'DELETE', '/Imagens/2024/c.txt');
+  assert.strictEqual(canalFotos.msgs.size, prima); assert.deepStrictEqual([voci('/'), voci('/Imagens'), voci('/Imagens/2024')], [['Imagens'], ['2024'], ['c.txt']]);
+  await req(port, 'PUT', '/Imagens/2024/c.txt', Buffer.from('nuovo'));
+  assert.strictEqual(ce.ripristina([{ id: ce.lista('/Imagens/2024')[0].id }]), 1);
+  assert.strictEqual((await req(port, 'GET', '/Imagens/2024/c (2).txt')).body.toString(), 'CCC', 'non sovrascrive il file nuovo');
+  await req(port, 'DELETE', '/Imagens/2024/c (2).txt'); await ce.elimina([{ p: '/Imagens/2024' }]);
+  assert.strictEqual(canalFotos.msgs.size, prima, 'eliminato per sempre solo quel file (c.txt nuovo resta)'); assert.strictEqual(ce.info().file, 0);
+  await req(port, 'PUT', '/Imagens/bozza.tmp', Buffer.from('x')); await req(port, 'DELETE', '/Imagens/bozza.tmp'); assert.strictEqual(ce.info().file, 0, 'i file provvisori non vanno nel cestino');
 
-  // 7b) eliminare la cartella elimina anche il canale, ma solo dopo 10 minuti e se non servono più i suoi dati
-  const chiave = () => pa.lista().find((x) => x.path === '/Imagens').chave;
+  // il Finder elimina una cartella un file alla volta e poi la cartella: stesso risultato
+  for (const n of index.fileSotto('/Imagens')) await req(port, 'DELETE', encodeURI(n.path));
   await req(port, 'DELETE', '/Imagens');
-  assert.ok(pa.lista().find((x) => x.path === '/Imagens').eliminaAlle);
-  await pa.eliminaScaduti(); assert.ok(tg.canais.has(canalFotos.id), 'prima dei 10 minuti il canale resta');
-  pa.reativar(chiave()); await pa.eliminaScaduti(Date.now() + 3600e3); assert.ok(tg.canais.has(canalFotos.id), 'annullata'); await pa.importar();
-  const nodo = index.get('/Imagens/a.jpg');
-  index.putFile('/copia.jpg', { size: nodo.size, parts: nodo.parts });
-  await req(port, 'DELETE', '/Imagens');
-  await pa.eliminaScaduti(Date.now() + 3600e3); assert.ok(tg.canais.has(canalFotos.id), 'un file spostato altrove usa ancora quei dati');
-  await assert.rejects(pa.eliminaCanale(chiave())); await assert.rejects(pa.eliminaCanale('/backup celular'), 'cartella ancora in uso');
-  index.remove('/copia.jpg');
-  await pa.eliminaScaduti(Date.now() + 3 * 3600e3);
-  assert.ok(!tg.canais.has(canalFotos.id)); assert.ok(!pa.lista().some((x) => x.path === '/Imagens'));
-  await pa.detectar(); assert.ok(!index.get('/Imagens'));
-  console.log('OK: eliminare la cartella elimina il canale dopo 10 minuti, annullabile');
+  assert.ok(tg.canais.has(canalFotos.id)); await pa.detectar(); await ce.adotta(); await ce.scaduti(); await pa.importar();
+  assert.ok(!index.get('/Imagens'), 'non torna da sola'); assert.strictEqual(ce.info().cartelle, 1);
+  // ricreare una cartella con lo stesso nome non riporta i file eliminati
+  await req(port, 'MKCOL', '/Imagens'); await pa.processarPendentes(); await pa.importar(); assert.strictEqual(index.list('/Imagens').length, 0); await req(port, 'DELETE', '/Imagens');
+  ce.ripristina([{ p: '/Imagens' }]); await pa.processarPendentes(); await pa.importar();
+  assert.strictEqual((await req(port, 'GET', '/Imagens/a.jpg')).body.toString(), 'AAAA'); assert.ok(index.get('/Imagens/2024/c.txt') && index.get('/Imagens/solto.txt')); assert.strictEqual(ce.info().file + ce.info().cartelle, 0);
+  console.log('OK: cestino: sfoglia, ripristina file e cartelle, elimina una voce');
+
+  // un file spostato altrove usa ancora i dati del canale: svuotando non si perde
+  const nodo = index.get('/Imagens/a.jpg'); index.putFile('/copia.jpg', { size: nodo.size, parts: nodo.parts });
+  await req(port, 'DELETE', '/Imagens'); await ce.svuota();
+  assert.ok(tg.canais.has(canalFotos.id)); assert.strictEqual((await req(port, 'GET', '/copia.jpg')).body.toString(), 'AAAA'); assert.strictEqual(ce.info().file, 0);
+  // dopo 30 giorni si elimina tutto da solo, canale compreso
+  await req(port, 'DELETE', '/copia.jpg');
+  await ce.scaduti(Date.now() + 29 * 864e5); assert.ok(tg.canais.has(canalFotos.id)); assert.strictEqual(ce.info().file, 1);
+  await ce.scaduti(Date.now() + 31 * 864e5); assert.ok(!tg.canais.has(canalFotos.id)); assert.strictEqual(ce.info().file + ce.info().cartelle, 0);
+  console.log('OK: cestino: svuota e scadenza dopo 30 giorni, senza perdere file ancora in uso');
+
+  // cartelle tolte dalle versioni precedenti: entrano nel cestino con i file del canale
+  const vecchio = tg.novoCanal('Vecchia'); tg.postar(vecchio, 'uno.txt', Buffer.from('1')); await pa.detectar(); await pa.importar();
+  Object.assign(pa.entrada('/Vecchia'), { off: true }); index.remove('/Vecchia');
+  await ce.adotta(); assert.deepStrictEqual(voci('/Vecchia'), ['uno.txt']); await ce.adotta(); assert.strictEqual(ce.info().file, 1);
+  ce.ripristina([{ p: '/Vecchia' }]); await pa.importar(); assert.strictEqual((await req(port, 'GET', '/Vecchia/uno.txt')).body.toString(), '1'); assert.strictEqual(index.list('/Vecchia').length, 1);
+  await req(port, 'DELETE', '/Vecchia'); await ce.svuota(); assert.ok(!tg.canais.has(vecchio.id)); await pa.detectar();
+  console.log('OK: cestino: adotta le cartelle eliminate con le versioni precedenti');
 
   // 8) canal apagado no Telegram -> pasta sai da unidade
   tg.canais.delete(cel.id);

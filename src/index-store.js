@@ -221,8 +221,16 @@ class IndexStore {
   }
 
   /** Mensagens ainda usadas por algum arquivo (cópias compartilham mensagens). Conjunto de tagParte. */
+  /** File di una cartella (anche nelle sottocartelle), o il file stesso. */
+  fileSotto(p) {
+    const out = [], walk = (k) => { const n = this.nodes.get(k); if (!n) return; if (n.type === 'file') out.push(n); else for (const c of this.children.get(k) || []) walk(c); };
+    walk(keyOf(p));
+    return out;
+  }
+
   usedTags() {
     const s = new Set();
+    for (const x of Object.values(this.meta.cestino || {})) for (const pt of x.parts || []) s.add(tagParte(pt)); // ciò che è nel cestino serve ancora
     for (const n of this.nodes.values()) if (n.type === 'file') for (const pt of n.parts || []) s.add(tagParte(pt));
     return s;
   }

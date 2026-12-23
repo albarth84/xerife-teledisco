@@ -9,7 +9,8 @@
 ## Cosa fa
 - **Unità senza limiti di spazio**: copi, apri e cancelli i file come su un disco normale. Si scaricano solo quando li apri.
 - **Più computer**: con lo stesso account vedi gli stessi file ovunque, in pochi secondi.
-- **Cartelle = canali privati**: ogni cartella diventa un canale privato e viceversa, anche dal telefono. Se elimini la cartella, dopo 10 minuti si elimina anche il canale con tutto il contenuto.
+- **Cartelle = canali privati**: ogni cartella diventa un canale privato e viceversa, anche dal telefono.
+- **Cestino**: ciò che elimini resta recuperabile dall'app per 30 giorni, poi viene cancellato anche da Telegram.
 - **File delle chat**: porta nell'unità i file che hai già su Telegram, senza ricaricarli.
 - **Cifratura facoltativa** (AES-256): nemmeno Telegram può aprire i file. Se perdi la password non si recuperano.
 - **Backup del computer**: cifrato, invia solo ciò che cambia e conserva le versioni precedenti. Puoi recuperare un singolo file di una certa data.

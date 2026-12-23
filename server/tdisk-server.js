@@ -68,7 +68,8 @@ async function servico() {
   });
   engine.nomePadrao = 'T-Disk Server';
   config.acessos = config.acessos || [];
-  engine.opcoesServidor = { acessos: config.acessos, host: ENDERECO, port: PORTA, socket: process.env.TDISK_SOCKET, token: config.servidorToken };
+  // i backup che Proxmox elimina per la conservazione non passano dal cestino
+  engine.opcoesServidor = { semCestino: (p) => /^\/Proxmox\/dump\/./.test(p), acessos: config.acessos, host: ENDERECO, port: PORTA, socket: process.env.TDISK_SOCKET, token: config.servidorToken };
   engine.log(`T-Disk Server ${VERSAO} (${DADOS})`);
 
   const agentes = new Agentes({ config, salvarConfig: () => salvarConfig(config), log: engine.log, avisar: (txt) => engine.tg.client.sendMessage('me', { message: txt }) }); // Mensagens Salvas da própria conta

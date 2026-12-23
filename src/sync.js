@@ -128,6 +128,10 @@ function mesclarMeta(base, local, remoto) {
   const ids = new Set([...Object.values(local?.pastas || {}), ...Object.values(remoto?.pastas || {})].filter((e) => e && e.ref).map((e) => String(e.ref.id)));
   out.pastas = {};
   for (const id of ids) { const e = porCanal.get(id); out.pastas[keyOf(e.path)] = e; }
+  // cestino: ciò che uno dei due ha tolto (ripristinato o eliminato) non torna
+  const tb = base?.cestino || {}, tl = local?.cestino || {}, tr = remoto?.cestino || {};
+  out.cestino = {};
+  for (const k of new Set([...Object.keys(tl), ...Object.keys(tr)])) if ((k in tl && k in tr) || !(k in tb)) out.cestino[k] = tl[k] || tr[k];
   return out;
 }
 
@@ -148,7 +152,7 @@ function mesclarIndices(base, local, remoto) {
   const meta = mesclarMeta(base?.meta, local?.meta, remoto?.meta);
   const nodes = [...out.values()];
   let igual = nodes.length === R.size && nodes.every((n) => assinatura(R.get(keyOf(n.path))) === assinatura(n));
-  if (igual) igual = canonico(meta.sync?.chats || {}) === canonico(remoto?.meta?.sync?.chats || {}) && canonico(meta.pastas || {}) === canonico(remoto?.meta?.pastas || {}) && canonico(meta.cifra || null) === canonico(remoto?.meta?.cifra || null);
+  if (igual) igual = canonico(meta.sync?.chats || {}) === canonico(remoto?.meta?.sync?.chats || {}) && canonico(meta.cestino || {}) === canonico(remoto?.meta?.cestino || {}) && canonico(meta.pastas || {}) === canonico(remoto?.meta?.pastas || {}) && canonico(meta.cifra || null) === canonico(remoto?.meta?.cifra || null);
   return {
     json: { app: 'xerife-teledisco', version: 1, rev: Math.max(local?.rev || 0, remoto?.rev || 0) + (igual ? 0 : 1), nodes, meta },
     igualAoRemoto: igual,

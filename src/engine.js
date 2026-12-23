@@ -10,6 +10,7 @@ const { Mounter, winfspInstalled, fuseInstalled, freeLetters, limparCacheAntigo 
 const { lerChaveEmbutida } = require('./chave-api');
 const QRCode = require('qrcode');
 const { importarConversas, mesclarIndices } = require('./sync');
+const { Cestino } = require('./cestino');
 const { Pastas } = require('./pastas');
 const { Miniaturas } = require('./miniaturas');
 const cifra = require('./cifra');
@@ -70,6 +71,7 @@ class Engine {
     this._backingUp = false;
     this.index.onChange = () => { this._scheduleBackup(); this._emit(); };
     this.pastas = new Pastas(this);
+    this.cestino = new Cestino(this);
   }
 
   /** Onde ficam os caches (padrão: pasta de dados; a pessoa pode escolher outro disco em Opções). */
@@ -106,6 +108,7 @@ class Engine {
       nomeFinder: MAC && fuseInstalled() ? require('./mount-mac').nomeServer() : null, // falso = la barra laterale mostra "fuse-t"
       rclone: this.mounter.hasRclone(),
       stats: s,
+      cestino: this.cestino.info(),
       activity: this._atividadeVisivel(),
       log: this.logLines.slice(-80),
       dataDir: this.dataDir,
@@ -550,25 +553,21 @@ class Engine {
       }
       await this.pastas.processarPendentes();
       await this.pastas.detectar();
-      await this.pastas.eliminaScaduti();
+      await this.cestino.adotta();
+      await this.cestino.scaduti();
       await this.pastas.importar();
       if (completo) await this.pastas.verificarApagados();
       this._emit();
     });
   }
 
-  reativarPasta(chave) {
-    const e = this.pastas.reativar(chave);
-    this.log(t('Cartella {a} di nuovo nell\'unità (canale "{b}").', { a: e.path, b: e.title }));
-    this.cicloPastas(false).catch(() => {});
-    return this._syncInfo();
-  }
+  // ---------- cestino ----------
+  cestinoRipristina(scelte) { return this._serial(async () => { const n = this.cestino.ripristina(scelte); this._emit(); this.cicloPastas(false).catch(() => {}); return n; }); }
+  cestinoElimina(scelte) { return this._serial(async () => { const n = await this.cestino.elimina(scelte); this._emit(); return n; }); }
+  cestinoSvuota() { return this._serial(async () => { const n = await this.cestino.svuota(); this._emit(); return n; }); }
 
   /** Apaga do Telegram as mensagens que nenhum arquivo usa mais (só nos canais do T-Disk). */
   async apagarOrfas(partes) { if (this.server && partes && partes.length) await this.server._deleteOrphans(partes); }
-
-  /** Elimina subito da Telegram il canale di una cartella già tolta. */
-  async eliminaCanale(chiave) { await this.pastas.eliminaCanale(chiave); this._emit(); }
 
   _pararTimers() {
     this._parando = true;
@@ -581,10 +580,12 @@ class Engine {
     // T-Disk Server: porta, endereço e token fixos (os scripts do Proxmox/Immich usam sempre os mesmos)
     const o = this.opcoesServidor || {};
     this.token = o.token || crypto.randomBytes(24).toString('hex');
+    // il backup di questo computer elimina da sé i suoi blocchi vecchi: con questo token non passano dal cestino
+    this.tokenBackup = crypto.randomBytes(24).toString('hex');
     const pa = this.pastas;
     this.server = new DriveServer({
-      index: this.index, storage: this.tg, token: this.token, acessos: o.acessos, log: this.log, onActivity: () => this._emit(),
-      ganchos: { chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
+      index: this.index, storage: this.tg, token: this.token, tokenBackup: this.tokenBackup, acessos: o.acessos, log: this.log, onActivity: () => this._emit(),
+      ganchos: { cestino: (nodi) => this.cestino.aggiungi(nodi), semCestino: o.semCestino, chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
     });
     await this.server.listen(o.port || 0, o.host);
     if (o.socket) await this.server.listenSocket(o.socket);

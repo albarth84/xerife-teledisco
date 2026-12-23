@@ -88,6 +88,12 @@ const tg = {
   assert.strictEqual(r2.igualAoRemoto, true);
   console.log('OK: mesclagem entre computadores');
 
+  // cestino: ripristinato su un computer non torna dall'altro; eliminati da entrambi si sommano
+  const v = (q) => ({ p: '/x', s: 1, parts: [], q }), con = (cestino) => ({ rev: 1, nodes: [], meta: { cestino } });
+  const mc = mesclarIndices(con({ a: v(1), b: v(2) }), con({ b: v(2), c: v(3) }), con({ a: v(1), b: v(2), d: v(4) }));
+  assert.deepStrictEqual(Object.keys(mc.json.meta.cestino).sort(), ['b', 'c', 'd']); assert.strictEqual(mc.igualAoRemoto, false);
+  console.log('OK: cestino condiviso tra i computer');
+
   // os dois computadores precisam chegar ao mesmo índice, senão reenviam um para o outro sem parar:
   // chats com o mesmo "at" e "sinc" diferente, pastas em outra ordem, arquivo mudado nos dois com o mesmo mtime
   const canal = (id, p) => ({ ref: { id, hash: '1' }, path: p, at: 5, lastId: 1 });

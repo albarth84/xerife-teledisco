@@ -1,10 +1,10 @@
 import SwiftUI
 
 enum Tela: String, CaseIterable, Identifiable {
-    case unidade, backup, sync, opcoes, registro
+    case unidade, backup, sync, cestino, opcoes, registro
     var id: String { rawValue }
-    var simbolo: String { ["unidade": "externaldrive.badge.icloud", "backup": "clock.arrow.circlepath", "sync": "arrow.triangle.2.circlepath", "opcoes": "gearshape", "registro": "doc.plaintext"][rawValue]! }
-    @MainActor var nome: String { ["unidade": t("Unità"), "backup": "Backup", "sync": t("Sincronizza"), "opcoes": t("Impostazioni"), "registro": t("Registro")][rawValue]! }
+    var simbolo: String { ["unidade": "externaldrive.badge.icloud", "backup": "clock.arrow.circlepath", "sync": "arrow.triangle.2.circlepath", "cestino": "trash", "opcoes": "gearshape", "registro": "doc.plaintext"][rawValue]! }
+    @MainActor var nome: String { ["unidade": t("Unità"), "backup": "Backup", "sync": t("Sincronizza"), "cestino": t("Cestino"), "opcoes": t("Impostazioni"), "registro": t("Registro")][rawValue]! }
 }
 
 struct Raiz: View {
@@ -18,7 +18,7 @@ struct Raiz: View {
             else if !m.conectado { Login() }
             else {
                 NavigationSplitView {
-                    List(Tela.allCases, selection: $tela) { Label($0.nome, systemImage: $0.simbolo).tag($0) }
+                    List(Tela.allCases, selection: $tela) { x in Label(x.nome, systemImage: x.simbolo).badge(x == .cestino ? m.e["cestino"]["file"].i : 0).tag(x) }
                         .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
                         .safeAreaInset(edge: .bottom) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -32,6 +32,7 @@ struct Raiz: View {
                     case .unidade: TelaUnidade()
                     case .backup: TelaBackup()
                     case .sync: TelaSync()
+                    case .cestino: TelaCestino()
                     case .opcoes: TelaOpcoes()
                     case .registro: TelaRegistro()
                     }
@@ -191,7 +192,6 @@ struct TelaSync: View {
     struct Conversa: Identifiable { let id: String; let bruto: [String: Any]; let j: J; var on: Bool }
     @State private var conversas: [Conversa]?
     @State private var filtro = ""
-    @State private var eliminare: String?; @State private var nomeEliminare = ""
     @State private var auto = true; @State private var modo = "intervalo"; @State private var cada = 15; @State private var hora = Date()
     var body: some View {
         let s = m.e["sync"]
@@ -231,15 +231,11 @@ struct TelaSync: View {
                 } else { HStack { ProgressView().controlSize(.small); Text(t("Caricamento delle tue chat...")) } }
             }
             Section(t("Cartelle = canali privati")) {
-                Dica(t("Eliminando una cartella principale si elimina anche il suo canale su Telegram, con tutto il contenuto, dopo 10 minuti. Fino ad allora puoi annullare qui."))
+                Dica(t("Se elimini una cartella va nel cestino con i suoi file: dopo 30 giorni, o quando lo svuoti, si elimina anche il canale su Telegram."))
                 ForEach(Array(s["pastas"].lista.enumerated()), id: \.offset) { _, p in
                     HStack {
                         Label(String(p["path"].s.dropFirst()), systemImage: "folder"); Spacer()
-                        Text(p["eliminaAlle"].tem ? t("verrà eliminata da Telegram: {q}", ["q": m.quando(p["eliminaAlle"].data)]) : p["off"].b ? t("fuori dall'unità") : t("{n} file · sincronizzata", ["n": p["arquivos"].i])).font(.caption).foregroundStyle(p["eliminaAlle"].tem ? Color.orange : Color.secondary)
-                        if p["off"].b {
-                            Acao(p["eliminaAlle"].tem ? t("Annulla eliminazione") : t("Riporta nell'unità")) { await m.fazer("reativarPasta", p["chave"].s, ok: t("Cartella di nuovo nell'unità. I file compariranno a poco a poco.")) }
-                            Button(t("Elimina ora"), role: .destructive) { eliminare = p["chave"].s; nomeEliminare = p["title"].s }
-                        }
+                        Text(t("{n} file · sincronizzata", ["n": p["arquivos"].i])).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -247,7 +243,6 @@ struct TelaSync: View {
                 Acao(t("Cerca modifiche ora")) { if let r = await m.fazer("buscarMudancas") { m.avisar(r.b ? t("Modifiche dell'altro computer applicate.") : t("È già tutto aggiornato.")) } }
             }
         }.formStyle(.grouped)
-        .confirmationDialog(t("Eliminare per sempre da Telegram il canale \"{c}\" e tutto il suo contenuto?", ["c": nomeEliminare]), isPresented: Binding(get: { eliminare != nil }, set: { if !$0 { eliminare = nil } })) { Button(t("Elimina ora"), role: .destructive) { if let k = eliminare { Task { await m.fazer("eliminaCanale", k) } } } }
         .task {
             auto = s["auto"].b; modo = s["modo"].s; cada = s["intervaloMin"].i
             let p = s["horario"].s.split(separator: ":").compactMap { Int($0) }

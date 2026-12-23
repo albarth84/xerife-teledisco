@@ -61,8 +61,8 @@ class Pastas {
     const pr = (async () => {
       const antiga = this.mapa()[k];
       if (antiga && antiga.off) { // a pasta voltou: reaproveita o canal antigo
-        delete antiga.eliminaAlle;
-        antiga.off = false; antiga.at = Date.now(); antiga.lastId = 0;
+        delete antiga.nelCestino;
+        antiga.off = false; antiga.at = Date.now(); // i file eliminati prima restano nel cestino
         this.index.changed();
         this.log(t('Cartella "{a}" ricollegata al canale "{b}".', { a: baseOf(top), b: antiga.title }));
         return antiga;
@@ -105,34 +105,10 @@ class Pastas {
     const top = this.topo(p);
     const e = this.entrada(top);
     if (!e || norm(p) !== top || e.off) return false;
-    // il canale si elimina più tardi: su Telegram non c'è un cestino, così un errore si può annullare
-    e.off = true; e.at = Date.now(); e.eliminaAlle = Date.now() + ATTESA_ELIMINA;
+    e.off = true; e.at = e.nelCestino = Date.now(); // il canale resta finché la cartella è nel cestino
     this.index.changed();
-    this.log(t('Cartella "{a}" eliminata. Tra {n} minuti viene eliminato anche il canale "{b}" su Telegram, con tutto il contenuto (puoi annullare dalla scheda Sincronizza).', { a: baseOf(top), b: e.title, n: ATTESA_ELIMINA / 60000 }));
+    this.log(t('Cartella "{a}" spostata nel cestino di T-Disk.', { a: baseOf(top) }));
     return true;
-  }
-
-  /** Elimina subito il canale di una cartella già tolta dall'unità. */
-  async eliminaCanale(chave) {
-    const e = this.mapa()[chave];
-    if (!e || !e.off || e.apagado) throw new Error(t('Cartella non trovata.'));
-    // un file spostato altrove può avere ancora i dati in questo canale: eliminarlo lo perderebbe
-    const id = String(e.ref.id);
-    for (const n of this.index.nodes.values()) if ((n.parts || []).some((x) => x.chat && String(x.chat.id) === id)) throw new Error(t('Il canale "{c}" contiene ancora i dati di "{f}": non lo elimino.', { c: e.title, f: n.path }));
-    try { await this.tg.eliminaCanale(e.ref); } catch (x) { if (!/CHANNEL_(INVALID|PRIVATE)/.test(x.errorMessage || x.message)) throw x; } // già eliminato da un altro computer
-    delete e.eliminaAlle; e.apagado = true; e.at = Date.now();
-    this.index.changed();
-    this.log(t('Canale "{c}" eliminato da Telegram.', { c: e.title }));
-  }
-  /** Canali delle cartelle eliminate da più di 10 minuti. */
-  async eliminaScaduti(adesso = Date.now()) {
-    for (const [k, e] of Object.entries(this.mapa())) {
-      if (!e.off || e.apagado || !e.eliminaAlle || e.eliminaAlle > adesso) continue;
-      try { await this.eliminaCanale(k); } catch (x) {
-        e.eliminaAlle = adesso + 60 * 60000; // riprova più tardi
-        this.log(t('Impossibile eliminare il canale "{c}": {e}', { c: e.title, e: x.errorMessage || x.message }));
-      }
-    }
   }
 
   _agendar() {
@@ -232,6 +208,7 @@ class Pastas {
       if (e.off || vistos.has(String(e.ref.id))) continue;
       if (await this.tg.canalExiste(e.ref)) continue;
       e.off = true; e.apagado = true; e.at = Date.now();
+      if (this.e.cestino) this.e.cestino.canaleSparito(e.ref.id);
       if (this.index.get(e.path)) this.index.remove(e.path);
       this.index.changed();
       this.log(t('Il canale "{a}" è stato eliminato su Telegram: la cartella {b} è stata tolta dall\'unità.', { a: e.title, b: e.path }));
@@ -242,6 +219,7 @@ class Pastas {
   async importar() {
     const conhecidas = new Set();
     for (const n of this.index.nodes.values()) if (n.type === 'file') for (const pt of n.parts || []) conhecidas.add(tag(pt));
+    for (const x of Object.values(this.index.meta.cestino || {})) for (const pt of x.parts || []) conhecidas.add(tag(pt));
     let total = 0;
     for (const e of Object.values(this.mapa())) {
       if (e.off) continue;
@@ -311,29 +289,14 @@ class Pastas {
   }
 
   /** Traz de volta uma pasta que foi tirada da unidade. */
-  reativar(chave) {
-    const e = this.mapa()[chave];
-    if (!e) throw new Error(t('Cartella non trovata.'));
-    if (e.apagado) throw new Error(t('Questo canale è stato eliminato su Telegram.'));
-    let p = e.path;
-    if (this.index.get(p) && this.entrada(p) !== e) throw new Error(t('Esiste già un\'altra cartella {a}. Rinominala prima.', { a: p }));
-    delete e.eliminaAlle;
-    e.off = false; e.lastId = 0; e.at = Date.now();
-    this.index.mkdirp(p, true);
-    this.index.changed();
-    return e;
-  }
 
   lista() {
     return Object.entries(this.mapa()).map(([k, e]) => {
       let arquivos = 0;
       if (!e.off) for (const n of this.index.nodes.values()) if (n.type === 'file' && keyOf(n.path).startsWith(k + '/')) arquivos++;
-      return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, eliminaAlle: e.eliminaAlle || null, arquivos };
-    }).filter((x) => !x.apagado).sort((a, b) => a.path.localeCompare(b.path, 'it'));
+      return { chave: k, path: e.path, title: e.title, off: !!e.off, apagado: !!e.apagado, arquivos };
+    }).filter((x) => !x.apagado && !x.off).sort((a, b) => a.path.localeCompare(b.path, 'it'));
   }
 }
-
-/** Tempo per annullare l'eliminazione di una cartella. */
-const ATTESA_ELIMINA = 10 * 60 * 1000;
 
 module.exports = { Pastas, tag };

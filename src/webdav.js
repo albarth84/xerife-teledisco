@@ -36,11 +36,12 @@ class DriveServer {
    * @param {string} [o.tmpDir] (não usado: o envio é direto, sem arquivo temporário)
    * @param {string} [o.token]  token Bearer exigido (rclone envia)
    */
-  constructor({ index, storage, tmpDir, token, acessos, log, onActivity, ganchos }) {
+  constructor({ index, storage, tmpDir, token, tokenBackup, acessos, log, onActivity, ganchos }) {
     this.index = index;
     this.ganchos = ganchos || {}; // canalPara, aoCriarPasta, aoMover, antesDeApagar (pastas = canais)
     this.storage = storage;
     this.token = token || null;
+    this.tokenBackup = tokenBackup || null; // backup di questo computer: solo /Backup, senza cestino
     this.acessos = acessos || []; // T-Disk Server: outros computadores da rede, cada um só na sua pasta
     this.log = log || (() => {});
     this.onActivity = onActivity || (() => {});
@@ -115,8 +116,11 @@ class DriveServer {
     if (!dado) return null;
     const igual = (t) => { const x = Buffer.from(dado), y = Buffer.from(t); return x.length === y.length && crypto.timingSafeEqual(x, y); };
     const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, ''); // vazio = socket Unix
-    if ((!ip || ip === '127.0.0.1' || ip === '::1') && igual(this.token)) return { raiz: '/' };
-    return this.acessos.find((a) => a.ip === ip && igual(a.token)) || null;
+    const locale = !ip || ip === '127.0.0.1' || ip === '::1';
+    if (locale && igual(this.token)) return { raiz: '/' };
+    if (locale && this.tokenBackup && igual(this.tokenBackup)) return { raiz: '/Backup', diretto: true };
+    const a = this.acessos.find((x) => x.ip === ip && igual(x.token));
+    return a ? { diretto: true, ...a } : null; // gli altri computer ci tengono solo backup
   }
   _dentro({ raiz }, p) { return raiz === '/' || p !== null && (p.toLowerCase() + '/').startsWith(raiz.toLowerCase() + '/'); }
   _destino(req) { try { return norm(decodeURIComponent(new URL(req.headers.destination, 'http://x').pathname)); } catch { return null; } }
@@ -134,6 +138,7 @@ class DriveServer {
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="T-Disk"' });
       return res.end();
     }
+    req.acesso = acesso;
     const p = this._pathOf(req);
     if (!this._dentro(acesso, p) || (req.headers.destination && !this._dentro(acesso, this._destino(req)))) { res.writeHead(403); return res.end(); }
     res.setHeader('DAV', '1,2');
@@ -418,10 +423,14 @@ class DriveServer {
   }
 
   async _delete(req, res, p) {
-    const manter = this.ganchos.antesDeApagar ? this.ganchos.antesDeApagar(p) : false;
-    const removed = this.index.remove(p);
+    // nel cestino, tranne ciò che eliminano da soli i backup (restic, Proxmox)
+    const g = this.ganchos, cestino = g.cestino && !(req.acesso && req.acesso.diretto) && !(g.semCestino && g.semCestino(p));
+    const nodi = cestino ? this.index.fileSotto(p) : [];
+    const manter = g.antesDeApagar ? g.antesDeApagar(p) : false;
+    let removed = this.index.remove(p);
+    if (cestino) removed = g.cestino(nodi);
     this.log(tr('Eliminato dall\'unità:'), p);
-    if (!manter) await this._deleteOrphans(removed);
+    if (cestino || !manter) await this._deleteOrphans(removed);
     res.writeHead(204);
     res.end();
   }

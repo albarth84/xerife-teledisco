@@ -20,7 +20,7 @@ function Foto($nome, $attesa = 9) {
 Foto 'accesso' 15 # motore vero: deve arrivare al QR di Telegram
 Get-Content dati-prova/registro.log -Tail 4
 $env:TDISK_MOTOR = "$PWD/test/motore-finto.js"
-foreach ($t in 'unidade', 'backup', 'sync', 'opcoes', 'registro') { $env:TDISK_TELA = $t; Foto $t }
+foreach ($t in 'unidade', 'backup', 'sync', 'cestino', 'opcoes', 'registro') { $env:TDISK_TELA = $t; Foto $t }
 $u = Start-Process "$env:LOCALAPPDATA/Programs/T-Disk/Disinstalla.exe" -ArgumentList '/S' -PassThru; Start-Sleep 15
 if (Test-Path $app) { throw 'la disinstallazione ha lasciato l''app' }
 'TUTTO OK'

@@ -26,9 +26,10 @@ VIAddVersionKey "LegalCopyright" "T-Disk"
 !macro Chiudi un
 Function ${un}ChiudiApp
   ; il motore smonta l'unità quando l'app si chiude: gli lascia qualche secondo
-  nsExec::Exec 'taskkill /IM T-Disk.exe'
-  Sleep 1500
-  nsExec::Exec 'taskkill /F /IM T-Disk.exe'
+  ; (l'installer ha lo stesso nome dell'app: esclude se stesso)
+  System::Call 'kernel32::GetCurrentProcessId() i .r9'
+  nsExec::Exec 'taskkill /F /IM T-Disk.exe /FI "PID ne $9"'
+  Pop $8
   Sleep 4000
 FunctionEnd
 !macroend

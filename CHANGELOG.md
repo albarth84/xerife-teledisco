@@ -5,7 +5,7 @@
 - **App nativa per Windows** (C#), senza Electron, con installer e versione portatile.
 - Mac: nella barra laterale del Finder l'unità può comparire come **T-Disk** invece di "fuse-t".
 - Backup: non si può più scegliere l'intero disco, che su Mac salvava il sistema ma non i documenti.
-- **Eliminare una cartella elimina anche il suo canale su Telegram**, con tutto il contenuto, dopo 10 minuti. Fino ad allora si può annullare dalla scheda Sincronizza.
+- **Cestino**: ciò che elimini dall'unità resta nell'app per 30 giorni. Si può sfogliare, ripristinare (anche un solo file) o svuotare; dopo 30 giorni si cancella da solo. La cancellazione definitiva vale anche per Telegram, canali compresi.
 - **Italiano come lingua principale.** Il portoghese non c'è più; resta l'inglese come seconda lingua.
 - Le cartelle dei file sincronizzati dalle chat hanno nomi italiani: Foto, Video, Musica, Documenti, Programmi, Archivi, Altro.
 

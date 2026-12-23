@@ -47,7 +47,7 @@ public sealed class Finestra : Window {
     public Finestra(bool nascosta) {
         Title = "T-Disk"; Width = 1000; Height = 720; MinWidth = 760; MinHeight = 540; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/icon.ico"));
-        pagine = [("unidade", "Unità", "\uEDA2", () => new PaginaUnita()), ("backup", "Backup", "\uE81C", () => new PaginaBackup()), ("sync", "Sincronizza", "\uE895", () => new PaginaSync()), ("opcoes", "Impostazioni", "\uE713", () => new PaginaOpzioni()), ("registro", "Registro", "\uE9F9", () => new PaginaRegistro())];
+        pagine = [("unidade", "Unità", "\uEDA2", () => new PaginaUnita()), ("backup", "Backup", "\uE81C", () => new PaginaBackup()), ("sync", "Sincronizza", "\uE895", () => new PaginaSync()), ("cestino", "Cestino", "\uE74D", () => new PaginaCestino()), ("opcoes", "Impostazioni", "\uE713", () => new PaginaOpzioni()), ("registro", "Registro", "\uE9F9", () => new PaginaRegistro())];
         Content = radice;
         menu.SelectionChanged += (_, _) => { if (menu.SelectedIndex >= 0 && dentro) Vai(menu.SelectedIndex); };
         M.Cambiato += Aggiorna; M.LinguaCambiata += () => { dentro = false; pagina = null; if (M.Stato != null) Aggiorna(); Vassoio(); };

@@ -73,7 +73,7 @@ public sealed class PaginaSync : Pagina {
             U.Scheda(null, U.Dica(T("Porta nell'unità i file che hai già su Telegram, organizzati in cartelle. Niente viene inviato di nuovo né occupa spazio in più.")), stato, U.Azione(T("Sincronizza ora"), async () => { if (await Salva()) await M.Fai("sincronizar"); }, true)),
             U.Scheda(T("Pianificazione"), auto, U.Voce(T("Quando"), modo), vi, vo, U.Azione(T("Salva pianificazione"), () => M.Fai("salvarSync", T("Pianificazione salvata."), new JsonObject { ["conversas"] = new JsonArray(), ["auto"] = auto.IsChecked, ["modo"] = modo.SelectedValue as string, ["intervaloMin"] = cada.SelectedValue as int?, ["horario"] = ora.SelectedValue as string }))),
             U.Scheda(T("Chat da sincronizzare"), cerca, conv, U.Azione(T("Salva scelta"), async () => { if (await Salva()) M.Mostra(T("Scelta salvata.")); })),
-            U.Scheda(T("Cartelle = canali privati"), U.Dica(T("Eliminando una cartella principale si elimina anche il suo canale su Telegram, con tutto il contenuto, dopo 10 minuti. Fino ad allora puoi annullare qui.")), cart),
+            U.Scheda(T("Cartelle = canali privati"), U.Dica(T("Se elimini una cartella va nel cestino con i suoi file: dopo 30 giorni, o quando lo svuoti, si elimina anche il canale su Telegram.")), cart),
             U.Scheda(T("Altri computer"), U.Azione(T("Cerca modifiche ora"), async () => { var r = await M.Fai("buscarMudancas"); if (r.Ok) M.Mostra(r.Dati.Vero() ? T("Modifiche dell'altro computer applicate.") : T("È già tutto uguale.")); })));
         conv.Children.Add(U.Dica(T("Caricamento delle tue chat..."))); _ = Carica();
     }
@@ -88,8 +88,7 @@ public sealed class PaginaSync : Pagina {
         stato.Text = s.B("rodando") ? (p != null ? T("Sincronizzazione di \"{c}\"... {v} verificati, {n} nuovi", ("c", p.S("conversa")), ("v", p.I("vistos")), ("n", p.I("novos"))) : T("Sincronizzazione in corso...")) : s.C("ultimo") ? T("Ultima sincronizzazione: {q} · {m} chat selezionate", ("q", M.Quando(s.Data("ultimo"))), ("m", s.I("marcadas"))) : "";
         var k = s.V("pastas")?.ToJsonString() ?? ""; if (k == cartelle) return; cartelle = k; cart.Children.Clear();
         foreach (var x in s.L("pastas")) {
-            var id = x.S("chave"); var r = U.Riga(U.Dica(x.C("eliminaAlle") ? T("verrà eliminata da Telegram: {q}", ("q", M.Quando(x.Data("eliminaAlle")))) : x.B("off") ? T("fuori dall'unità") : T("{n} file · sincronizzata", ("n", x.I("arquivos")))));
-            if (x.B("off")) { r.Children.Add(U.Azione(x.C("eliminaAlle") ? T("Annulla eliminazione") : T("Riporta nell'unità"), () => M.Fai("reativarPasta", null, id))); r.Children.Add(U.Azione(T("Elimina ora"), async () => { if (U.Conferma(T("Eliminare per sempre da Telegram il canale \"{c}\" e tutto il suo contenuto?", ("c", x.S("title"))))) await M.Fai("eliminaCanale", null, id); })); }
+            var r = U.Dica(T("{n} file · sincronizzata", ("n", x.I("arquivos"))));
             cart.Children.Add(U.Voce(x.S("path").TrimStart('/'), r));
         }
     }

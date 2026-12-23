@@ -27,7 +27,7 @@ class Restic {
       PATH: path.dirname(this.rclonePath) + path.delimiter + (process.env.PATH || ''), // o restic acha o rclone daqui
       RESTIC_REPOSITORY: 'rclone:tdisk:repo', RESTIC_PASSWORD: senha || this.senha(), RESTIC_CACHE_DIR: this.dirCache, RESTIC_PROGRESS_FPS: '1', GOGC: '30',
       RCLONE_CONFIG: WIN ? 'NUL' : '/dev/null', RCLONE_CONFIG_TDISK_TYPE: 'webdav', RCLONE_CONFIG_TDISK_VENDOR: 'rclone',
-      RCLONE_CONFIG_TDISK_URL: `http://127.0.0.1:${this.engine.server.port}${encodeURI(`/Backup/${this.nome()}`)}`, RCLONE_CONFIG_TDISK_BEARER_TOKEN: this.engine.token,
+      RCLONE_CONFIG_TDISK_URL: `http://127.0.0.1:${this.engine.server.port}${encodeURI(`/Backup/${this.nome()}`)}`, RCLONE_CONFIG_TDISK_BEARER_TOKEN: this.engine.tokenBackup || this.engine.token,
     };
   }
   _abrir(args, senha) {
