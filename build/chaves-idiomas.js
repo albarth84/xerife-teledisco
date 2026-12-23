@@ -19,12 +19,14 @@ for (const m of html.matchAll(/<(\w+)\b[^>]*\sdata-t(?=[\s>])[^>]*>/g)) {
 }
 for (const m of html.matchAll(/data-t-ph[^>]*placeholder="([^"]*)"/g)) chaves.add(m[1]);
 
-const js = ['main.js', 'renderer/app.js', ...fs.readdirSync(path.join(raiz, 'src')).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => 'src/' + f), 'server/tdisk-server.js', 'server/pagina.js', 'server/agentes.js', 'server/navegador.js', 'server/web/app.js'];
+const js = ['main.js', 'renderer/app.js', ...fs.readdirSync(path.join(raiz, 'src')).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => 'src/' + f), 'server/tdisk-server.js', 'server/pagina.js', 'server/agentes.js', 'server/navegador.js', 'server/web/app.js', 'nativo/nucleo.js'];
 for (const f of js) {
   const s = fs.readFileSync(path.join(raiz, f), 'utf8');
   for (const m of s.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1].replace(/\\'/g, "'"));
   for (const m of s.matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1].replace(/\\'/g, "'"));
 }
+// app nativo do Mac: t("...")
+for (const f of fs.readdirSync(path.join(raiz, 'nativo', 'mac', 'app'))) for (const m of fs.readFileSync(path.join(raiz, 'nativo', 'mac', 'app', f), 'utf8').matchAll(/\bt\("((?:[^"\\]|\\.)*)"/g)) chaves.add(JSON.parse(`"${m[1]}"`));
 // textos passados por variável: map de erros (main.js), rótulos e tipos de transferência
 const mapa = fs.readFileSync(path.join(raiz, 'main.js'), 'utf8').match(/const map = \{([\s\S]*?)\};/)[1];
 for (const m of mapa.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1]);
