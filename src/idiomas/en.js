@@ -622,8 +622,10 @@
     "e altri {n}": "and {n} more",
     "In coda: {n} file, {s}": "Queued: {n} file(s), {s}",
     "Questo computer: {n}": "This computer: {n}",
-    "Caricamento": "Upload",
     "Download": "Download",
+    "Questo server: {n}": "This server: {n}",
+    "Ripristinato nell'unità.": "Restored to the drive.",
+    "Upload": "Upload",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).en = d;

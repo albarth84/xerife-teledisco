@@ -153,6 +153,10 @@ class Pagina {
       'sfoglia-versioni': (o) => (navegador.aberto(sessao, o.nome) ? navegador.versoes(sessao, o.nome) : null),
       'sfoglia-elenco': (o) => navegador.listar(sessao, o.nome, o.id, o.pasta),
       'sfoglia-cerca': (o) => navegador.buscar(sessao, o.nome, o.id, o.testo),
+      'cestino-elenco': (o) => engine.cestino.lista(o.cartella || '/'),
+      'cestino-ripristina': (o) => engine.cestinoRipristina(o.scelte),
+      'cestino-elimina': (o) => engine.cestinoElimina(o.scelte),
+      'cestino-svuota': () => engine.cestinoSvuota(),
       'cifra-liga': (o) => engine.ligarCifra(String(o.senha || '')),
       'cifra-desliga': () => engine.desligarCifra(),
       dispositivo: (o) => engine.setNomeDispositivo(o.nome),
@@ -172,7 +176,7 @@ class Pagina {
     const s = engine.state();
     return {
       versao: this.versao, idioma: i18n.idioma(), idiomas: i18n.IDIOMAS, status: s.status, semRede: s.semRede, utente: s.user && { nome: s.user.name, username: s.user.username }, qr: s.qr && s.qr.dataUrl,
-      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.agentes.estado(), sfogliabili: this.navegador.nomes(),
+      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, trasferimenti: s.trasferimenti, cestino: s.cestino, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.agentes.estado(), sfogliabili: this.navegador.nomes(),
     };
   }
 

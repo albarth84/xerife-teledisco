@@ -5,6 +5,7 @@
 - **App nativa per Windows** (C#), senza Electron, con installer e versione portatile.
 - Mac: nella barra laterale del Finder l'unità può comparire come **T-Disk** invece di "fuse-t".
 - **Trasferimenti di tutti i computer**: si vede cosa sta caricando ognuno, a che velocità e cosa ha in coda.
+- T-Disk Server: anche nella pagina web ci sono i trasferimenti di tutti i computer e il cestino.
 - Ripristino dal backup: si sceglie tra **posizione originale** e un'altra cartella. Se il file esiste già si può sostituire o tenere entrambi.
 - Windows: nei backup non compaiono più i finti Immagini, Musica e Video dentro Documenti.
 - Backup: non si può più scegliere l'intero disco, che su Mac salvava il sistema ma non i documenti.

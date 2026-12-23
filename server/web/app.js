@@ -108,15 +108,8 @@ function desenhar(s) {
   $('nBytes').textContent = fmt(s.byte);
   $('nCifra').textContent = s.cifra.ligado ? t('attiva') : t('disattivata');
 
-  $('atividade').replaceChildren(...(s.atividade.length ? s.atividade.map((a) => {
-    const d = el('div', 'item');
-    const seg = (Date.now() - a.started) / 1000, vel = seg > 3 ? a.done / seg : 0;
-    const falta = vel && a.total ? (a.total - a.done) / vel : 0;
-    d.append(el('span', 'tipo', t(a.type)), el('span', 'nome', a.name), el('span', '', `${fmt(a.done)}${a.total ? ' / ' + fmt(a.total) : ''}${vel ? ` · ${fmt(vel)}/s` : ''}${falta > 60 ? ` · ${duracao(falta)}` : ''}`));
-    const b = el('div', 'barra'), i = el('i'); i.style.width = `${a.total ? Math.min(100, a.done / a.total * 100) : 0}%`; b.append(i); d.append(b);
-    return d;
-  }) : [el('p', 'vazio', t('Nessun trasferimento in corso.'))]));
-
+  desenharTrasferimenti(s.trasferimenti);
+  desenharCestino(s.cestino);
   desenharBackups(s.backups);
   desenharComputadores(s.computadores);
   desenharSfoglia(s.sfogliabili);
@@ -171,6 +164,53 @@ function criarCartao(c) {
   f.onsubmit = (ev) => { ev.preventDefault(); mandar(ev.submitter, 'backup-opzioni', { nome: c.nome, attivo: f.elements.attivo.checked, giorni: [...x.querySelectorAll('.c-dias input:checked')].map((i) => Number(i.value)), ora: Number(f.elements.ora.value), tieni: ['g', 's', 'm'].map((k) => Number(f.elements[k].value)) }, t('Programmazione salvata.')); };
   return x;
 }
+
+// ---------- trasferimenti di tutti i computer ----------
+const codeAperte = new Set(); // elenchi "in coda" aperti: restano aperti quando la pagina si aggiorna
+function desenharTrasferimenti(tr) {
+  $('trasferimenti').replaceChildren(...[tr.qui, ...tr.altri].map((c, i) => {
+    const d = el('div', 'cartao'); d.append(el('h2', '', i ? c.nome : t('Questo server: {n}', { n: c.nome })));
+    if (!c.corso.length && !c.codaN) d.append(el('p', 'vazio', t('Nessun trasferimento in corso.')));
+    for (const a of c.corso) {
+      const x = el('div', 'item'), giu = a.tipo === 'baixando', seg = (Date.now() - a.da) / 1000, vel = seg > 3 ? a.fatto / seg : 0, falta = vel && a.totale ? (a.totale - a.fatto) / vel : 0;
+      x.append(el('span', 'tipo' + (giu ? ' giu' : ''), giu ? '↓ Download' : '↑ Upload'), el('span', 'nome', a.nome), el('span', '', `${fmt(a.fatto)}${a.totale ? ' / ' + fmt(a.totale) : ''}${vel ? ` · ${fmt(vel)}/s` : ''}${falta > 60 ? ` · ${duracao(falta)}` : ''}`));
+      const b = el('div', 'barra'), r = el('i'); if (a.totale) r.style.width = `${Math.min(100, a.fatto / a.totale * 100)}%`; else r.className = 'anda'; b.append(r); x.append(b); d.append(x);
+    }
+    if (c.codaN) {
+      const x = el('details'); x.open = codeAperte.has(c.nome); x.ontoggle = () => (x.open ? codeAperte.add(c.nome) : codeAperte.delete(c.nome));
+      x.append(el('summary', '', t('In coda: {n} file, {s}', { n: c.codaN.toLocaleString(t.locale()), s: fmt(c.codaByte) })), ...c.coda.map((f) => { const l = el('div', 'bk'); l.append(el('span', '', f.nome), el('span', '', fmt(f.s))); return l; }));
+      if (c.codaN > c.coda.length) x.append(el('p', 'dica', t('e altri {n}', { n: (c.codaN - c.coda.length).toLocaleString(t.locale()) })));
+      d.append(x);
+    }
+    return d;
+  }));
+}
+
+// ---------- cestino ----------
+let cesDir = '/', cesChiave = '';
+function desenharCestino(c) {
+  $('cesN').textContent = c.file ? c.file.toLocaleString(t.locale()) : ''; $('btCesSvuota').disabled = !(c.file + c.cartelle);
+  const k = `${c.file}-${c.cartelle}-${idiomaAtual}`; if (k !== cesChiave) { cesChiave = k; cesLeggi(cesDir); }
+}
+async function cesLeggi(dir) {
+  let l; try { l = await pedir('cestino-elenco', { cartella: dir }); } catch (e) { if (!e.acesso) toast(e.message, true); return; }
+  if (!l.length && dir !== '/') return cesLeggi('/');
+  cesDir = dir; let c = '';
+  const voci = [[t('Cestino'), '/'], ...dir.split('/').filter(Boolean).map((x) => [x, c += '/' + x])];
+  $('cesCaminho').replaceChildren(...voci.flatMap(([n, p], i) => { const b = el('button', 'link', n); b.onclick = () => cesLeggi(p); return i ? [el('span', '', '›'), b] : [b]; }));
+  $('cesItens').replaceChildren(...(l.length ? l.map((x) => {
+    const r = el('div', 'conv'), i = el('input'); i.type = 'checkbox'; i.dataset.v = JSON.stringify(x.dir ? { p: x.p } : { id: x.id }); i.setAttribute('aria-label', x.nome); i.onchange = cesBottoni;
+    const n = x.dir ? el('button', 'link t', x.nome) : el('span', 't', x.nome); if (x.dir) n.onclick = () => cesLeggi(x.p); n.title = x.p;
+    const g = Math.max(0, Math.ceil((x.scade - Date.now()) / 864e5));
+    r.append(i, n, el('span', 'tag', `${x.dir ? t('{n} file · {s}', { n: x.n, s: fmt(x.tam) }) : fmt(x.tam)} · ${quando(x.eliminato)} · ${g === 1 ? t('1 giorno') : t('{n} giorni', { n: g })}`)); return r;
+  }) : [el('p', 'vazio', t('Il cestino è vuoto'))])); cesBottoni();
+}
+const cesScelte = () => [...document.querySelectorAll('#cesItens input:checked')].map((i) => JSON.parse(i.dataset.v));
+function cesBottoni() { const n = cesScelte().length; $('btCesRipristina').disabled = $('btCesElimina').disabled = !n; }
+const cesFai = async (b, a, d, ok) => { if (await mandar(b, a, d, ok)) await cesLeggi(cesDir); cesBottoni(); };
+$('btCesRipristina').onclick = (ev) => cesFai(ev.target, 'cestino-ripristina', { scelte: cesScelte() }, t('Ripristinato nell\'unità.'));
+$('btCesElimina').onclick = (ev) => { if (confirm(t('Eliminare per sempre gli elementi selezionati, anche da Telegram?'))) cesFai(ev.target, 'cestino-elimina', { scelte: cesScelte() }); };
+$('btCesSvuota').onclick = (ev) => { if (confirm(t('Svuotare il cestino? {n} file e le cartelle eliminate vengono cancellati per sempre, anche da Telegram.', { n: $('cesN').textContent || 0 }))) cesFai(ev.target, 'cestino-svuota', null, t('Cestino svuotato.')); };
 
 let assinatura = '';
 function desenharBackups(backups) {

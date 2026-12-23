@@ -70,7 +70,7 @@ public sealed class SchedaComputer : ContentControl {
         if (a.Count == 0 && n == 0) corso.Children.Add(U.Dica(M.T("Nessun trasferimento in corso.")));
         foreach (var x in a) {
             double sec = (DateTime.Now - x.Data("da")).TotalSeconds, vel = sec > 3 ? x.D("fatto") / sec : 0, resta = vel > 0 && x.D("totale") > 0 ? (x.D("totale") - x.D("fatto")) / vel : 0;
-            corso.Children.Add(U.Pila(U.Voce((x.S("tipo") == "baixando" ? "↓ " + M.T("Download") : "↑ " + M.T("Caricamento")) + ": " + x.S("nome"), U.Testo(M.Dim(x.D("fatto")) + (x.D("totale") > 0 ? " / " + M.Dim(x.D("totale")) : ""))), new ProgressBar { Height = 4, Maximum = Math.Max(1, x.D("totale")), Value = x.D("fatto"), IsIndeterminate = x.D("totale") <= 0, Margin = new(0, 2, 0, 0) }, vel > 0 ? U.Dica(M.Dim(vel) + "/s" + (resta > 60 ? " · " + M.Durata(resta) : "")) : null));
+            corso.Children.Add(U.Pila(U.Voce((x.S("tipo") == "baixando" ? "↓ " + M.T("Download") : "↑ " + M.T("Upload")) + ": " + x.S("nome"), U.Testo(M.Dim(x.D("fatto")) + (x.D("totale") > 0 ? " / " + M.Dim(x.D("totale")) : ""))), new ProgressBar { Height = 4, Maximum = Math.Max(1, x.D("totale")), Value = x.D("fatto"), IsIndeterminate = x.D("totale") <= 0, Margin = new(0, 2, 0, 0) }, vel > 0 ? U.Dica(M.Dim(vel) + "/s" + (resta > 60 ? " · " + M.Durata(resta) : "")) : null));
         }
         coda.Vedi(n > 0); coda.Header = M.T("In coda: {n} file, {s}", ("n", M.Num(n)), ("s", M.Dim(c.D("codaByte"))));
         var k = c.V("coda")?.ToJsonString() ?? ""; if (k == chiave) return; chiave = k; lista.Children.Clear(); var l = c.L("coda").ToList();

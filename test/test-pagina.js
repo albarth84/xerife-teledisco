@@ -25,11 +25,13 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   const nome = 'vzdump-qemu-111-2026_12_23-02_13_04.vma.zst';
   index.putFile(`/Proxmox/dump/${nome}`, { size: dado.length, parts: [{ msgId: 1, size: dado.length }] });
   if (DEMO) for (const [n, s] of [['vzdump-qemu-111-2026_12_16-02_13_04.vma.zst', 18.6e9], ['vzdump-lxc-107-2026_12_23-02_09_04.tar.zst', 7.4e9]]) index.putFile(`/Proxmox/dump/${n}`, { size: s, parts: [] });
+  const { Cestino } = require('../src/cestino');
+  const pastas = { mapa: () => ({}), topo: () => null, entrada: () => null, pendentes: new Set() }, cestino = new Cestino({ index, pastas, tg: {}, log: () => {}, apagarOrfas: async () => {} });
   let chamou = null;
   const engine = {
-    index, server, token: 'tok', status: 'conectado', config: {}, log: () => {},
+    cestino, cestinoRipristina: async (x) => cestino.ripristina(x), cestinoElimina: (x) => cestino.elimina(x), cestinoSvuota: () => cestino.svuota(), index, server, token: 'tok', status: 'conectado', config: {}, log: () => {},
     nomeDispositivo: () => 'T-Disk Server', setNomeDispositivo: async (n) => { chamou = ['nome', n]; }, ligarCifra: async (s) => { chamou = ['cifra', s]; }, logout: async () => { chamou = ['logout']; },
-    state: () => ({ status: 'conectado', user: { name: 'Prova' }, stats: { files: 12, bytes: 45e9 }, activity: DEMO ? [{ type: 'enviando', name: nome, done: 6.2e9, total: 18.7e9, started: Date.now() - 1500e3 }] : [], cifra: { ligado: false, existe: false, desbloqueada: false }, log: ['[10:00:00] Proxmox: esempio'] }),
+    state: () => ({ status: 'conectado', user: { name: 'Prova' }, stats: { files: 12, bytes: 45e9 }, trasferimenti: DEMO ? { qui: { nome: 'T-Disk Server', corso: [{ tipo: 'enviando', nome: 'vzdump-qemu-101.vma.zst', fatto: 6.2e9, totale: 18.7e9, da: Date.now() - 1500e3 }], codaN: 0, codaByte: 0, coda: [] }, altri: [{ nome: 'Mac di Alberto', corso: [{ tipo: 'baixando', nome: 'Foto estate.zip', fatto: 3e8, totale: 9e8, da: Date.now() - 6e4 }], codaN: 14, codaByte: 8.4e9, coda: [{ nome: 'Matrimonio.mp4', s: 6.1e9 }] }] } : { qui: { nome: 'T-Disk Server', corso: [], codaN: 0, codaByte: 0, coda: [] }, altri: [] }, cestino: cestino.info(), activity: DEMO ? [{ type: 'enviando', name: nome, done: 6.2e9, total: 18.7e9, started: Date.now() - 1500e3 }] : [], cifra: { ligado: false, existe: false, desbloqueada: false }, log: ['[10:00:00] Proxmox: esempio'] }),
   };
   const config = {}, avisos = [];
   const agentes = new Agentes({ config, salvarConfig: () => {}, avisar: (m) => { avisos.push(m); } });
@@ -60,6 +62,13 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   assert.strictEqual(await (await fetch(`${base}/scarica?p=${encodeURIComponent('/Proxmox/dump/' + nome)}`, { headers: { cookie } })).text(), dado.toString());
   assert.strictEqual((await api('constructor')).http, 404);
   console.log('OK: estado, opções e download');
+
+  // cestino dalla pagina
+  cestino.aggiungi([{ path: '/Vecchi/a.txt', size: 3, mtime: 1, parts: [{ msgId: 50, size: 3 }] }, { path: '/b.txt', size: 1, mtime: 1, parts: [{ msgId: 51, size: 1 }] }]);
+  assert.strictEqual((await api('stato')).data.cestino.file, 2); assert.deepStrictEqual((await api('cestino-elenco')).data.map((x) => x.nome), ['Vecchi', 'b.txt']);
+  assert.strictEqual((await api('cestino-ripristina', { scelte: [{ p: '/Vecchi' }] })).data, 1); assert.ok(index.get('/Vecchi/a.txt'));
+  if (!DEMO) { assert.strictEqual((await api('cestino-svuota')).data, 1); assert.strictEqual((await api('cestino-elenco')).data.length, 0); }
+  console.log('OK: cestino dalla pagina');
 
   // computador da rede: só entra pelo próprio IP e só na própria pasta
   config.acessos = server.acessos;

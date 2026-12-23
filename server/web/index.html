@@ -30,6 +30,7 @@
   <nav>
     <button class="nav ativo" data-tela="stato" data-t>Stato</button>
     <button class="nav" data-tela="proxmox">Backup</button>
+    <button class="nav" data-tela="cestino"><span data-t>Cestino</span> <small id="cesN"></small></button>
     <button class="nav" data-tela="opzioni" data-t>Impostazioni</button>
     <button class="nav" data-tela="log" data-t>Registro</button>
   </nav>
@@ -55,7 +56,7 @@
       <div class="numero"><b id="nBytes"></b><span data-t>salvati su Telegram</span></div>
       <div class="numero"><b id="nCifra"></b><span data-t>cifratura dei nuovi invii</span></div>
     </div>
-    <div class="cartao"><h2 data-t>Trasferimenti</h2><div class="atividade" id="atividade"></div></div>
+    <div id="trasferimenti" class="pilha"></div>
   </section>
 
   <section class="tela oculto" id="tela-proxmox">
@@ -110,6 +111,16 @@
       <p data-t>Proxmox scrive i backup direttamente su T-Disk, senza passare dal disco del server. Giorni, orari, VM e quante copie tenere si scelgono in Proxmox, in <b>Datacenter › Backup</b>, con lo storage <b>T-Disk</b>. Per ripristinare: storage <b>T-Disk › Backup</b>.</p>
     </div>
     <div class="cartao"><h2 data-t>Backup di Proxmox su Telegram</h2><div id="backups"></div></div>
+  </section>
+
+  <section class="tela oculto" id="tela-cestino">
+    <h1 data-t>Cestino</h1>
+    <p class="sub" data-t>Ciò che elimini dall'unità resta qui per 30 giorni, poi viene cancellato anche da Telegram.</p>
+    <div class="cartao">
+      <p id="cesCaminho" class="migalhas"></p>
+      <div id="cesItens" class="convs sf-itens"></div>
+      <div class="acoes"><button class="prim" id="btCesRipristina" disabled data-t>Ripristina</button><button class="perigo" id="btCesElimina" disabled data-t>Elimina per sempre...</button><button class="perigo" id="btCesSvuota" data-t>Svuota il cestino...</button></div>
+    </div>
   </section>
 
   <section class="tela oculto" id="tela-opzioni">

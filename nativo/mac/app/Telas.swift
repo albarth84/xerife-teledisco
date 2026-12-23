@@ -198,7 +198,7 @@ struct Trasferimento: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 let giu = a["tipo"].s == "baixando"
-                Label(giu ? t("Download") : t("Caricamento"), systemImage: giu ? "arrow.down.circle.fill" : "arrow.up.circle.fill").foregroundStyle(giu ? Color.green : Color.accentColor).fontWeight(.medium)
+                Label(giu ? t("Download") : t("Upload"), systemImage: giu ? "arrow.down.circle.fill" : "arrow.up.circle.fill").foregroundStyle(giu ? Color.green : Color.accentColor).fontWeight(.medium)
                 Text(a["nome"].s).lineLimit(1).truncationMode(.middle).help(a["nome"].s)
                 Spacer(); Text(m.tam(a["fatto"].d) + (a["totale"].d > 0 ? " / " + m.tam(a["totale"].d) : "")).monospacedDigit().foregroundStyle(.secondary)
             }
