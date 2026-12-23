@@ -1,0 +1,22 @@
+[Unit]
+Description=T-Disk Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tdisk
+EnvironmentFile=/etc/tdisk/tdisk.env
+ExecStart=/usr/bin/node /opt/tdisk/server/tdisk-server.js
+Restart=on-failure
+RestartSec=30
+# sem login (código 2) não adianta reiniciar
+RestartPreventExitStatus=2
+TimeoutStopSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tdisk
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

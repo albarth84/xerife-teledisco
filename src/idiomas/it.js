@@ -389,6 +389,29 @@
     "enviando": "invio",
     "baixando": "download",
     "recebendo": "ricezione",
+
+    // ---------- T-Disk Server ----------
+    "Defina TDISK_PVE_DUMP para copiar os backups do Proxmox.": "Imposta TDISK_PVE_DUMP per copiare i backup di Proxmox.",
+    "Defina TELEDISCO_API_ID e TELEDISCO_API_HASH (my.telegram.org) em /etc/tdisk/tdisk.env.": "Imposta TELEDISCO_API_ID e TELEDISCO_API_HASH (my.telegram.org) in /etc/tdisk/tdisk.env.",
+    "No celular: Telegram > Configurações > Dispositivos > Conectar dispositivo, e leia o QR Code acima.": "Sul telefono: Telegram > Impostazioni > Dispositivi > Collega dispositivo, e inquadra il QR code qui sopra.",
+    "Senha da verificação em duas etapas do Telegram: ": "Password della verifica in due passaggi di Telegram: ",
+    "Senha da criptografia do T-Disk: ": "Password di cifratura di T-Disk: ",
+    "Pronto. Inicie o serviço: systemctl enable --now tdisk": "Fatto. Avvia il servizio: systemctl enable --now tdisk",
+    "Endereço: {u}": "Indirizzo: {u}",
+    "Token: {k}": "Token: {k}",
+    "O serviço não está respondendo: systemctl status tdisk": "Il servizio non risponde: systemctl status tdisk",
+    "Sem login: rode \"tdisk-server login\" primeiro.": "Nessun accesso: esegui prima \"tdisk-server login\".",
+    "O Telegram encerrou a sessão: rode \"tdisk-server login\" de novo.": "Telegram ha chiuso la sessione: esegui di nuovo \"tdisk-server login\".",
+    "Unidade na rede: http://{h}:{p}/ (WebDAV, token obrigatório)": "Unità in rete: http://{h}:{p}/ (WebDAV, token obbligatorio)",
+    "Encerrando...": "Chiusura in corso...",
+    "Nenhum backup do Proxmox em {p}.": "Nessun backup di Proxmox in {p}.",
+    "Proxmox: cópia de {n} backup(s) para {p}...": "Proxmox: copia di {n} backup in {p}...",
+    "Proxmox: falhou {n}: {e}": "Proxmox: {n} non riuscito: {e}",
+    "Proxmox: cópia incompleta ({n} falha(s)); nova tentativa em 1 hora.": "Proxmox: copia incompleta ({n} errori); nuovo tentativo tra 1 ora.",
+    "Proxmox: cópia pronta, {n} backup(s) novo(s), {g} GB em {h} h.": "Proxmox: copia completata, {n} backup nuovi, {g} GB in {h} h.",
+    "⚠️ T-Disk: a cópia dos backups do Proxmox falhou.": "⚠️ T-Disk: la copia dei backup di Proxmox non è riuscita.",
+    "o tamanho na unidade não confere": "la dimensione sull'unità non corrisponde",
+    "Proxmox: apagados {n} arquivo(s) de backups antigos (ficam os {k} mais recentes de cada VM).": "Proxmox: eliminati {n} file di backup vecchi (restano gli ultimi {k} di ogni VM).",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).it = d;

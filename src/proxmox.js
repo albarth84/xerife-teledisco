@@ -1,6 +1,5 @@
 'use strict';
-// Backups do Proxmox (vzdump) na unidade: o hook do Proxmox envia cada backup para /Proxmox/<nó> e, no fim do
-// job, pede ao T-Disk Server para manter só os N mais recentes de cada VM/contêiner.
+// Backups do Proxmox (vzdump) na unidade: quais enviar e quais apagar (usado pelo T-Disk Server).
 // Nomes do vzdump: vzdump-qemu-100-2026_12_23-01_00_02.vma.zst (+ .log, .vma.zst.notes), vzdump-lxc-101-....tar.zst
 const NOME = /^vzdump-(qemu|lxc|openvz)-(\d+)-(\d{4}_\d\d_\d\d-\d\d_\d\d_\d\d)\./;
 
@@ -32,4 +31,16 @@ function aPodar(nomes, manter) {
   return apagar.sort();
 }
 
-module.exports = { aPodar, NOME };
+/** O backup pronto mais recente de cada VM/contêiner (o vzdump só dá este nome quando termina de gravar). */
+function maisRecentes(nomes) {
+  const ultimo = new Map();
+  for (const nome of nomes) {
+    const m = NOME.exec(nome);
+    if (!m || !/\.(vma|tar|tgz)(\.(zst|gz|lzo))?$/.test(nome)) continue;
+    const k = `${m[1]}-${m[2]}`;
+    if (!ultimo.has(k) || m[3] > ultimo.get(k).data) ultimo.set(k, { nome, data: m[3] });
+  }
+  return [...ultimo.values()].map((x) => x.nome).sort();
+}
+
+module.exports = { aPodar, maisRecentes, NOME };
