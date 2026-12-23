@@ -47,6 +47,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node test/test-backup.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $e = Start-Process node_modules/electron/dist/electron.exe -ArgumentList 'test/electron-inicio.js' -Wait -PassThru -NoNewWindow -RedirectStandardOutput inicio.txt
+          Get-Content inicio.txt
+          if ($e.ExitCode) { throw "Iniciar com o Windows: $($e.ExitCode)" }
       - run: npm run dist
       - name: Publicar
         if: startsWith(github.ref, 'refs/tags/')

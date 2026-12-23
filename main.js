@@ -345,9 +345,12 @@ ipcMain.handle('buscarMudancas', wrap(() => engine.buscarMudancas()));
 ipcMain.handle('reativarPasta', wrap((k) => engine.reativarPasta(k)));
 ipcMain.handle('sair', wrap(async () => { await engine.logout(); }));
 ipcMain.handle('abrirDados', wrap(() => shell.openPath(dataDir)));
+// No Windows é preciso perguntar com o mesmo caminho e argumentos usados ao ligar: sem eles o Electron responde
+// sempre "desligado", a opção aparece desmarcada e o próximo Salvar desliga de verdade.
+const { INICIO, iniciaComSistema } = require('./src/inicio')(app);
 ipcMain.handle('opcoes', wrap(() => ({
   autoMount: config.autoMount !== false,
-  autoStart: app.getLoginItemSettings().openAtLogin,
+  autoStart: iniciaComSistema(),
   idioma: config.idioma || 'auto',
   idiomas: i18n.IDIOMAS,
   nomeDispositivo: engine.nomeDispositivo(),
@@ -365,7 +368,7 @@ ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   if ('autoMount' in o) config.autoMount = !!o.autoMount;
   if ('cacheSizeGB' in o) engine.setCacheSize(o.cacheSizeGB);
   if ('miniaturas' in o) engine.setMiniaturas(o.miniaturas);
-  if ('autoStart' in o) app.setLoginItemSettings(MAC ? { openAtLogin: !!o.autoStart, openAsHidden: true } : { openAtLogin: !!o.autoStart, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--oculto'] });
+  if ('autoStart' in o) app.setLoginItemSettings({ openAtLogin: !!o.autoStart, ...INICIO });
   if ('atualizarAuto' in o) config.atualizarAuto = !!o.atualizarAuto;
   if ('idioma' in o && o.idioma !== (config.idioma || 'auto')) { config.idioma = o.idioma; aplicarIdioma(); updateTray(engine.state()); engine._emit(); }
   if ('nomeDispositivo' in o) return engine.setNomeDispositivo(o.nomeDispositivo);
