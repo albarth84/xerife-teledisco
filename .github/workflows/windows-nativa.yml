@@ -27,4 +27,6 @@ jobs:
       - run: node test/test-nucleo.js
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: windows-nativa, path: "foto/*\ndist-nativo/*.exe", retention-days: 3 }
+        with: { name: foto, path: foto/, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: dist-nativo/T-Disk*.exe, retention-days: 3 }
