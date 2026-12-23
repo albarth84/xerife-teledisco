@@ -1,0 +1,35 @@
+/* Página do T-Disk Server: completa o style.css do app */
+.acesso { flex: 1; display: grid; place-items: center; padding: 16px; }
+.acesso .cartao { width: min(400px, 100%); }
+.acesso h1 { font-size: 24px; }
+.acesso .prim { align-self: stretch; }
+code { background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; padding: 1px 6px; font: 12px ui-monospace, Consolas, monospace; color: var(--texto); }
+p { margin: 0; }
+.cartao-plano { display: flex; }
+.linha.fim { align-items: flex-end; }
+#form2fa { align-items: flex-end; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--ciano); font: inherit; cursor: pointer; }
+.link:hover { text-decoration: underline; }
+button:focus-visible, .link:focus-visible, a:focus-visible, .log:focus-visible { outline: 2px solid var(--ciano); outline-offset: 2px; }
+.pve-texto { white-space: pre-line; }
+.numero b { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.maquina + .maquina { border-top: 1px solid var(--borda); margin-top: 12px; padding-top: 12px; }
+.maquina h3 { margin: 0 0 6px; font-size: 14px; }
+.maquina h3 small { color: var(--suave); font-weight: 400; margin-left: 6px; }
+.bk { display: grid; grid-template-columns: minmax(130px, 1fr) 90px 90px auto; gap: 10px; padding: 4px 0; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.bk span:nth-child(2) { text-align: right; }
+.log { overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  body { flex-direction: column; overflow: auto; }
+  .lateral { width: 100%; border-right: 0; border-bottom: 1px solid var(--borda); padding: 12px 16px; gap: 10px; }
+  nav { flex-direction: row; overflow-x: auto; }
+  .nav { flex: none; }
+  .nav.ativo { box-shadow: inset 0 -2px 0 var(--ciano); }
+  .usuario { margin: 0; display: flex; justify-content: space-between; align-items: center; }
+  .usuario br { display: none; }
+  main { overflow: visible; }
+  .bk { grid-template-columns: 1fr auto; }
+  .item { grid-template-columns: 1fr auto; }
+  .item .tipo { display: none; }
+}

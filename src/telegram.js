@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const bigInt = require('big-integer');
 const { TelegramClient, Api } = require('telegram');
+const { LAYER } = require('telegram/tl/AllTLObjects');
 const { StringSession } = require('telegram/sessions');
 const { CustomFile } = require('telegram/client/uploads');
 const { computeCheck } = require('telegram/Password');
@@ -43,16 +44,16 @@ function regiaoIconesPE(buf) {
 }
 
 class TelegramStorage {
-  constructor({ apiId, apiHash, session, log, cacheDir }) {
+  constructor({ apiId, apiHash, session, log, cacheDir, dispositivo }) {
     this.apiId = Number(apiId);
     this.apiHash = String(apiHash);
     this.log = log || (() => {});
     this.client = new TelegramClient(new StringSession(session || ''), this.apiId, this.apiHash, {
       connectionRetries: 10,
       autoReconnect: true,
-      deviceModel: 'T-Disk',
+      deviceModel: dispositivo || 'T-Disk',
       appVersion: require('../package.json').version,
-      systemVersion: process.platform === 'darwin' ? 'macOS' : 'Windows',
+      systemVersion: { darwin: 'macOS', win32: 'Windows' }[process.platform] || 'Linux',
     });
     this.client.setLogLevel('error');
     this.peer = null; // InputPeerChannel
@@ -636,6 +637,14 @@ class TelegramStorage {
   }
 
   // ---------- Backup do índice dentro do próprio canal ----------
+  /** Muda o nome em Telegram > Dispositivos sem derrubar a conexão (nem os envios em andamento). */
+  async renomearDispositivo(nome) {
+    const ini = this.client._initRequest;
+    ini.deviceModel = nome; // vale também para as próximas conexões
+    const query = new Api.InitConnection({ apiId: ini.apiId, deviceModel: nome, systemVersion: ini.systemVersion, appVersion: ini.appVersion, langCode: ini.langCode, langPack: ini.langPack, systemLangCode: ini.systemLangCode, proxy: ini.proxy, query: new Api.help.GetConfig() });
+    await this.client.invoke(new Api.InvokeWithLayer({ layer: LAYER, query }));
+  }
+
   async backupIndex(json) {
     const buf = Buffer.from(JSON.stringify(json));
     const envio = this.novoEnvio({ nome: INDEX_FILE_NAME, tamanho: buf.length });

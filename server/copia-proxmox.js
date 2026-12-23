@@ -6,7 +6,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { t } = require('../src/i18n');
-const { aPodar, maisRecentes } = require('../src/proxmox');
+const { aPodar, maisRecentes, NOME } = require('../src/proxmox');
 
 class CopiaProxmox {
   /**
@@ -20,7 +20,7 @@ class CopiaProxmox {
    * @param {() => object} o.lerEstado  { ultima, erros }
    * @param {(e: object) => void} o.salvarEstado
    */
-  constructor(o) { Object.assign(this, o); this.log = o.log || (() => {}); this.rodando = null; }
+  constructor(o) { this.ligado = true; Object.assign(this, o); this.log = o.log || (() => {}); this.rodando = null; }
 
   /** Último horário marcado que já passou. */
   _marcado(agora = new Date()) {
@@ -34,17 +34,33 @@ class CopiaProxmox {
   /** Está na hora? (se o servidor estava desligado no horário, copia quando voltar; se falhou, tenta 1 h depois) */
   devida(agora = new Date()) {
     const e = this.lerEstado();
-    return (e.ultima || 0) < this._marcado(agora) && (e.tentativa || 0) + 3600 * 1000 <= agora.getTime();
+    if (!this.ligado) return false;
+    return Math.max(e.ultima || 0, e.pulada || 0) < this._marcado(agora) && (e.tentativa || 0) + 3600 * 1000 <= agora.getTime();
+  }
+
+  /** Próxima cópia automática (ms), ou null se está desligada. */
+  proxima(agora = new Date()) {
+    if (!this.ligado) return null;
+    if (this.devida(agora)) return agora.getTime();
+    const e = this.lerEstado(), m = this._marcado(agora);
+    if (Math.max(e.ultima || 0, e.pulada || 0) < m) return (e.tentativa || 0) + 3600 * 1000;
+    const d = new Date(m); d.setDate(d.getDate() + 7); return d.getTime();
   }
 
   iniciar() {
-    const ver = () => { if (this.engine.server && this.devida()) this.copiar().catch((e) => this.log(e.message)); };
+    const ver = () => { if (this.engine.server && this.engine.status === 'conectado' && this.devida()) this.copiar().catch((e) => this.log(e.message)); };
     ver();
     this._timer = setInterval(ver, 5 * 60 * 1000);
   }
-  parar() { clearInterval(this._timer); this.parando = true; }
+  parar() { clearInterval(this._timer); this._encerrando = true; this.interromper(); }
 
-  copiar() { if (!this.rodando) this.rodando = this._copiar().finally(() => { this.rodando = null; }); return this.rodando; }
+  /** Para a cópia em andamento; a próxima automática fica para a semana seguinte. */
+  interromper() {
+    this.parando = true;
+    if (this._req) this._req.destroy(new Error('interrompido'));
+  }
+
+  copiar() { if (!this.rodando) { this.parando = false; this.rodando = this._copiar().finally(() => { this.rodando = null; this.progresso = null; }); } return this.rodando; }
 
   async _copiar() {
     const inicio = Date.now();
@@ -59,14 +75,15 @@ class CopiaProxmox {
     const backups = maisRecentes(nomes);
     if (!falhas.length && !backups.length) falhas.push(t('Nenhum backup do Proxmox em {p}.', { p: this.origem }));
     if (!falhas.length) this.log(t('Proxmox: cópia de {n} backup(s) para {p}...', { n: backups.length, p: this.destino }));
-    for (const nome of backups) {
-      if (this.parando) return null;
+    for (const [i, nome] of backups.entries()) {
+      this.progresso = { feitos: i, total: backups.length };
+      if (this.parando) return this._interrompida();
       try {
         // as notas primeiro: se o backup chegou, elas também chegaram
         if (nomes.includes(`${nome}.notes`)) await this._enviar(`${nome}.notes`);
         const n = await this._enviar(nome);
         if (n) { enviados++; bytes += n; }
-      } catch (e) { if (this.parando) return null; falhas.push(`${nome}: ${e.message}`); this.log(t('Proxmox: falhou {n}: {e}', { n: nome, e: e.message })); }
+      } catch (e) { if (this.parando) return this._interrompida(); falhas.push(`${nome}: ${e.message}`); this.log(t('Proxmox: falhou {n}: {e}', { n: nome, e: e.message })); }
     }
     // só limpa os antigos depois de uma cópia inteira sem falhas
     if (!falhas.length) await this._limpar();
@@ -77,6 +94,12 @@ class CopiaProxmox {
       : t('Proxmox: cópia pronta, {n} backup(s) novo(s), {g} GB em {h} h.', { n: enviados, g: t.num(bytes / 1e9, 1), h: t.num(horas, 1) }));
     if (falhas.length && !(e.falhas || []).length && this.avisar) await Promise.resolve(this.avisar(t('⚠️ T-Disk: a cópia dos backups do Proxmox falhou.') + '\n' + falhas.join('\n'))).catch(() => {});
     return { enviados, bytes, falhas };
+  }
+
+  _interrompida() {
+    this.log(t('Proxmox: cópia interrompida.'));
+    if (!this._encerrando) this.salvarEstado({ ...this.lerEstado(), pulada: Date.now() });
+    return null;
   }
 
   async _criarPastas() {
@@ -105,7 +128,7 @@ class CopiaProxmox {
   /** Pela própria unidade (WebDAV local): mesma divisão em partes, criptografia e índice de qualquer cópia. */
   _pedido(method, p, corpo, tamanho) {
     return new Promise((ok, falha) => {
-      const req = http.request({ host: '127.0.0.1', port: this.engine.server.port, method, path: p.split('/').map(encodeURIComponent).join('/'), agent: false,
+      const req = this._req = http.request({ host: '127.0.0.1', port: this.engine.server.port, method, path: p.split('/').map(encodeURIComponent).join('/'), agent: false,
         headers: { Authorization: `Bearer ${this.engine.token}`, ...(corpo ? { 'Content-Length': tamanho } : {}) } }, (res) => {
         let txt = '';
         res.on('data', (d) => { if (txt.length < 500) txt += d; });
@@ -126,4 +149,15 @@ class CopiaProxmox {
   }
 }
 
-module.exports = { CopiaProxmox };
+/** Nome de cada VM/contêiner, pelas notas que o Proxmox grava com o backup ("immich-111"). */
+async function nomesDasMaquinas(origem) {
+  const out = {};
+  const nomes = await fs.promises.readdir(origem).catch(() => []);
+  for (const n of nomes.filter((x) => x.endsWith('.notes')).sort()) {
+    const m = NOME.exec(n);
+    if (m) out[m[2]] = (await fs.promises.readFile(path.join(origem, n), 'utf8').catch(() => '')).split('\n')[0].trim().slice(0, 60).replace(new RegExp(`-${m[2]}$`), '');
+  }
+  return out;
+}
+
+module.exports = { CopiaProxmox, nomesDasMaquinas };

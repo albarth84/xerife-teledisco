@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala/atualiza o T-Disk Server no Debian 13, a partir de /opt/tdisk (package.json, src/, server/).
+# Instala/atualiza o T-Disk Server no Debian 13, a partir de /opt/tdisk (package.json, src/, server/, renderer/style.css, assets/icon.png).
 set -e
 export DEBIAN_FRONTEND=noninteractive
 command -v npm >/dev/null || { apt-get -qq update; apt-get -qq install -y --no-install-recommends nodejs npm ca-certificates curl >/dev/null; }
@@ -12,5 +12,5 @@ chown -R root:tdisk /opt/tdisk && chmod -R u=rwX,g=rX,o= /opt/tdisk
 install -m 755 server/tdisk-server.sh /usr/bin/tdisk-server
 install -m 644 server/tdisk.service /etc/systemd/system/tdisk.service
 systemctl daemon-reload
-if systemctl is-active -q tdisk; then systemctl restart tdisk; fi
-echo "node $(node -v) - T-Disk Server installato"
+if systemctl is-enabled -q tdisk 2>/dev/null; then systemctl restart tdisk; else systemctl enable -q --now tdisk; fi
+echo "node $(node -v) - T-Disk Server installato. Pagina: esegui \"tdisk-server pagina\""

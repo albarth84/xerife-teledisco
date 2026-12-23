@@ -315,6 +315,7 @@ ipcMain.handle('opcoes', wrap(() => ({
   autoStart: app.getLoginItemSettings().openAtLogin,
   idioma: config.idioma || 'auto',
   idiomas: i18n.IDIOMAS,
+  nomeDispositivo: engine.nomeDispositivo(),
   atualizarAuto: config.atualizarAuto !== false,
   pontoMontagem: MAC ? (config.pontoMontagem || require('./src/mount-mac').pontoPadrao()) : null,
   cacheSizeGB: config.cacheSizeGB || 10,
@@ -332,6 +333,7 @@ ipcMain.handle('salvarOpcoes', wrap(async (o) => {
   if ('autoStart' in o) app.setLoginItemSettings(MAC ? { openAtLogin: !!o.autoStart, openAsHidden: true } : { openAtLogin: !!o.autoStart, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--oculto'] });
   if ('atualizarAuto' in o) config.atualizarAuto = !!o.atualizarAuto;
   if ('idioma' in o && o.idioma !== (config.idioma || 'auto')) { config.idioma = o.idioma; aplicarIdioma(); updateTray(engine.state()); engine._emit(); }
+  if ('nomeDispositivo' in o) return engine.setNomeDispositivo(o.nomeDispositivo);
   saveConfig(config);
   const remontar = engine.setOpcoesCache({ modoEnvio: o.modoEnvio, cachePreviasMB: o.cachePreviasMB, pastaCache: o.pastaCache });
   if (remontar) {

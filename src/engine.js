@@ -130,9 +130,19 @@ class Engine {
     const k = this._api();
     if (!k) throw new Error(t('Chave do app não configurada.'));
     const lim = this._limitePrevias();
-    this.tg = new TelegramStorage({ apiId: k.apiId, apiHash: k.apiHash, session: session === undefined ? this.config.session : session, log: this.log, cacheDir: lim > 0 ? path.join(this._pastaCache(), 'previas') : null });
+    this.tg = new TelegramStorage({ apiId: k.apiId, apiHash: k.apiHash, session: session === undefined ? this.config.session : session, dispositivo: this.nomeDispositivo(), log: this.log, cacheDir: lim > 0 ? path.join(this._pastaCache(), 'previas') : null });
     if (this.tg.previas) this.tg.previas.limite = lim * 1024 * 1024;
     this._carregarChave();
+  }
+
+  /** Como este computador aparece em Telegram > Dispositivos. */
+  nomeDispositivo() { return this.config.nomeDispositivo || this.nomePadrao || 'T-Disk'; }
+  async setNomeDispositivo(nome) {
+    this.config.nomeDispositivo = String(nome || '').replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 40);
+    this.saveConfig(this.config);
+    if (this.tg && this.tg.peer) await this.tg.renomearDispositivo(this.nomeDispositivo());
+    this._emit();
+    return this.nomeDispositivo();
   }
 
   // ---------- Criptografia opcional dos arquivos ----------
@@ -570,7 +580,7 @@ class Engine {
     const pa = this.pastas;
     this.server = new DriveServer({
       index: this.index, storage: this.tg, token: this.token, log: this.log, onActivity: () => this._emit(),
-      ganchos: { api: o.api, chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
+      ganchos: { chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
     });
     await this.server.listen(o.port || 0, o.host);
     this.log(t('Servidor local pronto na porta'), this.server.port);
@@ -743,6 +753,7 @@ class Engine {
     if (this.index.rev && this._backupTimer) { clearTimeout(this._backupTimer); this._backupTimer = null; await this.backupNow().catch(() => {}); }
     try { this.index.saveNow(); } catch {}
     if (this.server) { await this.server.close(); this.server = null; }
+    try { this.index.saveNow(); } catch {} // um envio pode ter terminado enquanto o servidor fechava
     if (this.status === 'montado') this.status = 'conectado';
   }
 }

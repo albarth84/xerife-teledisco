@@ -9,8 +9,6 @@ EnvironmentFile=/etc/tdisk/tdisk.env
 ExecStart=/usr/bin/node /opt/tdisk/server/tdisk-server.js
 Restart=on-failure
 RestartSec=30
-# sem login (código 2) não adianta reiniciar
-RestartPreventExitStatus=2
 TimeoutStopSec=60
 NoNewPrivileges=yes
 ProtectSystem=strict

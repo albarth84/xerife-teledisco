@@ -233,6 +233,7 @@ async function carregarOpcoes() {
   const si = $('optIdioma');
   if (si.options.length === 1) for (const [v, nome] of o.idiomas) si.add(new Option(nome, v));
   si.value = o.idioma;
+  $('optDispositivo').value = o.nomeDispositivo;
   $('optAtualizarAuto').checked = o.atualizarAuto;
   $('optAutoMount').checked = o.autoMount;
   $('optAutoStart').checked = o.autoStart;
@@ -253,6 +254,7 @@ $('btPastaCache').onclick = async () => {
 $('btPastaPadrao').onclick = () => { pastaCacheEscolhida = ''; $('infoPastaCache').textContent = t('Pasta padrão (clique em Salvar)'); };
 // idioma e atualização automática valem na hora, sem precisar de Salvar
 $('optIdioma').onchange = () => chamar(null, 'salvarOpcoes', { idioma: $('optIdioma').value });
+$('optDispositivo').onchange = async () => { const r = await chamar(null, 'salvarOpcoes', { nomeDispositivo: $('optDispositivo').value }); if (r) { $('optDispositivo').value = r; toast(t('Nome do dispositivo salvo.')); } };
 $('optAtualizarAuto').onchange = () => chamar(null, 'salvarOpcoes', { atualizarAuto: $('optAtualizarAuto').checked });
 $('btSalvarOpc').onclick = async () => {
   const o = { autoMount: $('optAutoMount').checked, autoStart: $('optAutoStart').checked, cacheSizeGB: Number($('optCache').value), miniaturas: $('optMiniaturas').checked, modoEnvio: modoEscolhido(), cachePreviasMB: Number($('optPrevias').value) };

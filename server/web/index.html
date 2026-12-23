@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T-Disk Server</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/web.css">
+<script src="/it.js"></script>
+<script src="/en.js"></script>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<section id="acesso" class="acesso oculto">
+  <form class="cartao" id="formAcesso">
+    <img src="/icon.png" alt="" width="64" height="64">
+    <h1>T-Disk Server</h1>
+    <p class="dica oculto" id="semSenha" data-t>Esta página ainda não tem senha. Para criar uma, rode no Proxmox: <code>pct exec 102 -- tdisk-server pagina</code> e abra o endereço que aparece.</p>
+    <p class="dica oculto" id="novaSenhaDica" data-t>Escolha a senha desta página (pelo menos 8 caracteres).</p>
+    <label id="campoSenha"><span data-t>Senha da página</span><input type="password" id="senha" autocomplete="current-password" required></label>
+    <label id="campoSenha2" class="oculto"><span data-t>Repita a senha</span><input type="password" id="senha2" autocomplete="new-password"></label>
+    <p class="erro-inline oculto" id="erroAcesso" role="alert"></p>
+    <button class="prim" id="btEntrar" data-t>Entrar</button>
+  </form>
+</section>
+
+<aside class="lateral oculto" id="lateral">
+  <div class="marca"><img src="/icon.png" alt=""><div><b>T-Disk</b><small>Server <span id="versao"></span></small></div></div>
+  <nav>
+    <button class="nav ativo" data-tela="stato" data-t>Estado</button>
+    <button class="nav" data-tela="proxmox">Proxmox</button>
+    <button class="nav" data-tela="opzioni" data-t>Opções</button>
+    <button class="nav" data-tela="log" data-t>Registro</button>
+  </nav>
+  <div class="usuario"><span id="usuario"></span><br><button class="link" id="btSair" data-t>Sair da página</button></div>
+</aside>
+
+<main class="oculto" id="principal">
+  <p class="erro-inline oculto" id="semServico" role="alert" data-t>O servidor não está respondendo. Tentando de novo...</p>
+
+  <section class="tela" id="tela-stato">
+    <h1 data-t>Estado</h1>
+    <div class="cartao oculto" id="cartaoLogin">
+      <h2 data-t>Conectar ao Telegram</h2>
+      <div class="qrcartao cartao-plano" id="blocoQr">
+        <div class="qrbox"><img id="qr" alt="QR Code"><span class="qrcarr" id="qrCarregando" data-t>Gerando o código...</span></div>
+        <ol class="passos"><li data-t>Abra o <b>Telegram</b> no celular</li><li data-t>Vá em <b>Configurações › Dispositivos</b></li><li data-t>Toque em <b>Conectar dispositivo</b> e leia o QR Code</li></ol>
+      </div>
+      <form class="linha oculto" id="form2fa"><label class="largo"><span data-t>Senha da verificação em duas etapas do Telegram</span><input type="password" id="senha2fa" autocomplete="off" required></label><button class="prim" data-t>Entrar</button></form>
+    </div>
+    <div class="grade">
+      <div class="numero"><b id="nTelegram"></b><span>Telegram</span></div>
+      <div class="numero"><b id="nArquivos"></b><span data-t>arquivos na unidade</span></div>
+      <div class="numero"><b id="nBytes"></b><span data-t>guardados no Telegram</span></div>
+      <div class="numero"><b id="nCifra"></b><span data-t>criptografia dos novos envios</span></div>
+    </div>
+    <div class="cartao"><h2 data-t>Transferências</h2><div class="atividade" id="atividade"></div></div>
+  </section>
+
+  <section class="tela oculto" id="tela-proxmox">
+    <h1 data-t>Backups do Proxmox</h1>
+    <div class="cartao">
+      <h2 data-t>Cópia para o Telegram</h2>
+      <p id="pveTexto" class="pve-texto"></p>
+      <div class="barra oculto" id="pveBarra"><i></i></div>
+      <p class="erro-inline oculto" id="pveFalhas"></p>
+      <div class="acoes"><button class="prim" id="btCopiar" data-t>Copiar agora</button><button class="perigo oculto" id="btParar" data-t>Parar a cópia</button></div>
+    </div>
+    <form class="cartao" id="formPve">
+      <h2 data-t>Programação</h2>
+      <label class="chave"><input type="checkbox" id="pveLigado"> <span data-t>Copiar sozinho toda semana</span></label>
+      <div class="linha">
+        <label><span data-t>Dia</span><select id="pveDia"></select></label>
+        <label><span data-t>Hora</span><select id="pveHora"></select></label>
+        <label><span data-t>Backups guardados de cada VM</span><input type="number" id="pveManter" min="1" max="52" required></label>
+      </div>
+      <p class="dica" data-t>Vai o backup mais recente de cada VM e contêiner. Os que passam do limite são apagados do Telegram depois de uma cópia sem erros; os do disco do Proxmox nunca são tocados.</p>
+      <div class="acoes"><button class="prim" data-t>Salvar</button></div>
+    </form>
+    <div class="cartao"><h2 data-t>Backups no Telegram</h2><div id="backups"></div></div>
+  </section>
+
+  <section class="tela oculto" id="tela-opzioni">
+    <h1 data-t>Opções</h1>
+    <form class="cartao" id="formNome">
+      <h2 data-t>Geral</h2>
+      <label><span>Idioma · Lingua · Language</span><select id="idioma"></select></label>
+      <div class="linha fim"><label class="largo"><span data-t>Nome deste servidor no Telegram (Configurações › Dispositivos)</span><input id="dispositivo" maxlength="40" placeholder="T-Disk Server"></label><button class="sec" data-t>Salvar</button></div>
+    </form>
+    <form class="cartao" id="formCifra">
+      <h2 data-t>Criptografia dos arquivos (opcional)</h2>
+      <p id="cifraTexto"></p>
+      <p class="dica" data-t>Ligada, os próximos envios deste servidor vão cifrados: nem o Telegram consegue abrir. Os backups já enviados ficam como estão. <b>Se você esquecer a senha, os arquivos cifrados não podem ser recuperados.</b> No Mac e no Windows será preciso digitar a mesma senha para abri-los.</p>
+      <div id="cifraNova"><div class="linha"><label><span data-t>Senha da criptografia</span><input type="password" id="cifraSenha" autocomplete="off"></label><label id="cifraRepete"><span data-t>Repita a senha</span><input type="password" id="cifraSenha2" autocomplete="off"></label></div></div>
+      <div class="acoes"><button class="prim" id="btCifraLiga" data-t>Ligar a criptografia</button><button type="button" class="perigo" id="btCifraDesliga" data-t>Desligar para os próximos envios</button></div>
+    </form>
+    <form class="cartao" id="formSenha">
+      <h2 data-t>Senha da página</h2>
+      <div class="linha"><label><span data-t>Senha atual</span><input type="password" id="senhaAtual" autocomplete="current-password" required></label><label><span data-t>Senha nova</span><input type="password" id="senhaNova" autocomplete="new-password" minlength="8" required></label></div>
+      <div class="acoes"><button class="sec" data-t>Trocar a senha</button></div>
+    </form>
+    <div class="cartao">
+      <h2 data-t>Conta do Telegram</h2>
+      <p class="dica" data-t>Desconectar para as cópias deste servidor. Os arquivos continuam no Telegram e os outros computadores continuam conectados.</p>
+      <div class="acoes"><button class="perigo" id="btDesconectar" data-t>Desconectar do Telegram</button></div>
+    </div>
+  </section>
+
+  <section class="tela oculto" id="tela-log"><h1 data-t>Registro</h1><pre class="log" id="log" tabindex="0"></pre></section>
+</main>
+<div class="toast oculto" id="toast" role="status"></div>
+<script src="/app.js"></script>
+</body>
+</html>

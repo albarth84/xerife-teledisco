@@ -7,7 +7,7 @@ const raiz = path.join(__dirname, '..');
 const chaves = new Set();
 const norm = (s) => s.replace(/\s+/g, ' ').trim();
 
-const html = fs.readFileSync(path.join(raiz, 'renderer', 'index.html'), 'utf8');
+const html = ['renderer/index.html', 'server/web/index.html'].map((f) => fs.readFileSync(path.join(raiz, f), 'utf8')).join('\n');
 for (const m of html.matchAll(/<(\w+)\b[^>]*\sdata-t(?=[\s>])[^>]*>/g)) {
   const tag = m[1];
   let i = m.index + m[0].length, nivel = 1;
@@ -19,7 +19,7 @@ for (const m of html.matchAll(/<(\w+)\b[^>]*\sdata-t(?=[\s>])[^>]*>/g)) {
 }
 for (const m of html.matchAll(/data-t-ph[^>]*placeholder="([^"]*)"/g)) chaves.add(m[1]);
 
-const js = ['main.js', 'renderer/app.js', ...fs.readdirSync(path.join(raiz, 'src')).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => 'src/' + f), 'server/tdisk-server.js', 'server/copia-proxmox.js'];
+const js = ['main.js', 'renderer/app.js', ...fs.readdirSync(path.join(raiz, 'src')).filter((f) => f.endsWith('.js') && f !== 'i18n.js').map((f) => 'src/' + f), 'server/tdisk-server.js', 'server/copia-proxmox.js', 'server/pagina.js', 'server/web/app.js'];
 for (const f of js) {
   const s = fs.readFileSync(path.join(raiz, f), 'utf8');
   for (const m of s.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)) chaves.add(m[1].replace(/\\'/g, "'"));

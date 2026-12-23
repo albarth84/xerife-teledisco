@@ -113,8 +113,6 @@ class DriveServer {
       return res.end();
     }
     const p = this._pathOf(req);
-    // API do T-Disk Server (ex.: limpeza dos backups do Proxmox); não é um caminho da unidade
-    if (this.ganchos.api && (p === '/.tdisk' || p.startsWith('/.tdisk/'))) return this.ganchos.api(req, res, p.slice('/.tdisk'.length) || '/');
     res.setHeader('DAV', '1,2');
     res.setHeader('MS-Author-Via', 'DAV');
     if (ehLixoMac(p) && req.method !== 'OPTIONS') return this._handleLixo(req, res, p);
