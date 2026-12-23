@@ -554,7 +554,6 @@
     "In caricamento": "Uploading",
     "Attiva i simboli...": "Turn on the badges...",
     "Canale \"{c}\" eliminato da Telegram.": "Channel \"{c}\" deleted from Telegram.",
-    "Impossibile eliminare il canale \"{c}\": {e}": "Couldn't delete channel \"{c}\": {e}",
     "Non serve salvare tutto il disco: scegli la tua cartella personale, {p}.": "No need to back up the whole disk: choose your home folder, {p}.",
     "Resta attivo qui nell'area di notifica. L'unità rimane montata.": "Still running here in the notification area. The drive stays mounted.",
     "Apri unità {u}": "Open drive {u}",
@@ -602,7 +601,6 @@
     "Svuota tutto...": "Empty all...",
     "Svuotare il cestino? {n} file e le cartelle eliminate vengono cancellati per sempre, anche da Telegram.": "Empty the trash? {n} file(s) and the deleted folders are permanently deleted, from Telegram too.",
     "Svuota il cestino": "Empty trash",
-    "Cestino svuotato.": "Trash emptied.",
     "Eliminare per sempre gli elementi selezionati, anche da Telegram?": "Permanently delete the selected items, from Telegram too?",
     "Elimina per sempre": "Delete permanently",
     "1 giorno": "1 day",
@@ -627,6 +625,13 @@
     "Ripristinato nell'unità.": "Restored to the drive.",
     "Upload": "Upload",
     "Trasferimenti degli altri computer non disponibili: {e}": "Transfers of other computers unavailable: {e}",
+    "Il canale \"{c}\" verrà eliminato tra circa {m} minuti: Telegram chiede di aspettare ({e}).": "Channel \"{c}\" will be deleted in about {m} minutes: Telegram asks to wait ({e}).",
+    "Cestino: ritrovati {n} file della cartella \"{c}\".": "Trash: found {n} file(s) of folder \"{c}\".",
+    "in eliminazione": "being deleted",
+    "Telegram chiede di aspettare circa {m} minuti per eliminare i canali: T-Disk riproverà da solo.": "Telegram asks to wait about {m} minutes before deleting channels: T-Disk will retry by itself.",
+    "Eliminato per sempre.": "Permanently deleted.",
+    "Qui non ci sono file da recuperare.": "There are no files to recover here.",
+    "Torna al cestino": "Back to trash",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).en = d;

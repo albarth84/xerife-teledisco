@@ -14,7 +14,7 @@ const DURATA = GIORNI * 24 * 3600 * 1000;
 const PROVVISORI = /^(~\$|\.~lock\.|\.sb-|~WRL)|\.(tmp|temp|crdownload|download|part|partial|swp)$/i;
 
 class Cestino {
-  constructor(engine) { this.e = engine; }
+  constructor(engine) { this.e = engine; this._letti = new Set(); }
   get index() { return this.e.index; }
   log(...a) { this.e.log(...a); }
   mappa() { const m = this.index.meta; if (!m.cestino || typeof m.cestino !== 'object') m.cestino = {}; return m.cestino; }
@@ -40,7 +40,7 @@ class Cestino {
   lista(dir) {
     const d = norm(dir || '/'), pre = d === '/' ? '/' : keyOf(d) + '/', cartelle = new Map(), file = [];
     const cartella = (nome) => { const p = (d === '/' ? '' : d) + '/' + nome, k = keyOf(p); if (!cartelle.has(k)) cartelle.set(k, { nome, p, dir: true, n: 0, tam: 0, eliminato: 0, scade: Infinity }); return cartelle.get(k); };
-    if (d === '/') for (const [, x] of this._canali()) Object.assign(cartella(baseOf(x.path)), { eliminato: x.nelCestino || x.at || 0, scade: (x.nelCestino || Date.now()) + DURATA });
+    if (d === '/') for (const [, x] of this._canali()) Object.assign(cartella(baseOf(x.path)), { eliminato: x.nelCestino || x.at || 0, scade: (x.nelCestino || Date.now()) + DURATA, inEliminazione: !!x.elimina });
     for (const [id, x] of Object.entries(this.mappa())) {
       if (!keyOf(x.p).startsWith(pre)) continue;
       const resto = x.p.slice(pre.length), i = resto.indexOf('/');
@@ -67,7 +67,7 @@ class Cestino {
   /** Rimette i file al loro posto; se il nome è già occupato aggiunge un numero. */
   ripristina(scelte) {
     const { ids, canali } = this._scelte(scelte), c = this.mappa(), pa = this.e.pastas;
-    const riapri = (e) => { e.off = false; e.at = Date.now(); delete e.nelCestino; if (!this.index.get(e.path)) this.index.mkdirp(e.path, true); };
+    const riapri = (e) => { e.off = false; e.at = Date.now(); delete e.nelCestino; delete e.elimina; delete e.riprova; if (!this.index.get(e.path)) this.index.mkdirp(e.path, true); };
     for (const k of canali) riapri(pa.mapa()[k]);
     let n = 0;
     for (const id of ids) {
@@ -94,7 +94,7 @@ class Cestino {
   svuota() { return this._cancella(new Set(Object.keys(this.mappa())), new Set(this._canali().map(([k]) => k))); }
   async scaduti(adesso = Date.now()) {
     const ids = new Set(Object.entries(this.mappa()).filter(([, x]) => x.q + DURATA <= adesso).map(([k]) => k));
-    const canali = new Set(this._canali().filter(([, x]) => x.nelCestino && x.nelCestino + DURATA <= adesso).map(([k]) => k));
+    const canali = new Set(this._canali().filter(([, x]) => (x.elimina ? (x.riprova || 0) <= adesso : x.nelCestino && x.nelCestino + DURATA <= adesso)).map(([k]) => k));
     if (ids.size || canali.size) await this._cancella(ids, canali);
   }
 
@@ -106,30 +106,38 @@ class Cestino {
     const usati = new Set();
     for (const p of this._tutteLeParti()) if (p.chat) usati.add(String(p.chat.id));
     const eliminati = new Set();
+    let attesa = 0;
     for (const k of canali) {
       const e = pa.mapa()[k], id = String(e.ref.id);
       if (usati.has(id)) continue;
       try { await this.e.tg.eliminaCanale(e.ref); } catch (x) {
-        if (!/CHANNEL_(INVALID|PRIVATE)/.test(x.errorMessage || x.message)) { this.log(t('Impossibile eliminare il canale "{c}": {e}', { c: e.title, e: x.errorMessage || x.message })); continue; }
+if (!/CHANNEL_(INVALID|PRIVATE)/.test(x.errorMessage || x.message)) {
+          // Telegram limita le eliminazioni di canali: si riprova da soli quando lo permette
+          const sec = Number(x.seconds) || 600; attesa = Math.max(attesa, sec);
+          e.elimina = true; e.riprova = Date.now() + sec * 1000 + 5000; e.at = Date.now(); this.index.changed();
+          this.log(t('Il canale "{c}" verrà eliminato tra circa {m} minuti: Telegram chiede di aspettare ({e}).', { c: e.title, m: Math.ceil(sec / 60), e: x.message }));
+          continue;
+        }
       }
-      e.apagado = true; e.at = Date.now(); delete e.nelCestino;
+      e.apagado = true; e.at = Date.now(); delete e.nelCestino; delete e.elimina; delete e.riprova;
       eliminati.add(id); this.index.changed();
       this.log(t('Canale "{c}" eliminato da Telegram.', { c: e.title }));
     }
     await this.e.apagarOrfas(parti.filter((p) => !p.chat || !eliminati.has(String(p.chat.id))));
-    this.log(t('Cestino: eliminati per sempre {n} file.', { n: ids.size }));
-    return ids.size;
+    if (ids.size || eliminati.size) this.log(t('Cestino: eliminati per sempre {n} file.', { n: ids.size }));
+    return { file: ids.size, cartelle: eliminati.size, attesa: Math.ceil(attesa / 60) }; // attesa in minuti
   }
   *_tutteLeParti() {
     for (const n of this.index.nodes.values()) if (n.type === 'file') yield* n.parts || [];
     for (const x of Object.values(this.mappa())) yield* x.parts || [];
   }
 
-  /** Cartelle tolte dalle versioni precedenti (il canale restava su Telegram): entrano nel cestino con i loro file. */
+  /** Cartelle eliminate: rilegge dal canale i file che il cestino non conosce (eliminati con versioni vecchie, che lo ignorano). */
   async adotta(adesso = Date.now()) {
     const noti = new Set([...this._tutteLeParti()].map(tagParte)), c = this.mappa();
     for (const [, e] of this._canali()) {
-      if (e.nelCestino) continue;
+      const id = String(e.ref.id);
+      if (this._letti.has(id) || e.elimina) continue;
       const file = new Map();
       for await (const { msg, info } of this.e.tg.varrerCanal(e.ref, 0)) {
         const parte = { msgId: msg.id, size: info ? info.size : 0, chat: e.ref, dono: true };
@@ -143,10 +151,11 @@ class Cestino {
       }
       for (const f of file.values()) {
         const parts = f.parti.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-        c[`c${e.ref.id}-${parts[0].msgId}`] = { p: f.p, s: parts.reduce((a, x) => a + x.size, 0), m: f.m, parts, q: adesso };
+        c[`c${e.ref.id}-${parts[0].msgId}`] = { p: f.p, s: parts.reduce((a, x) => a + x.size, 0), m: f.m, parts, q: e.nelCestino || adesso };
       }
-      e.nelCestino = adesso; e.at = Math.max(e.at || 0, adesso);
-      this.index.changed();
+      this._letti.add(id);
+      if (!e.nelCestino) { e.nelCestino = adesso; e.at = Math.max(e.at || 0, adesso); this.index.changed(); }
+      if (file.size) { this.index.changed(); this.log(t('Cestino: ritrovati {n} file della cartella "{c}".', { n: file.size, c: e.title })); }
     }
   }
   /** Il canale è stato eliminato da Telegram: i suoi file nel cestino non esistono più. */

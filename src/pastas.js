@@ -61,7 +61,7 @@ class Pastas {
     const pr = (async () => {
       const antiga = this.mapa()[k];
       if (antiga && antiga.off) { // a pasta voltou: reaproveita o canal antigo
-        delete antiga.nelCestino;
+        delete antiga.nelCestino; delete antiga.elimina; delete antiga.riprova;
         antiga.off = false; antiga.at = Date.now(); // i file eliminati prima restano nel cestino
         this.index.changed();
         this.log(t('Cartella "{a}" ricollegata al canale "{b}".', { a: baseOf(top), b: antiga.title }));

@@ -67,7 +67,7 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   cestino.aggiungi([{ path: '/Vecchi/a.txt', size: 3, mtime: 1, parts: [{ msgId: 50, size: 3 }] }, { path: '/b.txt', size: 1, mtime: 1, parts: [{ msgId: 51, size: 1 }] }]);
   assert.strictEqual((await api('stato')).data.cestino.file, 2); assert.deepStrictEqual((await api('cestino-elenco')).data.map((x) => x.nome), ['Vecchi', 'b.txt']);
   assert.strictEqual((await api('cestino-ripristina', { scelte: [{ p: '/Vecchi' }] })).data, 1); assert.ok(index.get('/Vecchi/a.txt'));
-  if (!DEMO) { assert.strictEqual((await api('cestino-svuota')).data, 1); assert.strictEqual((await api('cestino-elenco')).data.length, 0); }
+  if (!DEMO) { assert.strictEqual((await api('cestino-svuota')).data.file, 1); assert.strictEqual((await api('cestino-elenco')).data.length, 0); }
   console.log('OK: cestino dalla pagina');
 
   // computador da rede: só entra pelo próprio IP e só na própria pasta

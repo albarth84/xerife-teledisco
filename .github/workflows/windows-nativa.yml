@@ -1,7 +1,7 @@
 # Compila e prova l'app nativa per Windows, con le foto delle schermate (Actions > Windows nativa > Artifacts).
 name: Windows nativa
 on: { workflow_dispatch: {} }
-permissions: { contents: read }
+permissions: { contents: write }
 env:
   TELEDISCO_API_ID: ${{ secrets.TELEDISCO_API_ID }}
   TELEDISCO_API_HASH: ${{ secrets.TELEDISCO_API_HASH }}
@@ -30,3 +30,7 @@ jobs:
         with: { name: foto, path: foto/, retention-days: 3 }
       - uses: actions/upload-artifact@v4
         with: { name: installer, path: dist-nativo/T-Disk*.exe, retention-days: 3 }
+      - name: Aggiorna la versione di prova (pre-release, non proposta dagli aggiornamenti)
+        run: |
+          gh release view prova 2>$null || gh release create prova --prerelease --title 'T-Disk: versione di prova' --notes 'App native in prova. Gli aggiornamenti automatici non la propongono.'
+          gh release upload prova dist-nativo/T-Disk.exe dist-nativo/T-Disk-Portatile.exe --clobber

@@ -156,8 +156,14 @@ function req(port, method, p, body, headers = {}) {
   const vecchio = tg.novoCanal('Vecchia'); tg.postar(vecchio, 'uno.txt', Buffer.from('1')); await pa.detectar(); await pa.importar();
   Object.assign(pa.entrada('/Vecchia'), { off: true }); index.remove('/Vecchia');
   await ce.adotta(); assert.deepStrictEqual(voci('/Vecchia'), ['uno.txt']); await ce.adotta(); assert.strictEqual(ce.info().file, 1);
+  // una versione vecchia ha perso l'elenco: al prossimo avvio si ritrova
+  index.meta.cestino = {}; ce._letti.clear(); await ce.adotta(); assert.deepStrictEqual(voci('/Vecchia'), ['uno.txt']);
   ce.ripristina([{ p: '/Vecchia' }]); await pa.importar(); assert.strictEqual((await req(port, 'GET', '/Vecchia/uno.txt')).body.toString(), '1'); assert.strictEqual(index.list('/Vecchia').length, 1);
-  await req(port, 'DELETE', '/Vecchia'); await ce.svuota(); assert.ok(!tg.canais.has(vecchio.id)); await pa.detectar();
+  await req(port, 'DELETE', '/Vecchia');
+  // Telegram fa aspettare: lo si dice, e l'eliminazione avviene da sola dopo
+  const vera = tg.eliminaCanale; tg.eliminaCanale = async () => { throw Object.assign(new Error('attendi'), { errorMessage: 'FLOOD', seconds: 300 }); };
+  assert.deepStrictEqual(await ce.svuota(), { file: 1, cartelle: 0, attesa: 5 }); assert.strictEqual(ce.lista('/')[0].inEliminazione, true); tg.eliminaCanale = vera;
+  await ce.scaduti(Date.now() + 200e3); assert.ok(tg.canais.has(vecchio.id)); await ce.scaduti(Date.now() + 320e3); assert.ok(!tg.canais.has(vecchio.id)); assert.strictEqual(ce.info().cartelle, 0); await pa.detectar();
   console.log('OK: cestino: adotta le cartelle eliminate con le versioni precedenti');
 
   // 8) canal apagado no Telegram -> pasta sai da unidade

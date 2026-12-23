@@ -194,7 +194,6 @@ function desenharCestino(c) {
 }
 async function cesLeggi(dir) {
   let l; try { l = await pedir('cestino-elenco', { cartella: dir }); } catch (e) { if (!e.acesso) toast(e.message, true); return; }
-  if (!l.length && dir !== '/') return cesLeggi('/');
   cesDir = dir; let c = '';
   const voci = [[t('Cestino'), '/'], ...dir.split('/').filter(Boolean).map((x) => [x, c += '/' + x])];
   $('cesCaminho').replaceChildren(...voci.flatMap(([n, p], i) => { const b = el('button', 'link', n); b.onclick = () => cesLeggi(p); return i ? [el('span', '', '›'), b] : [b]; }));
@@ -202,15 +201,19 @@ async function cesLeggi(dir) {
     const r = el('div', 'conv'), i = el('input'); i.type = 'checkbox'; i.dataset.v = JSON.stringify(x.dir ? { p: x.p } : { id: x.id }); i.setAttribute('aria-label', x.nome); i.onchange = cesBottoni;
     const n = x.dir ? el('button', 'link t', x.nome) : el('span', 't', x.nome); if (x.dir) n.onclick = () => cesLeggi(x.p); n.title = x.p;
     const g = Math.max(0, Math.ceil((x.scade - Date.now()) / 864e5));
-    r.append(i, n, el('span', 'tag', `${x.dir ? t('{n} file · {s}', { n: x.n, s: fmt(x.tam) }) : fmt(x.tam)} · ${quando(x.eliminato)} · ${g === 1 ? t('1 giorno') : t('{n} giorni', { n: g })}`)); return r;
-  }) : [el('p', 'vazio', t('Il cestino è vuoto'))])); cesBottoni();
+    r.append(i, n, el('span', 'tag', `${x.dir ? t('{n} file · {s}', { n: x.n, s: fmt(x.tam) }) : fmt(x.tam)} · ${quando(x.eliminato)} · ${x.inEliminazione ? t('in eliminazione') : g === 1 ? t('1 giorno') : t('{n} giorni', { n: g })}`)); return r;
+  }) : [el('p', 'vazio', dir === '/' ? t('Il cestino è vuoto') : t('Cartella vuota.'))])); cesBottoni();
 }
 const cesScelte = () => [...document.querySelectorAll('#cesItens input:checked')].map((i) => JSON.parse(i.dataset.v));
 function cesBottoni() { const n = cesScelte().length; $('btCesRipristina').disabled = $('btCesElimina').disabled = !n; }
-const cesFai = async (b, a, d, ok) => { if (await mandar(b, a, d, ok)) await cesLeggi(cesDir); cesBottoni(); };
+const cesFai = async (b, a, d, ok) => {
+  b.disabled = true;
+  try { const r = await pedir(a, d); toast(r && r.attesa ? t('Telegram chiede di aspettare circa {m} minuti per eliminare i canali: T-Disk riproverà da solo.', { m: r.attesa }) : ok || t('Eliminato per sempre.')); await atualizar(); await cesLeggi(cesDir); } catch (e) { if (!e.acesso) toast(e.message, true); }
+  b.disabled = false; cesBottoni();
+};
 $('btCesRipristina').onclick = (ev) => cesFai(ev.target, 'cestino-ripristina', { scelte: cesScelte() }, t('Ripristinato nell\'unità.'));
 $('btCesElimina').onclick = (ev) => { if (confirm(t('Eliminare per sempre gli elementi selezionati, anche da Telegram?'))) cesFai(ev.target, 'cestino-elimina', { scelte: cesScelte() }); };
-$('btCesSvuota').onclick = (ev) => { if (confirm(t('Svuotare il cestino? {n} file e le cartelle eliminate vengono cancellati per sempre, anche da Telegram.', { n: $('cesN').textContent || 0 }))) cesFai(ev.target, 'cestino-svuota', null, t('Cestino svuotato.')); };
+$('btCesSvuota').onclick = (ev) => { if (confirm(t('Svuotare il cestino? {n} file e le cartelle eliminate vengono cancellati per sempre, anche da Telegram.', { n: $('cesN').textContent || 0 }))) cesFai(ev.target, 'cestino-svuota'); };
 
 let assinatura = '';
 function desenharBackups(backups) {
