@@ -69,13 +69,13 @@
     </div>
     <form class="cartao" id="formPve">
       <h2 data-t>Programação</h2>
-      <label class="chave"><input type="checkbox" id="pveLigado"> <span data-t>Copiar sozinho toda semana</span></label>
+      <label class="chave"><input type="checkbox" id="pveLigado"> <span data-t>Copiar sozinho nos dias marcados</span></label>
+      <fieldset class="dias"><legend data-t>Dias</legend><div id="pveDias"></div><button type="button" class="link" id="btTodos" data-t>Todos os dias</button></fieldset>
       <div class="linha">
-        <label><span data-t>Dia</span><select id="pveDia"></select></label>
         <label><span data-t>Hora</span><select id="pveHora"></select></label>
         <label><span data-t>Backups guardados de cada VM</span><input type="number" id="pveManter" min="1" max="52" required></label>
       </div>
-      <p class="dica" data-t>Vai o backup mais recente de cada VM e contêiner. Os que passam do limite são apagados do Telegram depois de uma cópia sem erros; os do disco do Proxmox nunca são tocados.</p>
+      <p class="dica" data-t>A cada cópia vai o backup mais recente de cada VM e contêiner: com todos os dias marcados e 7 guardados, você tem a última semana. Os que passam do limite são apagados do Telegram depois de uma cópia sem erros; os do disco do Proxmox nunca são tocados.</p>
       <div class="acoes"><button class="prim" data-t>Salvar</button></div>
     </form>
     <div class="cartao"><h2 data-t>Backups no Telegram</h2><div id="backups"></div></div>

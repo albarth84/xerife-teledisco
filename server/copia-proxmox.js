@@ -1,5 +1,5 @@
 'use strict';
-// Cópia semanal dos backups do Proxmox para a unidade. A pasta "dump" do Proxmox chega ao contêiner só para
+// Cópia programada dos backups do Proxmox para a unidade. A pasta "dump" do Proxmox chega ao contêiner só para
 // leitura: nada é instalado no host e o job noturno do vzdump não espera o envio.
 // De cada VM/contêiner sobe só o backup mais recente; na unidade ficam os N últimos de cada um.
 const fs = require('fs');
@@ -15,36 +15,41 @@ class CopiaProxmox {
    * @param {string} o.origem  pasta dump do Proxmox (só leitura)
    * @param {string} o.destino  pasta na unidade (ex.: /Proxmox/pxmx)
    * @param {number} o.manter  quantos backups de cada VM ficam na unidade
-   * @param {number} o.dia  dia da semana (0 = domingo)
+   * @param {number[]} o.dias  dias da semana (0 = domingo)
    * @param {number} o.hora
    * @param {() => object} o.lerEstado  { ultima, erros }
    * @param {(e: object) => void} o.salvarEstado
    */
   constructor(o) { this.ligado = true; Object.assign(this, o); this.log = o.log || (() => {}); this.rodando = null; }
 
-  /** Último horário marcado que já passou. */
-  _marcado(agora = new Date()) {
-    const d = new Date(agora);
-    d.setHours(this.hora, 0, 0, 0);
-    d.setDate(d.getDate() - ((d.getDay() - this.dia + 7) % 7));
-    if (d > agora) d.setDate(d.getDate() - 7);
-    return d.getTime();
+  /** Horário marcado mais próximo de 'agora': o último que já passou (sentido -1) ou o próximo (1). */
+  _marcado(agora = new Date(), sentido = -1) {
+    for (let i = 0; i <= 7; i++) {
+      const d = new Date(agora);
+      d.setDate(d.getDate() + i * sentido);
+      d.setHours(this.hora, 0, 0, 0);
+      if (this.dias.includes(d.getDay()) && (sentido < 0 ? d <= agora : d > agora)) return d.getTime();
+    }
+    return null;
   }
 
   /** Está na hora? (se o servidor estava desligado no horário, copia quando voltar; se falhou, tenta 1 h depois) */
   devida(agora = new Date()) {
     const e = this.lerEstado();
     if (!this.ligado) return false;
-    return Math.max(e.ultima || 0, e.pulada || 0) < this._marcado(agora) && (e.tentativa || 0) + 3600 * 1000 <= agora.getTime();
+    return this._feitaAte(e) < this._marcado(agora) && (e.tentativa || 0) + 3600 * 1000 <= agora.getTime();
   }
+
+  /** Conta o início da última cópia: se ela passou do horário seguinte, os backups novos ainda precisam ir. */
+  _feitaAte(e) { return Math.max(e.ultimaInicio || e.ultima || 0, e.pulada || 0); }
 
   /** Próxima cópia automática (ms), ou null se está desligada. */
   proxima(agora = new Date()) {
     if (!this.ligado) return null;
     if (this.devida(agora)) return agora.getTime();
     const e = this.lerEstado(), m = this._marcado(agora);
-    if (Math.max(e.ultima || 0, e.pulada || 0) < m) return (e.tentativa || 0) + 3600 * 1000;
-    const d = new Date(m); d.setDate(d.getDate() + 7); return d.getTime();
+    if (this._feitaAte(e) < m) return (e.tentativa || 0) + 3600 * 1000;
+    return this._marcado(agora, 1);
   }
 
   iniciar() {
@@ -54,7 +59,7 @@ class CopiaProxmox {
   }
   parar() { clearInterval(this._timer); this._encerrando = true; this.interromper(); }
 
-  /** Para a cópia em andamento; a próxima automática fica para a semana seguinte. */
+  /** Para a cópia em andamento; a próxima automática fica para o horário seguinte. */
   interromper() {
     this.parando = true;
     if (this._req) this._req.destroy(new Error('interrompido'));
@@ -89,7 +94,7 @@ class CopiaProxmox {
     if (!falhas.length) await this._limpar();
     const horas = (Date.now() - inicio) / 3600000;
     const e = this.lerEstado();
-    this.salvarEstado({ ...e, ultima: falhas.length ? e.ultima : Date.now(), falhas, enviados, bytes });
+    this.salvarEstado({ ...e, ...(falhas.length ? {} : { ultima: Date.now(), ultimaInicio: inicio }), falhas, enviados, bytes });
     this.log(falhas.length ? t('Proxmox: cópia incompleta ({n} falha(s)); nova tentativa em 1 hora.', { n: falhas.length })
       : t('Proxmox: cópia pronta, {n} backup(s) novo(s), {g} GB em {h} h.', { n: enviados, g: t.num(bytes / 1e9, 1), h: t.num(horas, 1) }));
     if (falhas.length && !(e.falhas || []).length && this.avisar) await Promise.resolve(this.avisar(t('⚠️ T-Disk: a cópia dos backups do Proxmox falhou.') + '\n' + falhas.join('\n'))).catch(() => {});

@@ -425,11 +425,8 @@
     "Copiar agora": "Copia adesso",
     "Parar a cópia": "Ferma la copia",
     "Programação": "Programmazione",
-    "Copiar sozinho toda semana": "Copia in automatico ogni settimana",
-    "Dia": "Giorno",
     "Hora": "Ora",
     "Backups guardados de cada VM": "Backup conservati per ogni VM",
-    "Vai o backup mais recente de cada VM e contêiner. Os que passam do limite são apagados do Telegram depois de uma cópia sem erros; os do disco do Proxmox nunca são tocados.": "Viene inviato il backup più recente di ogni VM e container. Quelli oltre il limite vengono eliminati da Telegram dopo una copia senza errori; quelli sul disco di Proxmox non vengono mai toccati.",
     "Backups no Telegram": "Backup su Telegram",
     "Nome deste servidor no Telegram (Configurações › Dispositivos)": "Nome di questo server in Telegram (Impostazioni › Dispositivi)",
     "Ligada, os próximos envios deste servidor vão cifrados: nem o Telegram consegue abrir. Os backups já enviados ficam como estão. <b>Se você esquecer a senha, os arquivos cifrados não podem ser recuperados.</b> No Mac e no Windows será preciso digitar a mesma senha para abri-los.": "Se è attiva, i prossimi invii di questo server saranno cifrati: nemmeno Telegram può aprirli. I backup già inviati restano come sono. <b>Se dimentichi la password, i file cifrati non si possono recuperare.</b> Sul Mac e su Windows servirà la stessa password per aprirli.",
@@ -479,6 +476,11 @@
     "Programação salva.": "Programmazione salvata.",
     "Criptografia desligada.": "Cifratura disattivata.",
     "Desconectar este servidor do Telegram?": "Scollegare questo server da Telegram?",
+    "Copiar sozinho nos dias marcados": "Copia in automatico nei giorni scelti",
+    "Dias": "Giorni",
+    "Todos os dias": "Tutti i giorni",
+    "Escolha pelo menos um dia.": "Scegli almeno un giorno.",
+    "A cada cópia vai o backup mais recente de cada VM e contêiner: com todos os dias marcados e 7 guardados, você tem a última semana. Os que passam do limite são apagados do Telegram depois de uma cópia sem erros; os do disco do Proxmox nunca são tocados.": "A ogni copia viene inviato il backup più recente di ogni VM e container: con tutti i giorni scelti e 7 conservati, hai l'ultima settimana. Quelli oltre il limite vengono eliminati da Telegram dopo una copia senza errori; quelli sul disco di Proxmox non vengono mai toccati.",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).it = d;

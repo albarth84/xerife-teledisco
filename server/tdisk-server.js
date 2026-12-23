@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // T-Disk Server: o mesmo motor do app, sem janela, para servidores Linux (contêiner LXC no Proxmox, Docker).
-// Copia toda semana os backups do Proxmox para a unidade e serve a unidade por WebDAV (token obrigatório).
+// Copia nos dias marcados os backups do Proxmox para a unidade e serve a unidade por WebDAV (token obrigatório).
 // Tudo se configura na página web (login no Telegram, cópias, criptografia...).
 //
 //   tdisk-server          serviço (systemd)
@@ -70,7 +70,7 @@ async function servico() {
 
   let copia = null;
   if (process.env.TDISK_PVE_DUMP) {
-    const o = { ligado: true, dia: 0, hora: 6, manter: 4, ...config.proxmoxOpcoes };
+    const o = { ligado: true, dias: [0], hora: 6, manter: 4, ...config.proxmoxOpcoes };
     copia = new CopiaProxmox({
       engine, log: engine.log, origem: process.env.TDISK_PVE_DUMP, destino: process.env.TDISK_PVE_DESTINO || '/Proxmox', ...o,
       lerEstado: () => config.proxmox || {}, salvarEstado: (e) => { config.proxmox = e; salvarConfig(config); },

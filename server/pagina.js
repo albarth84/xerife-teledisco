@@ -129,7 +129,9 @@ class Pagina {
       'copia-ferma': () => precisa().interromper(),
       'copia-opzioni': (o) => {
         const int = (v, min, max) => { const x = Number(v); if (!Number.isInteger(x) || x < min || x > max) throw new Error(t('Valor inválido.')); return x; };
-        const novo = { ligado: !!o.ligado, dia: int(o.dia, 0, 6), hora: int(o.hora, 0, 23), manter: int(o.manter, 1, 52) };
+        const dias = [...new Set(Array.isArray(o.dias) ? o.dias.map((d) => int(d, 0, 6)) : [])].sort();
+        if (o.ligado && !dias.length) throw new Error(t('Escolha pelo menos um dia.'));
+        const novo = { ligado: !!o.ligado, dias: dias.length ? dias : precisa().dias, hora: int(o.hora, 0, 23), manter: int(o.manter, 1, 52) };
         Object.assign(precisa(), novo);
         config.proxmoxOpcoes = novo; this.salvarConfig();
       },
@@ -151,7 +153,7 @@ class Pagina {
         return m && { nome, caminho: x.path, tipo: m[1] === 'qemu' ? 'VM' : 'CT', id: Number(m[2]), maquina: this._nomes.v[m[2]] || '', data: m[3], byte: x.size, cifrato: x.parts.some((p) => p.cx) };
       }).filter(Boolean).sort((a, b) => a.id - b.id || (a.data < b.data ? 1 : -1));
       const e = copia.lerEstado();
-      proxmox = { emCurso: !!copia.rodando, progresso: copia.progresso || null, ultima: e.ultima || null, falhas: e.falhas || [], proxima: copia.proxima(), ligado: copia.ligado, dia: copia.dia, hora: copia.hora, manter: copia.manter, destino: copia.destino, backups };
+      proxmox = { emCurso: !!copia.rodando, progresso: copia.progresso || null, ultima: e.ultima || null, falhas: e.falhas || [], proxima: copia.proxima(), ligado: copia.ligado, dias: copia.dias, hora: copia.hora, manter: copia.manter, destino: copia.destino, backups };
     }
     return {
       versao: this.versao, idioma: i18n.idioma(), idiomas: i18n.IDIOMAS, status: s.status, semRede: s.semRede, utente: s.user && { nome: s.user.name, username: s.user.username }, qr: s.qr && s.qr.dataUrl,

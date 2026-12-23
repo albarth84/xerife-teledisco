@@ -28,7 +28,7 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
     state: () => ({ status: 'conectado', user: { name: 'Prova' }, stats: { files: 12, bytes: 45e9 }, activity: DEMO ? [{ type: 'enviando', name: nome, done: 6.2e9, total: 18.7e9, started: Date.now() - 1500e3 }] : [], cifra: { ligado: false, existe: false, desbloqueada: false }, log: ['[10:00:00] Proxmox: esempio'] }),
   };
   let est = {};
-  const copia = new CopiaProxmox({ engine, origem: tmp, destino: '/Proxmox', manter: 4, dia: 0, hora: 6, lerEstado: () => est, salvarEstado: (e) => { est = e; } });
+  const copia = new CopiaProxmox({ engine, origem: tmp, destino: '/Proxmox', manter: 4, dias: [0], hora: 6, lerEstado: () => est, salvarEstado: (e) => { est = e; } });
   if (DEMO) { copia.rodando = true; copia.progresso = { feitos: 5, total: 9 }; }
   const config = {};
   const pag = new Pagina({ engine, copia, config, salvarConfig: () => {}, token: 'segredo', versao: '0', unidade: {} });
@@ -55,9 +55,9 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   assert.strictEqual((await api('dispositivo', { nome: 'X' }, { Origin: 'http://malvado.example' })).http, 403);
   assert.strictEqual(chamou, null);
   await api('dispositivo', { nome: 'Casa' }); assert.deepStrictEqual(chamou, ['nome', 'Casa']);
-  assert.strictEqual((await api('copia-opzioni', { ligado: true, dia: 9, hora: 6, manter: 4 })).ok, false);
-  assert.strictEqual((await api('copia-opzioni', { ligado: false, dia: 3, hora: 22, manter: 2 })).ok, true);
-  assert.deepStrictEqual([copia.ligado, copia.dia, copia.manter, copia.proxima(), config.proxmoxOpcoes.hora], [false, 3, 2, null, 22]);
+  assert.strictEqual((await api('copia-opzioni', { ligado: true, dias: [9], hora: 6, manter: 4 })).ok, false);
+  assert.strictEqual((await api('copia-opzioni', { ligado: false, dias: [3, 1, 3], hora: 22, manter: 2 })).ok, true);
+  assert.deepStrictEqual([copia.ligado, copia.dias, copia.manter, copia.proxima(), config.proxmoxOpcoes.hora], [false, [1, 3], 2, null, 22]);
   assert.strictEqual(await (await fetch(`${base}/scarica?p=${encodeURIComponent('/Proxmox/' + nome)}`, { headers: { cookie } })).text(), dado.toString());
   assert.strictEqual((await api('constructor')).http, 404);
   console.log('OK: estado, opções e download');
@@ -67,7 +67,7 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   assert.strictEqual((await api('senha-pagina', { atual: 'senha-longa', nova: 'nova-senha-1' })).ok, true);
   const novo = cookie; cookie = antigo;
   assert.strictEqual((await api('stato')).http, 401, 'trocar a senha derruba as outras sessões'); cookie = novo;
-  if (DEMO) { copia.ligado = true; copia.manter = 4; copia.dia = 0; copia.hora = 6; console.log('demo', base, 'nova-senha-1'); return; }
+  if (DEMO) { copia.ligado = true; copia.manter = 4; copia.dias = [0, 1, 2, 3, 4, 5, 6]; copia.hora = 6; console.log('demo', base, 'nova-senha-1'); return; }
   for (let i = 0; i < 5; i++) await api('entrar', { senha: 'chute' });
   assert.strictEqual((await api('entrar', { senha: 'nova-senha-1' })).ok, false, 'espera depois de 5 erros');
   console.log('OK: senha da página e limite de tentativas\nTUDO OK');

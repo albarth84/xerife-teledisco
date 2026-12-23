@@ -15,6 +15,8 @@ const mostrar = (id, sim) => $(id).classList.toggle('oculto', !sim);
 // ---------- idioma (mesmo esquema do app: o texto em português é a chave) ----------
 const originais = new WeakMap();
 let idiomaAtual = null;
+const diasMarcados = () => [...document.querySelectorAll('#pveDias input:checked')].map((i) => Number(i.value));
+const marcarDias = (dias) => { for (const i of document.querySelectorAll('#pveDias input')) i.checked = dias.includes(Number(i.value)); };
 function aplicarIdioma(l) {
   if (l === idiomaAtual) return;
   idiomaAtual = window.I18N.setIdioma(l);
@@ -23,11 +25,15 @@ function aplicarIdioma(l) {
     e.innerHTML = t(originais.get(e));
   }
   document.documentElement.lang = t.locale();
-  const dia = $('pveDia').value, hora = $('pveHora').value;
+  const dias = diasMarcados(), hora = $('pveHora').value;
   // 7/1/2024 foi domingo
-  $('pveDia').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => new Option(new Date(2024, 0, 7 + d).toLocaleDateString(t.locale(), { weekday: 'long' }), d)));
+  $('pveDias').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => {
+    const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = d; i.checked = dias.includes(d);
+    l.append(i, new Date(2024, 0, 7 + d).toLocaleDateString(t.locale(), { weekday: 'long' }));
+    return l;
+  }));
   $('pveHora').replaceChildren(...Array.from({ length: 24 }, (_, h) => new Option(`${String(h).padStart(2, '0')}:00`, h)));
-  if (dia) { $('pveDia').value = dia; $('pveHora').value = hora; }
+  if (hora) $('pveHora').value = hora;
 }
 
 function toast(msg, erro) {
@@ -88,7 +94,7 @@ function preencher(s) {
   $('idioma').replaceChildren(...s.idiomas.map(([v, nome]) => new Option(nome, v)));
   $('idioma').value = s.idioma;
   $('dispositivo').value = s.dispositivo;
-  if (s.proxmox) { $('pveLigado').checked = s.proxmox.ligado; $('pveDia').value = s.proxmox.dia; $('pveHora').value = s.proxmox.hora; $('pveManter').value = s.proxmox.manter; }
+  if (s.proxmox) { $('pveLigado').checked = s.proxmox.ligado; marcarDias(s.proxmox.dias); $('pveHora').value = s.proxmox.hora; $('pveManter').value = s.proxmox.manter; }
 }
 
 const NOMES_STATUS = () => ({ conectado: t('conectado'), reconectando: t('reconectando...'), 'aguardando-qr': t('aguardando o QR Code'), 'aguardando-senha': t('aguardando a senha') });
@@ -171,7 +177,8 @@ function desenharProxmox(p, ligado) {
 $('form2fa').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'senha-telegram', { senha: $('senha2fa').value })) $('form2fa').reset(); };
 $('btCopiar').onclick = (ev) => mandar(ev.target, 'copia-avvia', null, t('Cópia iniciada.'));
 $('btParar').onclick = (ev) => { if (confirm(t('Parar a cópia? O backup que está sendo enviado recomeça do zero na próxima vez.'))) mandar(ev.target, 'copia-ferma', null, t('Cópia interrompida.')); };
-$('formPve').onsubmit = (ev) => { ev.preventDefault(); mandar(ev.submitter, 'copia-opzioni', { ligado: $('pveLigado').checked, dia: Number($('pveDia').value), hora: Number($('pveHora').value), manter: Number($('pveManter').value) }, t('Programação salva.')); };
+$('btTodos').onclick = () => marcarDias([0, 1, 2, 3, 4, 5, 6]);
+$('formPve').onsubmit = (ev) => { ev.preventDefault(); mandar(ev.submitter, 'copia-opzioni', { ligado: $('pveLigado').checked, dias: diasMarcados(), hora: Number($('pveHora').value), manter: Number($('pveManter').value) }, t('Programação salva.')); };
 $('formNome').onsubmit = async (ev) => { ev.preventDefault(); if (await mandar(ev.submitter, 'dispositivo', { nome: $('dispositivo').value }, t('Nome do dispositivo salvo.'))) { preenchido = false; atualizar(); } };
 $('idioma').onchange = (ev) => mandar(ev.target, 'idioma', { idioma: ev.target.value });
 $('formCifra').onsubmit = async (ev) => {

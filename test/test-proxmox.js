@@ -32,7 +32,7 @@ const b = (tipo, id, dia, ext) => `vzdump-${tipo}-${id}-2026_12_${dia}-02_00_00.
   server.carenciaApagar = 0;
   await server.listen(0);
   let estado = {}; const avisos = [];
-  const c = new CopiaProxmox({ engine: { index, server, token: 'tok' }, origem: dump, destino: '/Proxmox/pxmx', manter: 2, dia: 0, hora: 6, lerEstado: () => estado, salvarEstado: (e) => { estado = e; }, avisar: (m) => { avisos.push(m); } });
+  const c = new CopiaProxmox({ engine: { index, server, token: 'tok' }, origem: dump, destino: '/Proxmox/pxmx', manter: 2, dias: [0], hora: 6, lerEstado: () => estado, salvarEstado: (e) => { estado = e; }, avisar: (m) => { avisos.push(m); } });
   const grava = (n, tam) => { const d = crypto.randomBytes(tam); fs.writeFileSync(path.join(dump, n), d); return d; };
 
   const v1 = grava(b('qemu', 101, 20, 'vma.zst'), 3e6); grava(b('qemu', 101, 20, 'vma.zst.notes'), 20); grava(b('lxc', 100, 20, 'tar.zst'), 1e6);
@@ -57,6 +57,14 @@ const b = (tipo, id, dia, ext) => `vzdump-${tipo}-${id}-2026_12_${dia}-02_00_00.
   // horário: domingo 6 h
   assert.strictEqual(new Date(c._marcado(new Date(2026, 11, 23, 10))).toDateString(), new Date(2026, 11, 20).toDateString());
   assert.strictEqual(new Date(c._marcado(new Date(2026, 11, 20, 5))).toDateString(), new Date(2026, 11, 13).toDateString());
-  console.log('OK: limpeza e horário semanal\nTUDO OK');
+  // todos os dias às 6 h; e uma cópia que passou do horário seguinte não conta como feita para ele
+  c.dias = [0, 1, 2, 3, 4, 5, 6];
+  assert.strictEqual(c._marcado(new Date(2026, 11, 23, 10)), new Date(2026, 11, 23, 6).getTime());
+  assert.strictEqual(c._marcado(new Date(2026, 11, 23, 10), 1), new Date(2026, 11, 24, 6).getTime());
+  estado = { ultimaInicio: new Date(2026, 11, 22, 23).getTime(), ultima: new Date(2026, 11, 23, 8).getTime() };
+  assert.strictEqual(c.devida(new Date(2026, 11, 23, 9)), true);
+  c.dias = [3]; // quarta
+  assert.strictEqual(c._marcado(new Date(2026, 11, 23, 6), 1), new Date(2026, 11, 30, 6).getTime());
+  console.log('OK: limpeza e programação\nTUDO OK');
   await server.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0);
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });
