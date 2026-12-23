@@ -411,8 +411,6 @@
     "arquivos na unidade": "file nell'unità",
     "guardados no Telegram": "salvati su Telegram",
     "criptografia dos novos envios": "cifratura dei nuovi invii",
-    "Backups do Proxmox": "Backup di Proxmox",
-    "Backups no Telegram": "Backup su Telegram",
     "Nome deste servidor no Telegram (Configurações › Dispositivos)": "Nome di questo server in Telegram (Impostazioni › Dispositivi)",
     "Ligada, os próximos envios deste servidor vão cifrados: nem o Telegram consegue abrir. Os backups já enviados ficam como estão. <b>Se você esquecer a senha, os arquivos cifrados não podem ser recuperados.</b> No Mac e no Windows será preciso digitar a mesma senha para abri-los.": "Se è attiva, i prossimi invii di questo server saranno cifrati: nemmeno Telegram può aprirli. I backup già inviati restano come sono. <b>Se dimentichi la password, i file cifrati non si possono recuperare.</b> Sul Mac e su Windows servirà la stessa password per aprirli.",
     "Senha da criptografia": "Password di cifratura",
@@ -450,8 +448,15 @@
     "Nenhum backup no Telegram ainda.": "Ancora nessun backup su Telegram.",
     "Criptografia desligada.": "Cifratura disattivata.",
     "Desconectar este servidor do Telegram?": "Scollegare questo server da Telegram?",
-    "Como funciona": "Come funziona",
     "O Proxmox grava os backups direto no T-Disk, sem passar pelo disco do servidor. Dias, horários, VMs e quantas cópias manter se escolhem no Proxmox, em <b>Datacenter › Backup</b>, com o storage <b>T-Disk</b>. Para restaurar: storage <b>T-Disk › Backups</b>.": "Proxmox scrive i backup direttamente su T-Disk, senza passare dal disco del server. Giorni, orari, VM e quante copie tenere si scelgono in Proxmox, in <b>Datacenter › Backup</b>, con lo storage <b>T-Disk</b>. Per ripristinare: storage <b>T-Disk › Backup</b>.",
+    "Computadores e serviços": "Computer e servizi",
+    "Backups do Proxmox no Telegram": "Backup di Proxmox su Telegram",
+    "Último backup: {d}": "Ultimo backup: {d}",
+    "O último backup falhou ({d})": "L'ultimo backup non è riuscito ({d})",
+    "Nenhum backup há mais de 3 dias.": "Nessun backup da più di 3 giorni.",
+    "{a} arquivos, {b} no total; {c} novos na última vez.": "{a} file, {b} in totale; {c} nuovi l'ultima volta.",
+    "⚠️ T-Disk: nenhum backup de \"{n}\" há mais de 3 dias.": "⚠️ T-Disk: nessun backup di \"{n}\" da più di 3 giorni.",
+    "⚠️ T-Disk: o backup de \"{n}\" falhou.": "⚠️ T-Disk: il backup di \"{n}\" non è riuscito.",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).it = d;

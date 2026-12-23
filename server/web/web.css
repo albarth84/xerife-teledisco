@@ -32,3 +32,5 @@ button:focus-visible, .link:focus-visible, a:focus-visible, .log:focus-visible {
   .item { grid-template-columns: 1fr auto; }
   .item .tipo { display: none; }
 }
+.bom { color: var(--verde); }
+.ruim { color: var(--rosa); }

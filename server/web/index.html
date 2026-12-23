@@ -29,7 +29,7 @@
   <div class="marca"><img src="/icon.png" alt=""><div><b>T-Disk</b><small>Server <span id="versao"></span></small></div></div>
   <nav>
     <button class="nav ativo" data-tela="stato" data-t>Estado</button>
-    <button class="nav" data-tela="proxmox">Proxmox</button>
+    <button class="nav" data-tela="proxmox">Backup</button>
     <button class="nav" data-tela="opzioni" data-t>Opções</button>
     <button class="nav" data-tela="log" data-t>Registro</button>
   </nav>
@@ -59,12 +59,13 @@
   </section>
 
   <section class="tela oculto" id="tela-proxmox">
-    <h1 data-t>Backups do Proxmox</h1>
+    <h1>Backup</h1>
+    <div class="cartao oculto" id="cartaoComputadores"><h2 data-t>Computadores e serviços</h2><div id="computadores"></div></div>
     <div class="cartao">
-      <h2 data-t>Como funciona</h2>
+      <h2>Proxmox</h2>
       <p data-t>O Proxmox grava os backups direto no T-Disk, sem passar pelo disco do servidor. Dias, horários, VMs e quantas cópias manter se escolhem no Proxmox, em <b>Datacenter › Backup</b>, com o storage <b>T-Disk</b>. Para restaurar: storage <b>T-Disk › Backups</b>.</p>
     </div>
-    <div class="cartao"><h2 data-t>Backups no Telegram</h2><div id="backups"></div></div>
+    <div class="cartao"><h2 data-t>Backups do Proxmox no Telegram</h2><div id="backups"></div></div>
   </section>
 
   <section class="tela oculto" id="tela-opzioni">

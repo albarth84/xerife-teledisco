@@ -1,0 +1,22 @@
+[Unit]
+Description=Backup su T-Disk (restic)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tdisk-backup
+# se passar disso, o sistema encerra só o backup
+MemoryHigh=750M
+MemoryMax=900M
+MemorySwapMax=0
+OOMScoreAdjust=900
+Nice=15
+IOSchedulingClass=idle
+# le foto sono montate in sola lettura per questo servizio
+ProtectSystem=strict
+CacheDirectory=tdisk-backup
+ReadWritePaths=/var/lib /run
+ReadOnlyPaths=-/mnt
+PrivateTmp=yes
+TimeoutStartSec=infinity

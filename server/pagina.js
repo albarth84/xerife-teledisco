@@ -27,8 +27,8 @@ const hash = (senha, sal) => crypto.scryptSync(String(senha), Buffer.from(sal, '
 const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
 class Pagina {
-  constructor({ engine, config, salvarConfig, token, versao, unidade }) {
-    Object.assign(this, { engine, config, salvarConfig, token, versao, unidade });
+  constructor({ engine, relatorios, config, salvarConfig, token, versao, unidade }) {
+    Object.assign(this, { engine, relatorios, config, salvarConfig, token, versao, unidade });
     this.sessoes = new Map(); // cookie -> validade
     this.convite = null;
     this.erros = 0; this.bloqueio = 0;
@@ -94,6 +94,16 @@ class Pagina {
       if (m[1] === 'entrar') return this._entrar(res, o);
       if (!sessao) return this._json(res, 401, { ok: false, temSenha: !!this.config.paginaSenha, idioma: i18n.idioma() });
       if (m[1] === 'convite') { if (sessao !== 'token') return this._json(res, 403, { ok: false, error: '403' }); this.convite = { codigo: crypto.randomBytes(12).toString('hex'), ate: Date.now() + 3600000 }; return this._json(res, 200, { ok: true, data: { codigo: this.convite.codigo } }); }
+      if (m[1] === 'accesso') {
+        if (sessao !== 'token') return this._json(res, 403, { ok: false, error: '403' });
+        if (!/^[a-z0-9-]{1,40}$/i.test(o.nome || '') || !require('net').isIPv4(o.ip || '')) throw new Error('tdisk-server accesso <nome> <ip>');
+        const raiz = `/Backup/${o.nome}`, lista = this.config.acessos, novo = { nome: o.nome, ip: o.ip, raiz, token: crypto.randomBytes(24).toString('hex') };
+        const i = lista.findIndex((a) => a.nome === o.nome);
+        if (i < 0) lista.push(novo); else lista[i] = novo; // de novo com o mesmo nome: troca o token
+        this.salvarConfig();
+        for (const d of ['/Backup', raiz]) if (!this.engine.index.get(d)) { this.engine.index.mkdir(d); if (d === '/Backup' && this.engine.pastas) this.engine.pastas.aoCriarPasta(d); }
+        return this._json(res, 200, { ok: true, data: { token: novo.token, raiz } });
+      }
       if (m[1] === 'sair') { this.sessoes.delete(sessao); return this._json(res, 200, { ok: true }); }
       if (m[1] === 'senha-pagina') {
         this._tentar(() => igual(hash(o.atual, this.config.paginaSenha.sal), this.config.paginaSenha.hash), t('A senha atual não está certa.'));
@@ -144,7 +154,7 @@ class Pagina {
     const s = engine.state();
     return {
       versao: this.versao, idioma: i18n.idioma(), idiomas: i18n.IDIOMAS, status: s.status, semRede: s.semRede, utente: s.user && { nome: s.user.name, username: s.user.username }, qr: s.qr && s.qr.dataUrl,
-      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(),
+      dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.relatorios ? this.relatorios.estado() : [],
     };
   }
 

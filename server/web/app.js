@@ -8,6 +8,7 @@ const fmt = (b) => {
   const i = Math.min(Math.floor(Math.log(b) / Math.log(1024)), u.length - 1);
   return t.num(b / 1024 ** i, i ? 1 : 0) + ' ' + u[i];
 };
+const quando = (ms) => new Date(ms).toLocaleString(t.locale(), { dateStyle: 'medium', timeStyle: 'short' });
 const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
 const mostrar = (id, sim) => $(id).classList.toggle('oculto', !sim);
 
@@ -115,6 +116,15 @@ function desenhar(s) {
   }) : [el('p', 'vazio', t('Nenhuma transferência agora.'))]));
 
   desenharBackups(s.backups);
+  mostrar('cartaoComputadores', s.computadores.length);
+  $('computadores').replaceChildren(...s.computadores.map((c) => {
+    const d = el('div', 'maquina');
+    d.append(el('h3', '', c.nome), el('p', c.ok && !c.parado ? 'bom' : 'ruim', c.ok ? t('Último backup: {d}', { d: quando(c.fim) }) : t('O último backup falhou ({d})', { d: quando(c.fim) })));
+    if (c.parado) d.append(el('p', 'ruim', t('Nenhum backup há mais de 3 dias.')));
+    if (!c.ok) { d.append(el('p', 'dica', c.mensagem)); if (c.ultimoBom) d.append(el('p', 'dica', t('Último backup: {d}', { d: quando(c.ultimoBom) }))); }
+    if (c.arquivos) d.append(el('p', 'dica', t('{a} arquivos, {b} no total; {c} novos na última vez.', { a: c.arquivos.toLocaleString(t.locale()), b: fmt(c.total), c: fmt(c.novos) })));
+    return d;
+  }));
   const c = s.cifra;
   $('cifraTexto').textContent = c.ligado ? t('Ligada: os próximos envios vão cifrados.') : c.existe ? t('Desligada. Esta conta já tem uma senha de criptografia: use a mesma.') : t('Desligada: os arquivos vão para o seu canal privado sem criptografia extra.');
   mostrar('cifraNova', !c.ligado && !c.desbloqueada); mostrar('cifraRepete', !c.existe);

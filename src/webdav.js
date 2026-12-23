@@ -36,11 +36,12 @@ class DriveServer {
    * @param {string} [o.tmpDir] (não usado: o envio é direto, sem arquivo temporário)
    * @param {string} [o.token]  token Bearer exigido (rclone envia)
    */
-  constructor({ index, storage, tmpDir, token, log, onActivity, ganchos }) {
+  constructor({ index, storage, tmpDir, token, acessos, log, onActivity, ganchos }) {
     this.index = index;
     this.ganchos = ganchos || {}; // canalPara, aoCriarPasta, aoMover, antesDeApagar (pastas = canais)
     this.storage = storage;
     this.token = token || null;
+    this.acessos = acessos || []; // T-Disk Server: outros computadores da rede, cada um só na sua pasta
     this.log = log || (() => {});
     this.onActivity = onActivity || (() => {});
     this.server = null;
@@ -101,13 +102,24 @@ class DriveServer {
   }
   _untrack(t) { this.active.delete(t.id); this.onActivity(); }
 
-  /** Bearer <token> (rclone) ou Basic com o token como senha (curl, davfs2, rclone webdav com usuário). */
-  _autorizado(auth) {
-    const igual = (a) => { const x = Buffer.from(a), y = Buffer.from(this.token); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-    if (auth.startsWith('Bearer ')) return igual(auth.slice(7));
-    if (auth.startsWith('Basic ')) { const d = Buffer.from(auth.slice(6), 'base64').toString(); return igual(d.slice(d.indexOf(':') + 1)); }
-    return false;
+  /**
+   * Quem está pedindo: o token principal vê a unidade toda, mas só vale neste computador (ou pelo socket);
+   * os de 'acessos' ({ token, ip, raiz }) vêm da rede e só veem a própria pasta.
+   */
+  _acesso(req) {
+    if (!this.token) return { raiz: '/' };
+    const auth = req.headers.authorization || '';
+    let dado = null; // Bearer <token> (rclone) ou Basic com o token como senha
+    if (auth.startsWith('Bearer ')) dado = auth.slice(7);
+    else if (auth.startsWith('Basic ')) { const d = Buffer.from(auth.slice(6), 'base64').toString(); dado = d.slice(d.indexOf(':') + 1); }
+    if (!dado) return null;
+    const igual = (t) => { const x = Buffer.from(dado), y = Buffer.from(t); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+    const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, ''); // vazio = socket Unix
+    if ((!ip || ip === '127.0.0.1' || ip === '::1') && igual(this.token)) return { raiz: '/' };
+    return this.acessos.find((a) => a.ip === ip && igual(a.token)) || null;
   }
+  _dentro({ raiz }, p) { return raiz === '/' || p !== null && (p.toLowerCase() + '/').startsWith(raiz.toLowerCase() + '/'); }
+  _destino(req) { try { return norm(decodeURIComponent(new URL(req.headers.destination, 'http://x').pathname)); } catch { return null; } }
 
   _pathOf(req) {
     const u = new URL(req.url, 'http://x');
@@ -117,11 +129,13 @@ class DriveServer {
   }
 
   async _handle(req, res) {
-    if (this.token && !this._autorizado(req.headers.authorization || '')) {
+    const acesso = this._acesso(req);
+    if (!acesso) {
       res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="T-Disk"' });
       return res.end();
     }
     const p = this._pathOf(req);
+    if (!this._dentro(acesso, p) || (req.headers.destination && !this._dentro(acesso, this._destino(req)))) { res.writeHead(403); return res.end(); }
     res.setHeader('DAV', '1,2');
     res.setHeader('MS-Author-Via', 'DAV');
     if (ehLixoMac(p) && req.method !== 'OPTIONS') return this._handleLixo(req, res, p);

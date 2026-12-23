@@ -7,6 +7,7 @@ const path = require('path');
 const { IndexStore } = require('../src/index-store');
 const { DriveServer } = require('../src/webdav');
 const { Pagina } = require('../server/pagina');
+const { Relatorios } = require('../server/relatorios');
 
 const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (para olhar no navegador)
 (async () => {
@@ -53,6 +54,29 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   assert.strictEqual(await (await fetch(`${base}/scarica?p=${encodeURIComponent('/Proxmox/dump/' + nome)}`, { headers: { cookie } })).text(), dado.toString());
   assert.strictEqual((await api('constructor')).http, 404);
   console.log('OK: estado, opções e download');
+
+  // computador da rede: só entra pelo próprio IP e só na própria pasta
+  config.acessos = server.acessos;
+  assert.strictEqual((await api('accesso', { nome: 'immich', ip: '127.0.0.1' })).http, 403, 'só pela linha de comando');
+  const ac = (await api('accesso', { nome: 'immich', ip: '127.0.0.1' }, { Authorization: 'Bearer segredo' })).data;
+  const dav = async (metodo, p, h) => (await fetch(`http://127.0.0.1:${server.port}${p}`, { method: metodo, headers: { Authorization: `Bearer ${ac.token}`, ...h } })).status;
+  assert.strictEqual(await dav('MKCOL', '/Backup/immich/repo'), 201);
+  assert.strictEqual(await dav('PROPFIND', '/Backup/immich', { Depth: '1' }), 207);
+  for (const [m, p, h] of [['GET', `/Proxmox/dump/${nome}`], ['DELETE', '/Proxmox'], ['PROPFIND', '/'], ['PROPFIND', '/Backup/immich-altro'], ['PUT', '/Backup/immich/../../x'], ['PUT', '/Backup/immich/%2e%2e/%2e%2e/x'], ['MOVE', '/Backup/immich/repo', { Destination: '/Proxmox/repo' }], ['COPY', `/Proxmox/dump/${nome}`, { Destination: '/Backup/immich/x' }]]) assert.strictEqual(await dav(m, p, h), 403, `${m} ${p}`);
+  server.acessos[0].ip = '192.168.1.9';
+  assert.strictEqual(await dav('PROPFIND', '/Backup/immich'), 401, 'outro IP');
+  console.log('OK: acesso limitado à pasta e ao IP');
+
+  // relatório do backup: aviso único quando falha ou para
+  const avisos = [], rel = new Relatorios({ engine, avisar: (m) => { avisos.push(m); } });
+  let rj = { ok: false, fim: 1, mensagem: 'sem espaço' };
+  server.storage.readRange = async function* () { yield Buffer.from(JSON.stringify(rj)); };
+  const grava = (mtime) => { const n = Buffer.byteLength(JSON.stringify(rj)); index.putFile('/Backup/immich/stato.json', { size: n, parts: [{ msgId: 9, size: n }], mtime }); };
+  grava(1000); await rel.verificar(2000); await rel.verificar(3000);
+  assert.ok(avisos.length === 1 && avisos[0].includes('sem espaço'));
+  rj = { ok: true, fim: 2, arquivos: 3 }; grava(5000); await rel.verificar(6000); assert.strictEqual(avisos.length, 1); assert.strictEqual(rel.estado()[0].ok, true);
+  await rel.verificar(5000 + 4 * 24 * 3600e3); await rel.verificar(5000 + 5 * 24 * 3600e3); assert.strictEqual(avisos.length, 2);
+  console.log('OK: aviso quando um backup falha ou para');
 
   const antigo = cookie;
   assert.strictEqual((await api('senha-pagina', { atual: 'errada', nova: 'nova-senha-1' })).ok, false);

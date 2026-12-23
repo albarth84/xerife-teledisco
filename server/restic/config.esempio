@@ -1,0 +1,5 @@
+# Immich: originali, profili, backup del database (Immich lo crea ogni notte alle 2) e librerie iCloud.
+# Fuori: thumbs ed encoded-video, che Immich rigenera.
+PASTAS=(/mnt/foto/Photos/Immich/library /mnt/foto/Photos/Immich/upload /mnt/foto/Photos/Immich/backups /mnt/foto/Photos/iCloud /mnt/foto/Photos/iCloud-Condivisa /opt/immich)
+ESCLUDI=(@eaDir /opt/immich/thumbs /opt/immich/postgres)
+CONTROLLA=1%

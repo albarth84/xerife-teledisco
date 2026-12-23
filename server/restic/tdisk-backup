@@ -1,0 +1,45 @@
+#!/bin/bash
+# Backup com o restic para a unidade T-Disk (pasta /Backup/<nome>), chamado pelo timer tdisk-backup.
+# Config em /etc/tdisk-backup: config (PASTAS, ESCLUDI, CONTROLLA), password, rclone.conf (acesso só a essa pasta).
+#   tdisk-backup            faz o backup
+#   tdisk-backup restic ... roda o restic neste repositório (ex.: snapshots, restore latest --target /tmp/x, mount)
+set -uo pipefail
+D=/etc/tdisk-backup; . "$D/config"
+export RCLONE_CONFIG="$D/rclone.conf" RESTIC_PASSWORD_FILE="$D/password" RESTIC_CACHE_DIR=/var/cache/tdisk-backup RESTIC_PROGRESS_FPS=0.02
+# os pacotes temporários vão para o disco: /tmp costuma ser RAM. GOGC: menos memória em troca de um pouco de CPU
+export TMPDIR=/var/cache/tdisk-backup/tmp GOGC=30; mkdir -p "$TMPDIR"
+export RESTIC_REPOSITORY=rclone:tdisk:repo
+R=(restic -o rclone.program=/usr/local/bin/rclone -o rclone.connections=3 --pack-size 64)
+# à mão também com limite de memória, para nunca derrubar os outros serviços da máquina
+[ "${1:-}" = restic ] && { shift; exec systemd-run --quiet --scope -p MemoryMax=900M -p MemorySwapMax=0 "${R[@]}" "$@"; }
+exec 9>/run/tdisk-backup.lock; flock -n 9 || { echo "backup già in corso"; exit 0; }
+BOM=/var/lib/tdisk-backup.ultimo; INICIO=$(date +%s%3N); LOG=$(mktemp); trap 'rm -f "$LOG"' EXIT
+
+relatorio() { # ok mensagem novos total arquivos
+  python3 - "$1" "$2" "${3:-0}" "${4:-0}" "${5:-0}" "$INICIO" "$(cat $BOM 2>/dev/null || echo 0)" <<'PY' | rclone rcat tdisk:stato.json
+import json,sys,time
+a=sys.argv[1:]
+print(json.dumps(dict(ok=a[0]=="1",mensagem=a[1][-450:],novos=int(a[2]),total=int(a[3]),arquivos=int(a[4]),inicio=int(a[5]),fim=int(time.time()*1000),ultimoBom=int(a[6]))))
+PY
+}
+falha() { echo "ERRORE: $1" >&2; relatorio 0 "$1"$'\n'"$(grep -vE '^\{' "$LOG" | tail -5)"; exit 1; }
+
+# cada pasta precisa existir e ter algo dentro: um disco desmontado não pode virar um backup vazio
+for p in "${PASTAS[@]}"; do [ -n "$(ls -A "$p" 2>/dev/null)" ] || falha "cartella vuota o non montata: $p"; done
+"${R[@]}" cat config >/dev/null 2>"$LOG" || { grep -qiE "does not exist|not found|unable to open config" "$LOG" && "${R[@]}" init >"$LOG" 2>&1 || falha "archivio non raggiungibile"; }
+"${R[@]}" unlock >/dev/null 2>&1 # só tira travas de processos que já morreram
+"${R[@]}" backup --json --one-file-system --exclude-caches "${ESCLUDI[@]/#/--exclude=}" --tag tdisk "${PASTAS[@]}" 2>"$LOG" | grep --line-buffered -E '"message_type":"(summary|error)"' >>"$LOG"
+s=${PIPESTATUS[0]}
+[ "$s" = 0 ] || falha "restic backup: codice $s"
+"${R[@]}" forget --tag tdisk --keep-daily 7 --keep-weekly 5 --keep-monthly 12 --group-by host >/dev/null 2>>"$LOG" || falha "pulizia dei vecchi backup"
+# domingo: apaga do Telegram o que nenhum backup usa mais e relê uma parte dos dados para conferir
+if [ "$(date +%u)" = 7 ]; then
+  "${R[@]}" prune --max-unused 10% >/dev/null 2>>"$LOG" || falha "restic prune"
+  "${R[@]}" check --read-data-subset "${CONTROLLA:-1%}" >/dev/null 2>>"$LOG" || falha "restic check: l'archivio ha errori"
+fi
+date +%s%3N > "$BOM"
+read -r N T A < <(python3 -c 'import json,sys
+for l in open(sys.argv[1]):
+    if "\"summary\"" in l: j=json.loads(l); print(j.get("data_added_packed",j["data_added"]),j["total_bytes_processed"],j["total_files_processed"])' "$LOG")
+relatorio 1 "" "$N" "$T" "$A"
+echo "backup completato: $A file, $((T/1000000)) MB in totale, $((N/1000000)) MB nuovi"
