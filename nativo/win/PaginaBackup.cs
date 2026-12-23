@@ -4,7 +4,6 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Input;
 
 namespace TDisk;
@@ -12,7 +11,7 @@ namespace TDisk;
 public sealed class PaginaBackup : Pagina {
     readonly ContentControl c = new(); bool? pronto; Action agg = () => { };
     public override FrameworkElement Vista => c;
-    public override void Aggiorna() { var x = M.Stato.V("backup").B("temSenha"); if (x != pronto) { pronto = x; c.Content = x ? Pronto() : Inizio(); } agg(); }
+    public override void Aggiorna() { var x = M.Stato.V("backup").B("temSenha"); if (x != pronto) { pronto = x; c.Content = x ? Pronto() : Inizio(); if (x && Environment.GetEnvironmentVariable("TDISK_NAVEGAR") != null) c.Dispatcher.BeginInvoke(() => new Navigatore { Owner = Application.Current.MainWindow, Topmost = true }.Show()); } agg(); }
 
     FrameworkElement Inizio() {
         agg = () => { }; var nome = new TextBox { Text = M.Stato.V("backup").S("nome"), MaxLength = 40 }; PasswordBox a = new(), b = new();
@@ -52,16 +51,13 @@ public sealed class PaginaBackup : Pagina {
 public sealed partial class Navigatore : Window {
     static Motore M => Motore.Io; static string T(string k, params (string, object)[] v) => M.T(k, v);
     sealed record Voce(string Id, string Nome, bool Dir, double Tam, string Simbolo, string Dim, string Data);
-    readonly ComboBox versione = new() { MinWidth = 320 }; readonly TextBox cerca = new() { MinWidth = 220 }; readonly WrapPanel briciole = new() { Margin = new(0, 10, 0, 6) }; readonly ListView lista = new() { SelectionMode = SelectionMode.Extended }; readonly ProgressBar bar = new() { IsIndeterminate = true, Height = 3 }; List<JsonNode?> versioni = []; int giro;
+    readonly ComboBox versione = new() { MinWidth = 320 }; readonly TextBox cerca = new() { MinWidth = 220 }; readonly WrapPanel briciole = new() { Margin = new(0, 10, 0, 6) }; readonly DataGrid lista = U.Tabella((T("Nome"), "Nome", 0), (T("Dimensione"), "Dim", 110), (T("Data"), "Data", 170)); readonly ProgressBar bar = new() { IsIndeterminate = true, Height = 3 }; List<JsonNode?> versioni = []; int giro;
     // si aprono con il programma predefinito solo tipi che non eseguono nulla
     [GeneratedRegex(@"\.(jpe?g|png|gif|bmp|webp|tiff?|hei[cf]|avif|mp4|mov|m4v|avi|mkv|mp3|m4a|wav|flac|pdf|txt|md|csv|log|rtf|docx?|xlsx?|pptx?|odt|ods)$", RegexOptions.IgnoreCase)] private static partial Regex Sicuri();
     string Id => (versione.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
     public Navigatore() {
         Title = T("Cerca e recupera file"); Width = 900; Height = 620; WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
-        var g = new GridView(); var nome = new FrameworkElementFactory(typeof(StackPanel)); nome.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
-        var ic = new FrameworkElementFactory(typeof(TextBlock)); ic.SetBinding(TextBlock.TextProperty, new Binding("Simbolo")); ic.SetValue(TextBlock.FontFamilyProperty, U.Simboli); ic.SetValue(MarginProperty, new Thickness(0, 2, 8, 0)); var tx = new FrameworkElementFactory(typeof(TextBlock)); tx.SetBinding(TextBlock.TextProperty, new Binding("Nome")); nome.AppendChild(ic); nome.AppendChild(tx);
-        g.Columns.Add(new() { Header = T("Nome"), Width = 480, CellTemplate = new DataTemplate { VisualTree = nome } }); g.Columns.Add(new() { Header = T("Dimensione"), Width = 110, DisplayMemberBinding = new Binding("Dim") }); g.Columns.Add(new() { Header = T("Data"), Width = 170, DisplayMemberBinding = new Binding("Data") }); lista.View = g;
-        lista.MouseDoubleClick += (_, _) => Apri(); lista.KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { Apri(); e.Handled = true; } }; cerca.KeyDown += (_, e) => { if (e.Key == Key.Enter) Cerca(); }; versione.SelectionChanged += (_, _) => Vai(null);
+        lista.MouseDoubleClick += (_, _) => Apri(); lista.PreviewKeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { Apri(); e.Handled = true; } }; cerca.KeyDown += (_, e) => { if (e.Key == Key.Enter) Cerca(); }; versione.SelectionChanged += (_, _) => Vai(null);
         var alto = U.Pila(U.Riga(versione, cerca, U.Azione(T("Cerca"), Cerca)), briciole); var basso = U.Pila(U.Dica(T("Doppio clic apre la cartella o mostra il file.")), U.Riga(U.Azione(T("Ripristina i selezionati..."), Ripristina, true), U.Azione(T("Chiudi"), () => { Close(); return Task.CompletedTask; }))); basso.Margin = new(0, 10, 0, 0);
         var d = new DockPanel { Margin = new(18) }; DockPanel.SetDock(alto, Dock.Top); DockPanel.SetDock(bar, Dock.Top); DockPanel.SetDock(basso, Dock.Bottom); d.Children.Add(alto); d.Children.Add(bar); d.Children.Add(basso); d.Children.Add(lista); Content = d; _ = Carica();
     }

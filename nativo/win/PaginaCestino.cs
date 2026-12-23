@@ -1,19 +1,15 @@
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 
 namespace TDisk;
 
 /// <summary>Cestino: ciò che è stato eliminato dall'unità, per 30 giorni.</summary>
 public sealed class PaginaCestino : Pagina {
     sealed record Voce(string Id, string P, bool Dir, string Nome, string Simbolo, string Dim, string Eliminato, string Rimane);
-    readonly DockPanel d = new() { Margin = new(28, 22, 28, 22) }; readonly WrapPanel briciole = new() { Margin = new(0, 0, 0, 8) }; readonly ListView lista = new() { SelectionMode = SelectionMode.Extended }; readonly TextBlock vuoto = U.Dica(); readonly ProgressBar bar = new() { IsIndeterminate = true, Height = 3 }; readonly Button svuota; string dir = "/", chiave = ""; int giro;
+    readonly DockPanel d = new() { Margin = new(28, 22, 28, 22) }; readonly WrapPanel briciole = new() { Margin = new(0, 0, 0, 8) }; readonly DataGrid lista = U.Tabella((T("Nome"), "Nome", 0), (T("Dimensione"), "Dim", 150), (T("Eliminato"), "Eliminato", 170), (T("Rimane"), "Rimane", 100)); readonly TextBlock vuoto = U.Dica(); readonly ProgressBar bar = new() { IsIndeterminate = true, Height = 3 }; readonly Button svuota; string dir = "/", chiave = ""; int giro;
     public override FrameworkElement Vista => d;
     public PaginaCestino() {
-        var g = new GridView(); var nome = new FrameworkElementFactory(typeof(StackPanel)); nome.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
-        var ic = new FrameworkElementFactory(typeof(TextBlock)); ic.SetBinding(TextBlock.TextProperty, new Binding("Simbolo")); ic.SetValue(TextBlock.FontFamilyProperty, U.Simboli); ic.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 2, 8, 0)); var tx = new FrameworkElementFactory(typeof(TextBlock)); tx.SetBinding(TextBlock.TextProperty, new Binding("Nome")); nome.AppendChild(ic); nome.AppendChild(tx);
-        g.Columns.Add(new() { Header = T("Nome"), Width = 300, CellTemplate = new DataTemplate { VisualTree = nome } }); foreach (var (h, w, b) in new[] { (T("Dimensione"), 140, "Dim"), (T("Eliminato"), 160, "Eliminato"), (T("Rimane"), 90, "Rimane") }) g.Columns.Add(new() { Header = h, Width = w, DisplayMemberBinding = new Binding(b) }); lista.View = g;
         lista.MouseDoubleClick += (_, _) => { if (lista.SelectedItem is Voce { Dir: true } v) Vai(v.P); };
         svuota = U.Azione(T("Svuota tutto..."), async () => { if (U.Conferma(T("Svuotare il cestino? {n} file e le cartelle eliminate vengono cancellati per sempre, anche da Telegram.", ("n", M.Num(M.Stato.V("cestino").D("file")))))) await Fa(() => M.Fai("cestinoSvuota", T("Cestino svuotato."))); });
         var basso = U.Riga(U.Azione(T("Ripristina"), async () => { var x = Scelte(); if (x.Count > 0) await Fa(async () => { var r = await M.Fai("cestinoRipristina", null, x); if (r.Ok) M.Mostra(T("Ripristinati {n} file nell'unità.", ("n", r.Dati.Testo()))); }); }, true),

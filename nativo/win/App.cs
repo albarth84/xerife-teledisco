@@ -157,6 +157,17 @@ public static class U {
     public static CheckBox Spunta(string s, Action<bool>? cambia = null) { var c = new CheckBox { Content = new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap } }; if (cambia != null) c.Click += (_, _) => cambia(c.IsChecked == true); return c; }
     public static ComboBox Scelta(IEnumerable<(object V, string N)> l, double w = 200) { var c = new ComboBox { MinWidth = w, SelectedValuePath = "Tag" }; foreach (var (v, n) in l) c.Items.Add(new ComboBoxItem { Content = n, Tag = v }); return c; }
     public static Grid Campo(string nome, Control c) { c.MinWidth = 260; return Voce(nome, c); }
+    /// <summary>Tabella di sola lettura; la prima colonna ha il simbolo (proprietà Simbolo e Nome).</summary>
+    public static DataGrid Tabella(params (string Titolo, string Campo, double Largo)[] col) {
+        var g = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, CanUserDeleteRows = false, CanUserReorderColumns = false, CanUserSortColumns = false, CanUserResizeRows = false, HeadersVisibility = DataGridHeadersVisibility.Column, GridLinesVisibility = DataGridGridLinesVisibility.None, SelectionMode = DataGridSelectionMode.Extended, SelectionUnit = DataGridSelectionUnit.FullRow, RowHeight = 34 };
+        foreach (var (t, c, w) in col) {
+            var p = new FrameworkElementFactory(typeof(StackPanel)); p.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal); p.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center); p.SetValue(FrameworkElement.MarginProperty, new Thickness(8, 0, 8, 0));
+            if (c == "Nome") { var i = new FrameworkElementFactory(typeof(TextBlock)); i.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Simbolo")); i.SetValue(TextBlock.FontFamilyProperty, Simboli); i.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 2, 8, 0)); p.AppendChild(i); }
+            var x = new FrameworkElementFactory(typeof(TextBlock)); x.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(c)); x.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis); p.AppendChild(x);
+            g.Columns.Add(new DataGridTemplateColumn { Header = t, Width = c == "Nome" ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(w), CellTemplate = new DataTemplate { VisualTree = p } });
+        }
+        return g;
+    }
     public static void Vedi(this UIElement e, bool si) => e.Visibility = si ? Visibility.Visible : Visibility.Collapsed;
     public static bool Conferma(string s) => MessageBox.Show(Application.Current.MainWindow!, s, "T-Disk", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
 }
