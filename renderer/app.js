@@ -36,6 +36,7 @@ function aplicarIdioma(s) {
   idiomaAtual = window.I18N.setIdioma(s.idioma);
   traduzirPagina();
   if (conversas) desenharConversas();
+  bkMontado = false;
   pastasAssin = '';
   previa();
 }
@@ -90,7 +91,7 @@ function render(s) {
     if (s.status === 'aguardando-qr') qrPedido = true;
   } else {
     qrPedido = false;
-    mostrar({ unidade: 'telaUnidade', sync: 'telaSync', opcoes: 'telaOpcoes', registro: 'telaRegistro' }[telaAtual]);
+    mostrar({ unidade: 'telaUnidade', sync: 'telaSync', backup: 'telaBackup', opcoes: 'telaOpcoes', registro: 'telaRegistro' }[telaAtual]);
     renderSync(s.sync);
   }
 
@@ -128,6 +129,7 @@ function render(s) {
   $('infoPastaCache').textContent = s.pastaCache || '';
   renderCifra(s.cifra);
   renderAtualizacao(s.atualizacao);
+  renderBackup(s.backup);
 
   const at = $('atividade');
   if (!s.activity.length) at.innerHTML = `<p class="vazio">${t('Nenhuma transferência agora.')}</p>`;
@@ -156,6 +158,7 @@ document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', asy
   telaAtual = b.dataset.tela;
   if (telaAtual === 'opcoes') carregarOpcoes();
   if (telaAtual === 'sync' && !conversas) carregarConversas();
+  if (telaAtual === 'backup' && !bkVersoes) carregarVersoes();
   if (estado) render(estado);
 }));
 
@@ -434,3 +437,110 @@ $('btAtuInstalar').onclick = async () => {
 
 api.aoMudarEstado(render);
 chamar(null, 'estado').then((s) => s && render(s));
+
+// ---------- Backup deste computador ----------
+let bkMontado = false, bkVersoes = null, bkPasta = null, bkCarregando = 0;
+const elem = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
+const dataHora = (ms) => new Date(ms).toLocaleString(t.locale(), { dateStyle: 'medium', timeStyle: 'short' });
+const ver = (id, sim) => $(id).classList.toggle('oculto', !sim);
+
+function renderBackup(b) {
+  document.querySelector('[data-tela=backup]').classList.toggle('oculto', !b || !b.disponivel);
+  if (!b) return;
+  if (!bkMontado) { // formulários: só uma vez, para não apagar o que a pessoa está digitando
+    bkMontado = true;
+    $('bkNome').value = b.nome;
+    // 7/1/2024 foi domingo
+    $('bkDias').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map((d) => { const l = elem('label'), i = elem('input'); i.type = 'checkbox'; i.value = d; i.checked = b.giorni.includes(d); l.append(i, new Date(2024, 0, 7 + d).toLocaleDateString(t.locale(), { weekday: 'long' })); return l; }));
+    $('bkOra').replaceChildren(...Array.from({ length: 24 }, (_, h) => new Option(`${String(h).padStart(2, '0')}:00`, h)));
+    $('bkAttivo').checked = b.attivo; $('bkOra').value = b.ora; $('bkNuvola').checked = b.nuvola;
+    ['bkG', 'bkS', 'bkM'].forEach((k, i) => { $(k).value = b.tieni[i]; });
+  }
+  ver('bkInicio', !b.temSenha); ver('bkPronto', b.temSenha);
+  $('bkTitulo').textContent = b.nome;
+  const u = b.ultimo, p = b.progresso, linhas = [];
+  if (b.emCurso === 'backup') linhas.push(b.fase === 'limpeza' ? t('Apagando as versões antigas...') : b.fase === 'conferencia' ? t('Conferindo o backup no Telegram...') : p && p.totali ? t('Backup em andamento: {a} de {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Preparando o backup...'));
+  if (b.emCurso === 'ripristino') linhas.push(p && p.totali ? t('Restaurando: {a} de {b}.', { a: fmt(p.fatti), b: fmt(p.totali) }) : t('Preparando a restauração...'));
+  linhas.push(b.ultimoBom ? t('Último backup: {d}', { d: dataHora(b.ultimoBom) }) : t('Nenhum backup completo ainda.'));
+  if (u && u.ok) linhas.push(t('{a} arquivos, {b} no total; {c} novos na última vez.', { a: n(u.arquivos), b: fmt(u.total), c: fmt(u.novos) }));
+  if (u && u.interrotto && !b.emCurso) linhas.push(t('O último foi interrompido: o próximo continua do que já foi enviado.'));
+  linhas.push(b.proximo ? t('Próximo: {d}', { d: dataHora(b.proximo) }) : t('O backup automático está desligado.'));
+  $('bkTexto').textContent = linhas.join('\n');
+  ver('bkBarra', !!(b.emCurso && p && p.totali)); if (p) $('bkBarra').firstElementChild.style.width = `${p.percento * 100}%`;
+  const falhou = !!(u && !u.ok && !u.interrotto && !b.emCurso);
+  ver('bkErro', falhou); if (falhou) $('bkErro').textContent = `${t('O último backup falhou ({d})', { d: dataHora(u.fim) })}\n${u.mensagem}`;
+  const nl = $('bkNaoLidos'), tem = !!(u && u.ok && u.nNaoLidos);
+  nl.classList.toggle('oculto', !tem);
+  if (tem) { nl.firstElementChild.textContent = t('{n} itens não puderam ser lidos e ficaram fora', { n: u.nNaoLidos }); nl.lastElementChild.textContent = u.naoLidos.join('\n') + (MAC() ? '\n\n' + t('Se forem pastas inteiras, dê ao T-Disk o "Acesso total ao disco" em Ajustes do Sistema > Privacidade e Segurança e abra o app de novo.') : ''); }
+  ver('btBkFazer', !b.emCurso); $('btBkFazer').disabled = !b.pastas.length;
+  ver('btBkParar', b.emCurso === 'backup' || b.emCurso === 'ripristino');
+  const chave = JSON.stringify([b.pastas, idiomaAtual]);
+  if ($('bkPastas').dataset.k !== chave) {
+    $('bkPastas').dataset.k = chave;
+    $('bkPastas').replaceChildren(...(b.pastas.length ? b.pastas.map((x) => { const d = elem('div', 'pasta'), bt = elem('button', 'link', t('Tirar')); bt.setAttribute('aria-label', `${t('Tirar')} ${x}`); bt.onclick = () => chamar(bt, 'bkTirar', x); d.append(elem('span', '', x), bt); return d; }) : [elem('p', 'vazio', t('Nenhuma pasta escolhida.'))]));
+  }
+  if (renderBackup.bom !== undefined && renderBackup.bom !== b.ultimoBom) carregarVersoes(); // terminou um backup novo
+  renderBackup.bom = b.ultimoBom;
+}
+
+async function carregarVersoes() {
+  if (!estado || !estado.backup || !estado.backup.temSenha) return;
+  const v = await chamar($('btBkVersoes'), 'bkVersoes');
+  if (!v) return;
+  bkVersoes = v;
+  const antes = $('bkVersao').value;
+  $('bkVersao').replaceChildren(...(v.length ? v.map((x) => new Option(`${dataHora(x.data)} · ${n(x.arquivos)} ${t('arquivos')} · ${fmt(x.total)}`, x.id)) : [new Option(t('Nenhum backup completo ainda.'), '')]));
+  if (v.some((x) => x.id === antes)) $('bkVersao').value = antes; else abrirPasta(null);
+}
+/** Caminho como o restic guarda: C:\\Fotos vira /C/Fotos. */
+const noRestic = (p) => p.replace(/^([A-Za-z]):/, '/$1').replace(/\\/g, '/').replace(/(.)\/$/, '$1');
+/** Mostra uma pasta do backup escolhido; null = as pastas salvas. */
+async function abrirPasta(pasta) {
+  const v = (bkVersoes || []).find((x) => x.id === $('bkVersao').value), caixa = $('bkItens'), vez = ++bkCarregando;
+  bkPasta = pasta; $('btBkRestaurar').disabled = true;
+  ver('bkItens', !!v); if (!v) { $('bkCaminho').replaceChildren(); return; }
+  const raizes = v.pastas.map(noRestic), raiz = pasta && raizes.find((r) => pasta === r || pasta.startsWith(r + '/'));
+  const partes = [[t('Pastas salvas'), null]];
+  if (raiz) { partes.push([raiz.split('/').pop(), raiz]); let c = raiz; for (const x of pasta.slice(raiz.length).split('/').filter(Boolean)) { c += '/' + x; partes.push([x, c]); } }
+  $('bkCaminho').replaceChildren(...partes.flatMap(([nome, c], i) => { const b = elem('button', 'link', nome); b.onclick = () => abrirPasta(c); return i ? [elem('span', '', '›'), b] : [b]; }));
+  let itens;
+  if (!pasta) itens = raizes.map((r) => ({ nome: r, caminho: r, dir: true, raiz: true }));
+  else {
+    caixa.replaceChildren(elem('p', 'vazio', t('Abrindo...')));
+    itens = await chamar(null, 'bkListar', v.id, pasta);
+    if (vez !== bkCarregando) return;
+    if (!itens) itens = [];
+  }
+  caixa.replaceChildren(...(itens.length ? itens.map((x) => {
+    const l = elem('div', 'conv'), i = elem('input'); i.type = 'checkbox'; i.dataset.c = x.caminho; i.setAttribute('aria-label', x.nome);
+    i.onchange = () => { $('btBkRestaurar').disabled = !caixa.querySelector('input:checked'); };
+    const nome = x.dir ? elem('button', 'link t', x.nome) : elem('span', 't', x.nome);
+    if (x.dir) nome.onclick = () => abrirPasta(x.caminho);
+    l.append(i, nome, elem('span', 'tag', x.dir ? '' : `${fmt(x.tam)} · ${dataHora(x.data)}`));
+    return l;
+  }) : [elem('p', 'vazio', t('Pasta vazia.'))]));
+}
+$('bkInicio').onsubmit = async (ev) => {
+  ev.preventDefault();
+  if ($('bkSenha1').value !== $('bkSenha2').value) return toast(t('As senhas não são iguais.'), true);
+  const r = await chamar(ev.submitter, 'bkSenha', $('bkSenha1').value, $('bkNome').value);
+  if (r) { $('bkSenha1').value = $('bkSenha2').value = ''; toast(r.existia ? t('Backup existente encontrado.') : t('Agora escolha as pastas.')); carregarVersoes(); }
+};
+$('btBkFazer').onclick = () => chamar($('btBkFazer'), 'bkFazer');
+$('btBkParar').onclick = () => { if (confirm(t('Parar? O que já foi enviado não se perde.'))) chamar($('btBkParar'), 'bkParar'); };
+$('btBkAdicionar').onclick = () => chamar($('btBkAdicionar'), 'bkAdicionar');
+$('btBkSugeridas').onclick = () => chamar($('btBkSugeridas'), 'bkSugeridas');
+$('btBkTodos').onclick = () => document.querySelectorAll('#bkDias input').forEach((i) => { i.checked = true; });
+$('bkForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (await chamar(ev.submitter, 'bkConfigurar', { attivo: $('bkAttivo').checked, giorni: [...document.querySelectorAll('#bkDias input:checked')].map((i) => Number(i.value)), ora: Number($('bkOra').value), tieni: ['bkG', 'bkS', 'bkM'].map((k) => Number($(k).value)), nuvola: $('bkNuvola').checked })) toast(t('Programação salva.'));
+};
+$('btBkVersoes').onclick = () => carregarVersoes();
+$('bkVersao').onchange = () => abrirPasta(null);
+$('btBkRestaurar').onclick = async () => {
+  const marcados = [...document.querySelectorAll('#bkItens input:checked')].map((i) => i.dataset.c);
+  // na lista das pastas salvas cada uma tem a própria pasta de cima: uma de cada vez
+  const grupos = new Map();
+  for (const c of marcados) { const k = c.lastIndexOf('/'), pai = c.slice(0, k) || '/'; if (!grupos.has(pai)) grupos.set(pai, []); grupos.get(pai).push(c.slice(k + 1)); }
+  for (const [pai, nomes] of grupos) { const r = await chamar($('btBkRestaurar'), 'bkRestaurar', $('bkVersao').value, pai, nomes); if (!r || r === true) return; toast(t('Restauração pronta: {n} arquivos em {p}.', { n: n(r.arquivos), p: r.destino })); }
+};

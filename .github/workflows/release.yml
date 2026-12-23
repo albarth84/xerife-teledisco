@@ -22,24 +22,30 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci
-      - name: rclone e WinFsp
+      - name: rclone, restic e WinFsp
         run: |
           curl -fsSL -o rclone.zip https://downloads.rclone.org/rclone-current-windows-amd64.zip
           pwsh -NoProfile -Command "Expand-Archive -Force rclone.zip rc"
           cp rc/*/rclone.exe vendor/rclone.exe
+          R=0.20.0; B=https://github.com/restic/restic/releases/download/v$R; Z=restic_${R}_windows_amd64.zip
+          curl -fsSL -O "$B/$Z"; curl -fsSL "$B/SHA256SUMS" | grep " $Z\$" | sha256sum -c
+          pwsh -NoProfile -Command "Expand-Archive -Force $Z rs"
+          cp rs/*.exe vendor/restic.exe
           gh release download --repo winfsp/winfsp --pattern "*.msi" --output vendor/winfsp.msi
           # sem eles o app cai no modo "net use" (limitado e que falha sem WinFsp): para a build aqui
-          test -s vendor/rclone.exe && test -s vendor/winfsp.msi && ls -l vendor
+          test -s vendor/rclone.exe && test -s vendor/restic.exe && test -s vendor/winfsp.msi && ls -l vendor
       - name: Chave do app no Telegram
         run: |
           if [ -n "$TELEDISCO_API_ID" ]; then node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"; else echo "::warning::sem TELEDISCO_API_ID, o app vai pedir a chave"; fi
       - name: Testa a unidade de verdade (WinFsp)
         shell: pwsh
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           $p = Start-Process msiexec -ArgumentList '/i', (Resolve-Path vendor/winfsp.msi), '/qn', '/norestart' -Wait -PassThru
           if ($p.ExitCode -notin 0, 3010) { throw "WinFsp: $($p.ExitCode)" }
           node test/test-drive.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node test/test-backup.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - run: npm run dist
       - name: Publicar

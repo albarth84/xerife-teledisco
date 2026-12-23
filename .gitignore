@@ -21,3 +21,5 @@ artigo/
 # macOS
 vendor/rclone
 .DS_Store
+vendor/restic
+vendor/restic.exe

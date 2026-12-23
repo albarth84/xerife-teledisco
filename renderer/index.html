@@ -21,6 +21,7 @@
   <nav>
     <button class="nav ativo" data-tela="unidade" data-t>Unidade</button>
     <button class="nav" data-tela="sync" data-t>Sincronizar</button>
+    <button class="nav" data-tela="backup">Backup</button>
     <button class="nav" data-tela="opcoes" data-t>Opções</button>
     <button class="nav" data-tela="registro" data-t>Registro</button>
   </nav>
@@ -161,6 +162,60 @@
       <h2 data-t>Outros computadores</h2>
       <p class="dica" data-t>Instale o T-Disk no outro computador e entre com a <b>mesma conta</b>. A unidade aparece igual, com as mesmas pastas e arquivos. O que você muda em um computador aparece no outro em cerca de 1 minuto.</p>
       <div class="acoes"><button class="sec" id="btBuscar" data-t>Buscar mudanças agora</button></div>
+    </div>
+  </section>
+
+  <!-- Backup deste computador (restic) -->
+  <section id="telaBackup" class="tela oculto">
+    <h1>Backup</h1>
+    <form class="cartao" id="bkInicio">
+      <h2 data-t>Backup deste computador</h2>
+      <p class="dica" data-t>O T-Disk salva no Telegram as pastas que você escolher, já cifradas. Depois do primeiro backup só vai o que mudou, e dá para recuperar versões anteriores.</p>
+      <div class="linha">
+        <label><span data-t>Nome deste computador</span><input id="bkNome" maxlength="40" required></label>
+        <label><span data-t>Senha do backup</span><input type="password" id="bkSenha1" autocomplete="new-password" required></label>
+        <label><span data-t>Repita a senha</span><input type="password" id="bkSenha2" autocomplete="new-password" required></label>
+      </div>
+      <div class="aviso" data-t><b>Guarde esta senha fora deste computador.</b> Se ele quebrar, é ela que abre o backup; sem ela ninguém consegue recuperar os arquivos. Já tinha um backup? Use o mesmo nome e a mesma senha.</div>
+      <p class="erro-inline oculto"></p>
+      <button class="prim" data-t>Continuar</button>
+    </form>
+    <div id="bkPronto" class="tela-dentro oculto">
+      <div class="cartao">
+        <h2 id="bkTitulo"></h2>
+        <p id="bkTexto" class="linhas"></p>
+        <div class="barra oculto" id="bkBarra"><i></i></div>
+        <p class="erro-inline oculto" id="bkErro"></p>
+        <details class="oculto" id="bkNaoLidos"><summary></summary><p class="dica linhas"></p></details>
+        <div class="acoes"><button class="prim" id="btBkFazer" data-t>Fazer backup agora</button><button class="perigo oculto" id="btBkParar" data-t>Parar</button></div>
+      </div>
+      <div class="cartao">
+        <h2 data-t>Pastas</h2>
+        <div id="bkPastas"></div>
+        <div class="acoes"><button class="sec" id="btBkAdicionar" data-t>Adicionar pasta...</button><button class="sec" id="btBkSugeridas" data-t>Adicionar Mesa, Documentos e Imagens</button></div>
+      </div>
+      <form class="cartao" id="bkForm">
+        <h2 data-t>Programação</h2>
+        <label class="chave"><input type="checkbox" id="bkAttivo"> <span data-t>Backup automático nos dias marcados</span></label>
+        <fieldset class="dias"><legend data-t>Dias</legend><div id="bkDias"></div><button type="button" class="link" id="btBkTodos" data-t>Todos os dias</button></fieldset>
+        <div class="linha">
+          <label><span data-t>Hora</span><select id="bkOra"></select></label>
+          <label><span data-t>Dias guardados</span><input type="number" id="bkG" min="1" max="365" required></label>
+          <label><span data-t>Semanas guardadas</span><input type="number" id="bkS" min="0" max="520" required></label>
+          <label><span data-t>Meses guardados</span><input type="number" id="bkM" min="0" max="120" required></label>
+        </div>
+        <p class="dica" data-t>Se nessa hora o computador estiver desligado ou dormindo, o backup começa quando o T-Disk voltar a rodar.</p>
+        <label class="chave"><input type="checkbox" id="bkNuvola"> <span data-t>Baixar e salvar também os arquivos que estão só na nuvem (iCloud, OneDrive)</span></label>
+        <button class="sec" data-t>Salvar</button>
+      </form>
+      <div class="cartao">
+        <h2 data-t>Recuperar arquivos</h2>
+        <div class="linha fim"><label class="largo"><span data-t>Backup de</span><select id="bkVersao"></select></label><button class="sec" id="btBkVersoes" data-t>Atualizar a lista</button></div>
+        <p id="bkCaminho" class="migalhas"></p>
+        <div id="bkItens" class="convs oculto"></div>
+        <div class="acoes"><button class="prim" id="btBkRestaurar" disabled data-t>Restaurar os marcados...</button></div>
+        <p class="dica" data-t>Os arquivos vão para a pasta que você escolher; o que já existe lá não é sobrescrito.</p>
+      </div>
     </div>
   </section>
 

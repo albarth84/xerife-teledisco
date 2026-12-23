@@ -7,7 +7,8 @@ const path = require('path');
 const { IndexStore } = require('../src/index-store');
 const { DriveServer } = require('../src/webdav');
 const { Pagina } = require('../server/pagina');
-const { Agentes, marcado } = require('../server/agentes');
+const { Agentes } = require('../server/agentes');
+const { marcado } = require('../src/horario');
 
 const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (para olhar no navegador)
 (async () => {

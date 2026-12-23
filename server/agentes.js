@@ -2,21 +2,11 @@
 // Backups de outros computadores da rede (server/restic: Immich...). Cada um tem um agente que a cada poucos
 // segundos conta à página o que está fazendo e pergunta o que fazer: tudo se programa e se vê aqui.
 const { t } = require('../src/i18n');
+const { marcado } = require('../src/horario');
 
 const PARADO = 3 * 24 * 3600 * 1000;
 const SUMIDO = 2 * 60 * 1000; // sem contato há mais que isso: aparece como não conectado
 const PADRAO = () => ({ attivo: false, giorni: [0, 1, 2, 3, 4, 5, 6], ora: 4, tieni: [7, 5, 12] });
-
-/** Horário marcado mais próximo de 'agora': o último que já passou (sentido -1) ou o próximo (1). */
-function marcado({ giorni, ora }, agora, sentido = -1) {
-  for (let i = 0; i <= 7; i++) {
-    const d = new Date(agora);
-    d.setDate(d.getDate() + i * sentido);
-    d.setHours(ora, 0, 0, 0);
-    if (giorni.includes(d.getDay()) && (sentido < 0 ? d <= agora : d > agora)) return d.getTime();
-  }
-  return null;
-}
 
 class Agentes {
   constructor({ config, salvarConfig, avisar, log }) {
@@ -97,4 +87,4 @@ class Agentes {
   }
 }
 
-module.exports = { Agentes, marcado };
+module.exports = { Agentes };

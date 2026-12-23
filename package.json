@@ -1,6 +1,6 @@
 {
   "name": "xerife-teledisco",
-  "version": "0.11.7",
+  "version": "0.12.0",
   "description": "T-Disk - use o Telegram como uma unidade de disco ilimitada no Windows e no macOS (fork do Xerife TeleDisco)",
   "main": "main.js",
   "author": "Xerife Tech",
@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-indice-concorrente.js && node test/test-pastas.js && node test/test-pagina.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-drive.js",
+    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-indice-concorrente.js && node test/test-pastas.js && node test/test-pagina.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-drive.js && node test/test-backup.js",
     "dist": "node build/limpar-dist.js && electron-builder --win nsis portable && node build/limpar-dist.js",
     "dist:mac": "electron-builder --mac dmg zip --arm64 --x64"
   },
@@ -41,6 +41,7 @@
           "to": "vendor",
           "filter": [
             "rclone.exe",
+            "restic.exe",
             "winfsp.msi",
             "LICENSE*"
           ]
@@ -75,6 +76,7 @@
           "to": "vendor",
           "filter": [
             "rclone",
+            "restic",
             "LICENSE*"
           ]
         }

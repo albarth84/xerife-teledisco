@@ -124,3 +124,21 @@ details summary { cursor: pointer; color: var(--ciano); font-size: 13px; margin-
 /* Windows x Mac: textos e controles que só valem em um dos sistemas */
 html:not(.plat-win32) .so-win, html:not(.plat-darwin) .so-mac { display: none !important; }
 .log.notas { min-height: 0; max-height: 180px; white-space: pre-wrap; }
+
+/* backup */
+.link { background: none; border: 0; padding: 4px 0; color: var(--ciano); font: inherit; cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.linha.fim { align-items: flex-end; }
+.linhas { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.tela-dentro { display: flex; flex-direction: column; gap: 16px; }
+.cartao > button.sec { align-self: flex-start; }
+.pasta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.pasta span { min-width: 0; overflow-wrap: anywhere; }
+.migalhas { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--suave); }
+#bkItens .link { text-align: left; }
+.dias { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dias legend { padding: 0; margin-bottom: 6px; color: var(--suave); font-size: 13px; }
+.dias div { display: flex; flex-wrap: wrap; gap: 8px; }
+.dias label { flex-direction: row; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 9px; background: var(--fundo); color: var(--texto); cursor: pointer; }
+.dias label:has(:checked) { border-color: var(--ciano); background: #22e1ff14; }
+.dias input { width: 16px; height: 16px; margin: 0; accent-color: var(--verde); }

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, shell, safeStorage, nativeImage, dialog, Notification, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -9,6 +9,7 @@ const { winfspInstalled } = require('./src/mount');
 const i18n = require('./src/i18n');
 const { t } = i18n;
 const { Atualizador } = require('./src/atualizacao');
+const { Backup } = require('./src/backup');
 
 const MAC = process.platform === 'darwin';
 const REPO = (/github\.com[/:]([^/]+\/[^/.#]+)/.exec(require('./package.json').repository?.url || '') || [])[1] || 'albarth84/xerife-teledisco';
@@ -34,7 +35,7 @@ const winfspMsi = app.isPackaged ? path.join(process.resourcesPath, 'vendor', 'w
 //  - se o DPAPI não estiver disponível, cifra com uma chave local (AES-256-GCM) em vez de texto puro;
 //  - se a decifragem falhar uma vez, o valor original é mantido no arquivo (o login não se perde);
 //  - cópia de segurança (config.json.bak) usada se o config.json corromper (ex.: queda de energia).
-const SECRET_KEYS = ['apiHash', 'session', 'chaveCifra'];
+const SECRET_KEYS = ['apiHash', 'session', 'chaveCifra', 'backupSenha'];
 const naoLidos = {}; // segredos que não consegui decifrar: preservados como estavam
 // Registro em arquivo (dados\registro.log) — ajuda a entender problemas sem precisar de console.
 const arqRegistro = path.join(dataDir, 'registro.log');
@@ -107,6 +108,7 @@ function saveConfig(cfg) {
 let win = null;
 let tray = null;
 let engine = null;
+let backup = null;
 let quitting = false;
 let config = {};
 let atualizador = null;
@@ -203,13 +205,14 @@ async function doMount(letter) {
 }
 
 async function quitApp() {
-  const busy = engine && engine.server && [...engine.server.active.values()].some((a) => a.type === 'enviando' || a.type === 'recebendo');
+  // o backup em andamento não segura a saída: ele continua de onde parou na próxima vez
+  const busy = engine && engine.server && !(backup && backup.rodando) && [...engine.server.active.values()].some((a) => a.type === 'enviando' || a.type === 'recebendo');
   if (busy) {
     const r = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Esperar'), t('Sair mesmo assim')], defaultId: 0, cancelId: 0, title: t('Envio em andamento'), message: MAC ? t('Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Finder avisa que não terminaram: é só copiar de novo depois.') : t('Há arquivos sendo enviados ao Telegram agora. Se sair, essas cópias são interrompidas e o Windows avisa que não terminaram: é só copiar de novo depois.') });
     if (r.response === 0) return;
   }
   quitting = true;
-  try { await engine.shutdown(); } catch {}
+  try { if (backup) await backup.parar(true); await engine.shutdown(); } catch {}
   app.quit();
 }
 
@@ -221,8 +224,20 @@ app.whenReady().then(async () => {
     dataDir, rclonePath, config,
     saveConfig: (c) => { config = c; saveConfig(c); },
     log: (line) => { console.log(line); registrar(line); },
-    onState: (s) => { send('estado', { ...s, atualizacao: atualizador && atualizador.info() }); updateTray(s); },
+    onState: (s) => { send('estado', { ...s, atualizacao: atualizador && atualizador.info(), backup: backup && backup.estado() }); updateTray(s); },
   });
+  let acordado = null; // durante um backup ou uma restauração o computador não dorme sozinho
+  backup = new Backup({
+    engine, resticPath: rclonePath.replace(/rclone(\.exe)?$/, 'restic$1'), rclonePath, dirDados: dataDir, log: engine.log,
+    config, saveConfig: (c) => saveConfig(c),
+    onChange: () => {
+      if (backup.rodando && acordado === null) acordado = powerSaveBlocker.start('prevent-app-suspension');
+      else if (!backup.rodando && acordado !== null) { powerSaveBlocker.stop(acordado); acordado = null; }
+      engine._emit();
+    },
+    avisar: (msg) => { if (Notification.isSupported()) new Notification({ title: 'T-Disk', body: msg }).show(); },
+  });
+  backup.iniciar();
   atualizador = new Atualizador({
     repo: REPO, versao: app.getVersion(), pasta: app.getPath('downloads'), portatil: !!portableDir,
     log: engine.log, onChange: () => engine._emit(),
@@ -271,7 +286,27 @@ function traduz(e) {
   return m;
 }
 
-ipcMain.handle('estado', wrap(async () => ({ ...engine.state(), atualizacao: atualizador.info() })));
+ipcMain.handle('estado', wrap(async () => ({ ...engine.state(), atualizacao: atualizador.info(), backup: backup.estado() })));
+// ---------- backup deste computador ----------
+ipcMain.handle('bkSenha', wrap((senha, nome) => backup.definirSenha(senha, nome)));
+ipcMain.handle('bkConfigurar', wrap((o) => backup.configurar(o)));
+ipcMain.handle('bkSugeridas', wrap(() => backup.adicionarPastas(['desktop', 'documents', 'pictures'].map((k) => app.getPath(k)).filter((p) => fs.existsSync(p)))));
+ipcMain.handle('bkAdicionar', wrap(async () => {
+  const r = await dialog.showOpenDialog(win, { title: t('Pastas para o backup'), properties: ['openDirectory', 'multiSelections'] });
+  if (!r.canceled) backup.adicionarPastas(r.filePaths);
+}));
+ipcMain.handle('bkTirar', wrap((p) => backup.tirarPasta(p)));
+ipcMain.handle('bkFazer', wrap(() => { if (engine.status !== 'conectado' && engine.status !== 'montado') throw new Error(t('Conecte ao Telegram primeiro.')); backup.fazer().catch((e) => { engine.log(e.message); send('erro', e.message); }); }));
+ipcMain.handle('bkParar', wrap(() => backup.parar()));
+ipcMain.handle('bkVersoes', wrap(() => backup.versoes()));
+ipcMain.handle('bkListar', wrap((id, pasta) => backup.listar(id, pasta)));
+ipcMain.handle('bkRestaurar', wrap(async (id, pasta, nomes) => {
+  const r = await dialog.showOpenDialog(win, { title: t('Onde colocar os arquivos restaurados'), buttonLabel: t('Restaurar aqui'), properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('desktop') });
+  if (r.canceled) return null;
+  const feito = await backup.restaurar(id, pasta, nomes, r.filePaths[0]);
+  shell.openPath(feito.destino);
+  return feito;
+}));
 ipcMain.handle('enviarCodigo', wrap((phone) => engine.sendCode(phone)));
 ipcMain.handle('entrar', wrap((code) => engine.signIn(code)));
 ipcMain.handle('senha', wrap((pw) => engine.checkPassword(pw)));
@@ -383,6 +418,6 @@ ipcMain.handle('atualizacaoInstalar', wrap(async () => {
   const r = await dialog.showMessageBox(win, { type: 'question', buttons: [t('Instalar agora'), t('Depois')], defaultId: 0, cancelId: 1, title: t('Atualização pronta'), message: t('O T-Disk vai fechar (a unidade é desmontada) e o instalador da versão nova vai abrir.') });
   if (r.response !== 0) return { feito: 'adiado' };
   spawn(arq, [], { detached: true, stdio: 'ignore' }).unref();
-  setTimeout(() => { quitting = true; engine.shutdown().catch(() => {}).finally(() => app.quit()); }, 500);
+  setTimeout(() => { quitting = true; Promise.resolve(backup && backup.parar(true)).then(() => engine.shutdown()).catch(() => {}).finally(() => app.quit()); }, 500);
   return { feito: 'instalando' };
 }));
