@@ -80,7 +80,7 @@ async function servico() {
   engine.log(t('Página do T-Disk Server: http://{h}:{p}/', { h: visivel(PAGINA_ENDERECO), p: PAGINA_PORTA }));
 
   let saindo = false;
-  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Encerrando...')); agentes.parar(); pagina.close(); await engine.shutdown().catch(() => {}); process.exit(0); };
+  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Encerrando...')); agentes.parar(); pagina.close(); navegador.fecharTudo(); await engine.shutdown().catch(() => {}); process.exit(0); };
   process.on('SIGTERM', sair);
   process.on('SIGINT', sair);
   await engine.resume(); // sem login salvo: entra pela página

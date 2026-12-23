@@ -72,7 +72,7 @@ class Pagina {
     const u = new URL(req.url, 'http://x');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (req.method === 'GET' && ARQUIVOS[u.pathname]) {
       const [arq, tipo] = ARQUIVOS[u.pathname];
       res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'no-cache' });
@@ -86,7 +86,8 @@ class Pagina {
     if (req.method === 'GET' && u.pathname === '/estrai') {
       if (!sessao) { res.writeHead(401); return res.end(); }
       const g = (k) => u.searchParams.get(k) || '';
-      try { return await this.navegador.baixar(sessao, { nome: g('nome'), id: g('id'), caminho: g('p'), pasta: g('dir') === '1', ver: g('vedi') === '1' }, res); } catch (e) { if (!res.headersSent) res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(e.message); }
+      const o = { nome: g('nome'), id: g('id'), caminho: g('p'), pasta: g('dir') === '1' };
+      try { return await (g('vedi') === '1' ? this.navegador.mostrar(sessao, o, req, res) : this.navegador.baixar(sessao, o, res)); } catch (e) { if (!res.headersSent) res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(e.message); }
     }
     const m = /^\/api\/([a-z0-9-]+)$/.exec(u.pathname);
     if (req.method !== 'POST' || !m) { res.writeHead(404); return res.end(); }

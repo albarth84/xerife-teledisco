@@ -300,6 +300,14 @@ ipcMain.handle('bkFazer', wrap(() => { if (engine.status !== 'conectado' && engi
 ipcMain.handle('bkParar', wrap(() => backup.parar()));
 ipcMain.handle('bkVersoes', wrap(() => backup.versoes()));
 ipcMain.handle('bkListar', wrap((id, pasta) => backup.listar(id, pasta)));
+// prévia: no Mac o Quick Look do sistema; no Windows abre no programa padrão, só tipos que não executam nada
+const VER_WIN = /\.(jpe?g|png|gif|bmp|webp|tiff?|hei[cf]|avif|mp4|mov|m4v|avi|mkv|mp3|m4a|wav|flac|pdf|txt|md|csv|log|rtf|docx?|xlsx?|pptx?|odt|ods)$/i;
+ipcMain.handle('bkVer', wrap(async (id, caminho, tam) => {
+  if (tam > 1e9) throw new Error(t('Arquivo grande demais para a prévia: use Restaurar.'));
+  if (!MAC && !VER_WIN.test(caminho)) throw new Error(t('Este tipo de arquivo não tem prévia: use Restaurar.'));
+  const arq = await backup.extrairPrevia(id, caminho);
+  if (MAC) win.previewFile(arq, path.basename(arq)); else { const e = await shell.openPath(arq); if (e) throw new Error(e); }
+}));
 ipcMain.handle('bkBuscar', wrap((id, texto) => backup.buscar(id, texto)));
 ipcMain.handle('bkRestaurar', wrap(async (id, grupos) => { // grupos: [[pasta, [nomes]]]
   const r = await dialog.showOpenDialog(win, { title: t('Onde colocar os arquivos restaurados'), buttonLabel: t('Restaurar aqui'), properties: ['openDirectory', 'createDirectory'], defaultPath: app.getPath('desktop') });

@@ -14,6 +14,7 @@ baixar() { # url-base arquivo destino
   case "$2" in *.bz2) python3 -c 'import bz2,sys; open(sys.argv[2],"wb").write(bz2.open(sys.argv[1]).read())' "$T/$2" "$3" ;; *) python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); open(sys.argv[2],"wb").write(z.read([n for n in z.namelist() if n.endswith("/rclone")][0]))' "$T/$2" "$3" ;; esac
   chmod 755 "$3"; rm -rf "$T"
 }
+command -v heif-convert >/dev/null || apt-get -qq install -y --no-install-recommends libheif-examples libheif-plugin-libde265 >/dev/null # prévia das fotos HEIC
 command -v python3 >/dev/null || apt-get -qq install -y --no-install-recommends python3 >/dev/null
 /opt/tdisk/bin/restic version 2>/dev/null | grep -q '0\.20\.0' || baixar https://github.com/restic/restic/releases/download/v0.20.0 "restic_0.20.0_linux_$A.bz2" /opt/tdisk/bin/restic
 /opt/tdisk/bin/rclone version 2>/dev/null | grep -q '1\.76\.1' || baixar https://downloads.rclone.org/v1.76.1 "rclone-v1.76.1-linux-$A.zip" /opt/tdisk/bin/rclone

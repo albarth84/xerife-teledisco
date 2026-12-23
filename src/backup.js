@@ -4,6 +4,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pipeline } = require('stream/promises');
 const { t } = require('./i18n');
 const { marcado } = require('./horario');
 const { Restic, validarId } = require('./restic');
@@ -114,6 +115,7 @@ class Backup {
     return (o.tentativa || 0) < m ? agora : Math.max(agora, o.tentativa + HORA);
   }
   iniciar() {
+    this.limparPrevia();
     this._timer = setInterval(() => { if (this.engine.server && ['conectado', 'montado'].includes(this.engine.status) && this._devido()) this.fazer().catch((e) => this.log(e.message)); }, 60 * 1000);
     if (this._timer.unref) this._timer.unref();
   }
@@ -176,6 +178,7 @@ class Backup {
   /** Para o backup ou a restauração em andamento. saindo: o app está fechando, continua no próximo início. */
   async parar(saindo) {
     this.parado = true; this._saindo = !!saindo;
+    if (saindo) await this.limparPrevia();
     const p = this.restic.proc;
     if (p) {
       p.kill('SIGINT'); // o restic termina limpo (no Windows o Node encerra o processo)
@@ -187,6 +190,21 @@ class Backup {
   async versoes() { return this.config.backupSenha ? this.restic.versoes() : []; }
   listar(id, pasta) { return this.restic.listar(id, pasta); }
   buscar(id, texto) { return this.restic.buscar(id, texto); }
+  /** Extrai um arquivo para uma pasta temporária, para a prévia. Só o último fica guardado. */
+  async extrairPrevia(id, caminho) {
+    const dir = path.join(this.dirDados, 'anteprima');
+    await this.limparPrevia();
+    await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+    const arq = path.join(dir, path.posix.basename(caminho).replace(/[<>:"/\\|?*]/g, '_'));
+    const p = this.restic.extrair(id, caminho); let erros = '';
+    p.stderr.on('data', (d) => { erros = (erros + d).slice(-2000); });
+    const fim = new Promise((ok) => { p.on('close', ok); p.on('error', () => ok(-1)); });
+    await pipeline(p.stdout, fs.createWriteStream(arq));
+    const c = await fim;
+    if (c) throw new Error(this.restic.erro({ codigo: c, erros }));
+    return arq;
+  }
+  limparPrevia() { return fs.promises.rm(path.join(this.dirDados, 'anteprima'), { recursive: true, force: true }).catch(() => {}); }
   /** Restaura itens de uma mesma pasta do backup para dentro de 'destino' (sem sobrescrever o que já existe lá). */
   async restaurar(id, pasta, nomes, destino) {
     validarId(id);

@@ -194,8 +194,8 @@ function desenharBackups(backups) {
 }
 
 // ---------- navegar nos backups ----------
-const PREVIA = /\.(jpe?g|png|gif|webp|avif|bmp|mp4|mov|m4v|webm|mp3|m4a)$/i;
-let sfVersoes = null, sfVez = 0;
+const VEDI = { img: /\.(jpe?g|png|gif|webp|avif|bmp|hei[cf])$/i, video: /\.(mp4|mov|m4v|webm)$/i, audio: /\.(mp3|m4a|wav)$/i, iframe: /\.pdf$/i, pre: /\.(txt|md|csv|log|json|xml|ya?ml|ini|conf|cfg|env|sh|bat|ps1|py|js|ts|css|html?|svg|sql|srt|plist|toml|rtf)$/i };
+let sfVersoes = null, sfVez = 0, sfArqs = [], sfPos = 0;
 const sfUrl = (x, ver) => `/estrai?nome=${encodeURIComponent($('sfNome').value)}&id=${$('sfVersao').value}&p=${encodeURIComponent(x.caminho)}${x.dir ? '&dir=1' : ''}${ver ? '&vedi=1' : ''}`;
 function desenharSfoglia(nomes) {
   mostrar('cartaoSfoglia', nomes.length);
@@ -233,13 +233,13 @@ async function sfAbrir(pasta) {
 function sfMostrar(itens, raizes, ondeEsta) {
   const c = $('sfItens'); c.replaceChildren(); c.scrollTop = 0;
   if (!itens.length) return c.append(el('p', 'vazio', ondeEsta ? t('Nada encontrado.') : t('Pasta vazia.')));
+  const arqs = sfArqs = itens.filter((x) => !x.dir);
   let i = 0;
   const mais = () => {
     for (const x of itens.slice(i, i += 200)) {
-      const l = el('div', 'conv'), vedi = !x.dir && PREVIA.test(x.nome);
-      const n = x.dir || vedi ? el('button', 'link t', x.nome) : el('span', 't', x.nome);
+      const l = el('div', 'conv'), n = el('button', 'link t', x.nome);
       if (ondeEsta) n.title = x.caminho;
-      if (x.dir) n.onclick = () => sfAbrir(x.caminho); else if (vedi) n.onclick = () => sfVer(x);
+      n.onclick = () => (x.dir ? sfAbrir(x.caminho) : sfVer(arqs.indexOf(x)));
       const b = el('a', '', x.dir ? '.zip' : t('Baixar')); b.href = sfUrl(x); b.setAttribute('aria-label', `${t('Baixar')} ${x.nome}`);
       l.append(n, el('span', 'tag', x.dir ? '' : `${fmt(x.tam)} · ${quando(x.data)}`), b); c.append(l);
     }
@@ -247,13 +247,38 @@ function sfMostrar(itens, raizes, ondeEsta) {
   };
   mais();
 }
-function sfVer(x) {
-  const e = el(/\.(mp4|mov|m4v|webm)$/i.test(x.nome) ? 'video' : /\.(mp3|m4a)$/i.test(x.nome) ? 'audio' : 'img');
-  if (e.tagName !== 'IMG') e.controls = true; else e.alt = x.nome;
-  e.onerror = () => $('sfPrevia').replaceChildren(el('p', 'vazio', t('Não dá para mostrar este arquivo aqui: use Baixar.')));
-  e.src = sfUrl(x, true); $('sfPrevia').replaceChildren(e); $('sfVerNome').textContent = x.caminho; $('sfVer').showModal();
+/** Prévia em tela cheia do arquivo i da lista; setas passam ao anterior e ao seguinte. */
+async function sfVer(i) {
+  const x = sfArqs[i]; if (!x) return;
+  sfPos = i;
+  const url = sfUrl(x, true), tipo = Object.keys(VEDI).find((k) => VEDI[k].test(x.nome)), c = $('sfPrevia');
+  $('sfVerNome').textContent = x.nome; $('sfVerInfo').textContent = `${fmt(x.tam)} · ${quando(x.data)} · ${x.caminho.slice(0, x.caminho.lastIndexOf('/'))}`; $('sfVerBaixa').href = sfUrl(x);
+  $('btSfAntes').disabled = !i; $('btSfDepois').disabled = i >= sfArqs.length - 1;
+  if (!$('sfVer').open) $('sfVer').showModal();
+  const nao = (msg) => { if (sfPos === i && $('sfVer').open) c.replaceChildren(el('p', 'vazio', msg || t('Não dá para mostrar este arquivo aqui: use Baixar.'))); };
+  if (!tipo) return nao(t('Este tipo de arquivo não tem prévia: use Baixar.'));
+  if (x.tam > 1e9) return nao(t('Arquivo grande demais para a prévia: use Baixar.'));
+  const espera = el('p', 'aspetta', t('Buscando no Telegram...'));
+  c.replaceChildren(espera);
+  if (tipo === 'pre' || tipo === 'iframe') { // busca antes, para mostrar a mensagem se falhar
+    let r; try { r = await fetch(url, tipo === 'pre' ? {} : { headers: { Range: 'bytes=0-0' } }); } catch { return nao(); }
+    const txt = r.ok && tipo === 'iframe' ? '' : await r.text();
+    if (sfPos !== i || !$('sfVer').open) return;
+    if (!r.ok) return nao(txt);
+    const e = el(tipo, tipo === 'pre' ? 'log' : ''); if (tipo === 'pre') e.textContent = txt; else { e.src = url; e.title = x.nome; }
+    return c.replaceChildren(e);
+  }
+  const e = el(tipo); if (tipo === 'img') e.alt = x.nome; else { e.controls = true; e.playsInline = true; }
+  e.onerror = () => nao(); e[tipo === 'img' ? 'onload' : 'onloadedmetadata'] = () => espera.remove();
+  e.src = url; c.append(e);
 }
 $('sfVer').onclose = () => $('sfPrevia').replaceChildren();
+$('sfVer').onkeydown = (ev) => {
+  if (ev.target.closest('video, audio')) return;
+  if (ev.key === 'ArrowLeft') sfVer(sfPos - 1); else if (ev.key === 'ArrowRight') sfVer(sfPos + 1); else if (ev.key === ' ' && ev.target.tagName !== 'BUTTON') { ev.preventDefault(); $('sfVer').close(); }
+};
+$('btSfAntes').onclick = () => sfVer(sfPos - 1);
+$('btSfDepois').onclick = () => sfVer(sfPos + 1);
 $('btSfFecha').onclick = () => $('sfVer').close();
 $('sfNome').onchange = trocarBackup;
 $('sfVersao').onchange = () => sfAbrir(null);

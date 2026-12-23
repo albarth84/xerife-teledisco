@@ -46,6 +46,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   const itens = await bk.listar(vs[0].id, raiz);
   assert.deepStrictEqual(itens.map((x) => x.nome), ['Sub', 'foto [1] è.bin', 'foto 1 è.bin']);
   const achou = await bk.buscar(vs[0].id, 'FOTO ['); assert.deepStrictEqual([achou.total >= 1, achou.itens.some((x) => x.nome === 'foto [1] è.bin')], [true, true]);
+  const previa = await bk.extrairPrevia(vs[0].id, `${raiz}/foto [1] è.bin`); assert.ok(fs.readFileSync(previa).equals(original)); await bk.limparPrevia(); assert.ok(!fs.existsSync(previa));
   const dest = path.join(base, 'Ripristino'); fs.mkdirSync(dest);
   let r = await bk.restaurar(vs[0].id, raiz, ['foto [1] è.bin', 'Sub'], dest);
   assert.ok(fs.readFileSync(path.join(dest, 'foto [1] è.bin')).equals(original), 'arquivo restaurado idêntico');

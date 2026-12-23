@@ -37,6 +37,19 @@ button:focus-visible, .link:focus-visible, a:focus-visible, .log:focus-visible {
 .sf-itens { max-height: 60vh; }
 .sf-itens .link { text-align: left; }
 .sf-itens .conv { cursor: default; }
-dialog { background: var(--painel); color: var(--texto); border: 1px solid var(--borda); border-radius: 14px; padding: 16px; max-width: 94vw; }
+dialog { background: var(--painel); color: var(--texto); border: 1px solid var(--borda); border-radius: 14px; padding: 12px; width: min(1100px, 96vw); height: 92vh; max-width: none; max-height: none; }
+dialog[open] { display: flex; flex-direction: column; gap: 12px; }
 dialog::backdrop { background: #000c; }
-#sfPrevia img, #sfPrevia video { display: block; max-width: 88vw; max-height: 74vh; margin: 12px auto; }
+dialog header { display: flex; align-items: center; gap: 8px; }
+dialog header .sec { padding: 8px 14px; flex: none; }
+a.sec { background: var(--painel2); border: 1px solid var(--borda); border-radius: 10px; color: var(--texto); font-weight: 600; }
+.sf-nome { flex: 1; min-width: 0; }
+.sf-nome b, .sf-nome small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-nome small { color: var(--suave); }
+#sfPrevia { flex: 1; min-height: 0; display: grid; place-items: center; }
+#sfPrevia img, #sfPrevia video { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
+#sfPrevia iframe { width: 100%; height: 100%; border: 0; border-radius: 8px; background: #fff; }
+#sfPrevia pre { width: 100%; height: 100%; max-height: none; min-height: 0; color: var(--texto); }
+#sfPrevia .aspetta { grid-area: 1 / 1; color: var(--suave); }
+#sfPrevia img, #sfPrevia video { grid-area: 1 / 1; }
+@media (max-width: 720px) { dialog header { flex-wrap: wrap; } .sf-nome { order: -1; flex-basis: 100%; } }

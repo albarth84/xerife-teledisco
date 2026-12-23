@@ -102,6 +102,7 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
     const fotos = path.join(tmp, 'Foto'); fs.mkdirSync(path.join(fotos, '2026', 'Dicembre'), { recursive: true });
     fs.writeFileSync(path.join(fotos, '2026', 'Dicembre', 'IMG_1 [a].png'), Buffer.from('89504e47', 'hex')); fs.writeFileSync(path.join(fotos, '2026', 'pagina.html'), '<script>1</script>'); fs.writeFileSync(path.join(fotos, 'vuoto.txt'), '');
     const bk = new Backup({ engine: { ...engine, index, server, token: 'tok', status: 'conectado' }, resticPath: path.join(__dirname, '..', 'vendor', 'restic'), rclonePath: path.join(__dirname, '..', 'vendor', 'rclone'), dirDados: path.join(tmp, 'bk'), config: {}, saveConfig: () => {} });
+    if (DEMO && process.env.DEMO_FOTO) fs.cpSync(process.env.DEMO_FOTO, path.join(fotos, '2026', 'Dicembre'), { recursive: true });
     await bk.definirSenha('senha-das-fotos', 'Mac'); bk.adicionarPastas([fotos]); assert.ok((await bk.fazer()).ok);
     assert.deepStrictEqual((await api('stato')).data.sfogliabili, ['Mac']);
     assert.strictEqual((await api('sfoglia-versioni', { nome: 'Mac' })).data, null);
@@ -113,7 +114,10 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
     assert.strictEqual(achou.total, 1); assert.ok(achou.itens[0].caminho.endsWith('/2026/Dicembre/IMG_1 [a].png'));
     const pega = (p, q = '') => fetch(`${base}/estrai?nome=Mac&id=${v.id}&p=${encodeURIComponent(p)}${q}`, { headers: { cookie } });
     let x = await pega(achou.itens[0].caminho, '&vedi=1'); assert.strictEqual(x.headers.get('content-type'), 'image/png'); assert.strictEqual(Buffer.from(await x.arrayBuffer()).toString('hex'), '89504e47');
-    x = await pega(`${raiz}/2026/pagina.html`, '&vedi=1'); assert.strictEqual(x.headers.get('content-type'), 'application/octet-stream', 'html nunca abre na página'); await x.arrayBuffer();
+    x = await pega(`${raiz}/2026/pagina.html`, '&vedi=1'); assert.strictEqual(x.headers.get('content-type'), 'text/plain; charset=utf-8', 'html só como texto'); assert.strictEqual(await x.text(), '<script>1</script>');
+    x = await fetch(x.url, { headers: { cookie, Range: 'bytes=1-6' } }); assert.deepStrictEqual([x.status, await x.text(), x.headers.get('content-range')], [206, 'script', 'bytes 1-6/18']);
+    x = await pega(`${raiz}/2026/Dicembre/programma.exe`, '&vedi=1'); assert.strictEqual(x.status, 400);
+   
     x = await pega(`${raiz}/vuoto.txt`); assert.strictEqual(x.status, 200); assert.strictEqual((await x.arrayBuffer()).byteLength, 0);
     x = await pega(`${raiz}/2026`, '&dir=1'); assert.strictEqual(Buffer.from(await x.arrayBuffer()).subarray(0, 2).toString(), 'PK');
     assert.strictEqual((await pega(`${raiz}/nao-existe`)).status, 502);

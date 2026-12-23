@@ -77,9 +77,12 @@
         <p id="sfCaminho" class="migalhas"></p>
         <div id="sfItens" class="convs sf-itens"></div>
       </div>
-      <p class="dica" data-t>Clique em uma foto para ver, ou em Baixar para recuperar só aquele arquivo. As pastas baixam como .zip.</p>
+      <p class="dica" data-t>Clique em um arquivo para ver a prévia (fotos, vídeos, áudio, PDF e texto) e use as setas para passar ao seguinte. Baixar recupera só aquele arquivo; as pastas baixam como .zip.</p>
     </div>
-    <dialog id="sfVer"><button class="sec" id="btSfFecha" data-t>Fechar</button><div id="sfPrevia"></div><p id="sfVerNome" class="dica"></p></dialog>
+    <dialog id="sfVer" aria-labelledby="sfVerNome">
+      <header><button class="sec" id="btSfAntes" aria-label="←">‹</button><div class="sf-nome"><b id="sfVerNome"></b><small id="sfVerInfo"></small></div><a class="sec" id="sfVerBaixa" data-t>Baixar</a><button class="sec" id="btSfDepois" aria-label="→">›</button><button class="sec" id="btSfFecha" data-t>Fechar</button></header>
+      <div id="sfPrevia"></div>
+    </dialog>
     <template id="modeloComputador">
       <div class="cartao">
         <h2 class="c-nome"></h2>

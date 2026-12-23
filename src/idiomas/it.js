@@ -498,7 +498,6 @@
     "Backup de": "Backup del",
     "Atualizar a lista": "Aggiorna l'elenco",
     "Restaurar os marcados...": "Ripristina i selezionati...",
-    "Os arquivos vão para a pasta que você escolher; o que já existe lá não é sobrescrito.": "I file vanno nella cartella che scegli; quelli già presenti non vengono sovrascritti.",
     "Pastas para o backup": "Cartelle per il backup",
     "Onde colocar os arquivos restaurados": "Dove mettere i file ripristinati",
     "Restaurar aqui": "Ripristina qui",
@@ -540,7 +539,6 @@
     "Data": "Data",
     "Procurar pelo nome": "Cerca per nome",
     "Procurar": "Cerca",
-    "Clique em uma foto para ver, ou em Baixar para recuperar só aquele arquivo. As pastas baixam como .zip.": "Clicca su una foto per vederla, o su Scarica per recuperare solo quel file. Le cartelle si scaricano come .zip.",
     "Fechar": "Chiudi",
     "Digite pelo menos 2 letras.": "Scrivi almeno 2 lettere.",
     "Abra o backup com a senha dele.": "Apri il backup con la sua password.",
@@ -551,6 +549,13 @@
     "Não dá para mostrar este arquivo aqui: use Baixar.": "Questo file non si può mostrare qui: usa Scarica.",
     "{a} resultados, mostrando {b}": "{a} risultati, mostrati {b}",
     "{a} resultados": "{a} risultati",
+    "Clique em um arquivo para ver a prévia (fotos, vídeos, áudio, PDF e texto) e use as setas para passar ao seguinte. Baixar recupera só aquele arquivo; as pastas baixam como .zip.": "Clicca su un file per l'anteprima (foto, video, audio, PDF e testo) e usa le frecce per passare al successivo. Scarica recupera solo quel file; le cartelle si scaricano come .zip.",
+    "Arquivo grande demais para a prévia: use Baixar.": "File troppo grande per l'anteprima: usa Scarica.",
+    "Este tipo de arquivo não tem prévia: use Baixar.": "Questo tipo di file non ha un'anteprima: usa Scarica.",
+    "Buscando no Telegram...": "Recupero da Telegram...",
+    "Arquivo grande demais para a prévia: use Restaurar.": "File troppo grande per l'anteprima: usa Ripristina.",
+    "Este tipo de arquivo não tem prévia: use Restaurar.": "Questo tipo di file non ha un'anteprima: usa Ripristina.",
+    "Clique em um arquivo para ver a prévia. Os restaurados vão para a pasta que você escolher; o que já existe lá não é sobrescrito.": "Clicca su un file per vederne l'anteprima. Quelli ripristinati vanno nella cartella che scegli; ciò che c'è già non viene sovrascritto.",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).it = d;

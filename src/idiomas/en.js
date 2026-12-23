@@ -498,7 +498,6 @@
     "Backup de": "Backup from",
     "Atualizar a lista": "Refresh the list",
     "Restaurar os marcados...": "Restore selected...",
-    "Os arquivos vão para a pasta que você escolher; o que já existe lá não é sobrescrito.": "Files go to the folder you choose; anything already there isn't overwritten.",
     "Pastas para o backup": "Folders to back up",
     "Onde colocar os arquivos restaurados": "Where to put the restored files",
     "Restaurar aqui": "Restore here",
@@ -540,7 +539,6 @@
     "Data": "Date",
     "Procurar pelo nome": "Search by name",
     "Procurar": "Search",
-    "Clique em uma foto para ver, ou em Baixar para recuperar só aquele arquivo. As pastas baixam como .zip.": "Click a photo to view it, or Download to recover just that file. Folders download as .zip.",
     "Fechar": "Close",
     "Digite pelo menos 2 letras.": "Type at least 2 letters.",
     "Abra o backup com a senha dele.": "Open the backup with its password.",
@@ -551,6 +549,13 @@
     "Não dá para mostrar este arquivo aqui: use Baixar.": "This file can't be shown here: use Download.",
     "{a} resultados, mostrando {b}": "{a} results, showing {b}",
     "{a} resultados": "{a} results",
+    "Clique em um arquivo para ver a prévia (fotos, vídeos, áudio, PDF e texto) e use as setas para passar ao seguinte. Baixar recupera só aquele arquivo; as pastas baixam como .zip.": "Click a file to preview it (photos, videos, audio, PDF and text) and use the arrows to move to the next one. Download recovers just that file; folders download as .zip.",
+    "Arquivo grande demais para a prévia: use Baixar.": "File too large to preview: use Download.",
+    "Este tipo de arquivo não tem prévia: use Baixar.": "This file type has no preview: use Download.",
+    "Buscando no Telegram...": "Fetching from Telegram...",
+    "Arquivo grande demais para a prévia: use Restaurar.": "File too large to preview: use Restore.",
+    "Este tipo de arquivo não tem prévia: use Restaurar.": "This file type has no preview: use Restore.",
+    "Clique em um arquivo para ver a prévia. Os restaurados vão para a pasta que você escolher; o que já existe lá não é sobrescrito.": "Click a file to preview it. Restored files go to the folder you choose; anything already there isn't overwritten.",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).en = d;

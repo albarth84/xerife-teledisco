@@ -519,9 +519,9 @@ function desenharItens(itens, busca) {
   caixa.replaceChildren(...(itens.length ? itens.map((x) => {
     const l = elem('div', 'conv'), i = elem('input'); i.type = 'checkbox'; i.dataset.c = x.caminho; i.setAttribute('aria-label', x.nome);
     i.onchange = () => { $('btBkRestaurar').disabled = !caixa.querySelector('input:checked'); };
-    const nome = x.dir ? elem('button', 'link t', x.nome) : elem('span', 't', x.nome);
+    const nome = elem('button', 'link t', x.nome);
     if (busca) nome.title = x.caminho;
-    if (x.dir) nome.onclick = () => abrirPasta(x.caminho);
+    nome.onclick = () => { if (x.dir) return abrirPasta(x.caminho); toast(t('Buscando no Telegram...')); return chamar(nome, 'bkVer', $('bkVersao').value, x.caminho, x.tam); };
     l.append(i, nome, elem('span', 'tag', x.dir ? '' : `${fmt(x.tam)} · ${dataHora(x.data)}`));
     return l;
   }) : [elem('p', 'vazio', busca ? t('Nada encontrado.') : t('Pasta vazia.'))]));
