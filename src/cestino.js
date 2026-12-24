@@ -13,6 +13,18 @@ const DURATA = GIORNI * 24 * 3600 * 1000;
 // file di appoggio dei programmi: finirebbero nel cestino a ogni salvataggio
 const PROVVISORI = /^(~\$|\.~lock\.|\.sb-|~WRL)|\.(tmp|temp|crdownload|download|part|partial|swp)$/i;
 
+/** Toglie dal cestino i file di canali eliminati, o in attesa di esserlo: un altro computer può rimetterceli unendo gli indici. */
+function togliSpariti(meta) {
+  const via = new Map(Object.values(meta.pastas || {}).filter((e) => e && e.ref && e.off && (e.apagado || e.elimina)).map((e) => [String(e.ref.id), e]));
+  let n = 0;
+  if (via.size) for (const [k, x] of Object.entries(meta.cestino || {})) {
+    const ch = (x.parts || []).map((p) => p.chat && via.get(String(p.chat.id)));
+    // canale già sparito: il file non esiste più. In attesa: solo i file di quella cartella
+    if (ch.some((e) => e && e.apagado) || (ch.length && ch.every((e) => e && keyOf(x.p).startsWith(keyOf(e.path) + '/')))) { delete meta.cestino[k]; n++; }
+  }
+  return n;
+}
+
 class Cestino {
   constructor(engine) { this.e = engine; this._letti = new Set(); }
   get index() { return this.e.index; }
@@ -93,6 +105,7 @@ class Cestino {
   async elimina(scelte) { const { ids, canali } = this._scelte(scelte); return this._cancella(ids, canali); }
   svuota() { return this._cancella(new Set(Object.keys(this.mappa())), new Set(this._canali().map(([k]) => k))); }
   async scaduti(adesso = Date.now()) {
+    if (togliSpariti(this.index.meta)) this.index.changed();
     const ids = new Set(Object.entries(this.mappa()).filter(([, x]) => x.q + DURATA <= adesso).map(([k]) => k));
     const canali = new Set(this._canali().filter(([, x]) => (x.elimina ? (x.riprova || 0) <= adesso : x.nelCestino && x.nelCestino + DURATA <= adesso)).map(([k]) => k));
     if (ids.size || canali.size) await this._cancella(ids, canali);
@@ -111,7 +124,7 @@ class Cestino {
       const e = pa.mapa()[k], id = String(e.ref.id);
       if (usati.has(id)) continue;
       try { await this.e.tg.eliminaCanale(e.ref); } catch (x) {
-if (!/CHANNEL_(INVALID|PRIVATE)/.test(x.errorMessage || x.message)) {
+        if (!/CHANNEL_(INVALID|PRIVATE)/.test(x.errorMessage || x.message)) {
           // Telegram limita le eliminazioni di canali: si riprova da soli quando lo permette
           const sec = Number(x.seconds) || 600; attesa = Math.max(attesa, sec);
           e.elimina = true; e.riprova = Date.now() + sec * 1000 + 5000; e.at = Date.now(); this.index.changed();
@@ -162,4 +175,4 @@ if (!/CHANNEL_(INVALID|PRIVATE)/.test(x.errorMessage || x.message)) {
   canaleSparito(id) { const c = this.mappa(); for (const [k, x] of Object.entries(c)) if ((x.parts || []).some((p) => p.chat && String(p.chat.id) === String(id))) delete c[k]; }
 }
 
-module.exports = { Cestino, DURATA };
+module.exports = { Cestino, DURATA, togliSpariti };

@@ -6,6 +6,7 @@
 //  2) mescla o índice entre computadores (merge de 3 vias: base, local, remoto).
 const path = require('path');
 const { keyOf } = require('./index-store');
+const { togliSpariti } = require('./cestino');
 const { t } = require('./i18n');
 
 const PASTA_RAIZ = '/Telegram';
@@ -137,6 +138,7 @@ function mesclarMeta(base, local, remoto, remotoVecchio) {
   out.cestino = {};
   if (remotoVecchio) out.cestino = { ...tl };
   else for (const k of new Set([...Object.keys(tl), ...Object.keys(tr)])) if ((k in tl && k in tr) || !(k in tb)) out.cestino[k] = tl[k] || tr[k];
+  togliSpariti(out);
   return out;
 }
 

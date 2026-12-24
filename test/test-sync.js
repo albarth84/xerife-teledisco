@@ -95,6 +95,12 @@ const tg = {
   const vecchia = { rev: 5, nodes: [], meta: { cestino: {} } }; // versione che non conosce il cestino
   const mv = mesclarIndices(con({ a: v(1) }), con({ a: v(1), b: v(2) }), vecchia); assert.deepStrictEqual(Object.keys(mv.json.meta.cestino).sort(), ['a', 'b']); assert.strictEqual(mv.igualAoRemoto, false);
   assert.deepStrictEqual(Object.keys(mesclarIndices(vecchia, con({}), con({ a: v(1) })).json.meta.cestino), ['a'], 'e poi le versioni nuove si riallineano');
+  // cartella eliminata, o in attesa di Telegram: l'altro computer non può rimettere i suoi file nel cestino
+  const file = { x: { p: '/TM/a', s: 1, parts: [{ msgId: 8, size: 1, chat: { id: '77' } }], q: 1 }, y: { p: '/Altro/b', s: 1, parts: [{ msgId: 9, size: 1, chat: { id: '77' } }], q: 1 }, z: { p: '/TM/c', s: 1, parts: [{ msgId: 3, size: 1 }], q: 1 } };
+  const tm = (stato, cestino) => { const j = con(cestino); j.meta.pastas = { '/tm': { path: '/TM', title: 'TM', ref: { id: '77' }, off: true, ...stato } }; return j; };
+  const resta = (stato) => Object.keys(mesclarIndices(tm({ at: 1 }, {}), tm({ at: 2, ...stato }, {}), tm({ at: 1 }, file)).json.meta.cestino).sort();
+  assert.deepStrictEqual(resta({ elimina: true }), ['y', 'z']); assert.deepStrictEqual(resta({ apagado: true }), ['z']); assert.deepStrictEqual(resta({}), ['x', 'y', 'z']);
+  assert.deepStrictEqual(resta({ off: false }), ['x', 'y', 'z'], 'ripristinata: i file restano');
   console.log('OK: cestino condiviso tra i computer');
 
   // os dois computadores precisam chegar ao mesmo índice, senão reenviam um para o outro sem parar:
