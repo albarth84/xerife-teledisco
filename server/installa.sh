@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala/atualiza o T-Disk Server no Debian 13, a partir de /opt/tdisk (package.json, src/, server/, renderer/style.css, assets/icon.png).
+# Instala/atualiza o T-Disk Server no Debian 13, a partir de /opt/tdisk (package.json, src/, server/, assets/icon.png).
 set -e
 export DEBIAN_FRONTEND=noninteractive
 command -v npm >/dev/null || { apt-get -qq update; apt-get -qq install -y --no-install-recommends nodejs npm ca-certificates curl >/dev/null; }
@@ -18,10 +18,13 @@ command -v heif-convert >/dev/null || apt-get -qq install -y --no-install-recomm
 command -v python3 >/dev/null || apt-get -qq install -y --no-install-recommends python3 >/dev/null
 /opt/tdisk/bin/restic version 2>/dev/null | grep -q '0\.20\.0' || baixar https://github.com/restic/restic/releases/download/v0.20.0 "restic_0.20.0_linux_$A.bz2" /opt/tdisk/bin/restic
 /opt/tdisk/bin/rclone version 2>/dev/null | grep -q '1\.76\.1' || baixar https://downloads.rclone.org/v1.76.1 "rclone-v1.76.1-linux-$A.zip" /opt/tdisk/bin/rclone
-cd /opt/tdisk && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent
+cd /opt/tdisk; [ "${TDISK_NPM:-}" = fatto ] || npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent # aggiorna.js lo ha già fatto
 chown -R root:tdisk /opt/tdisk && chmod -R u=rwX,g=rX,o= /opt/tdisk
 install -m 755 server/tdisk-server.sh /usr/bin/tdisk-server
 install -m 644 server/tdisk.service /etc/systemd/system/tdisk.service
+install -d -m 755 /usr/lib/tdisk && install -m 755 server/aggiorna.js /usr/lib/tdisk/aggiorna.js # aggiornamenti dalla pagina web
+install -m 644 server/tdisk-aggiorna.service server/tdisk-aggiorna.path /etc/systemd/system/
 systemctl daemon-reload
+systemctl enable -q --now tdisk-aggiorna.path
 if systemctl is-enabled -q tdisk 2>/dev/null; then systemctl restart tdisk; else systemctl enable -q --now tdisk; fi
 echo "node $(node -v) - T-Disk Server installato. Pagina: esegui \"tdisk-server pagina\""

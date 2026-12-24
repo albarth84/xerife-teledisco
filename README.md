@@ -16,7 +16,7 @@
 - **Backup del computer**: cifrato, invia solo ciò che cambia e conserva le versioni precedenti. Puoi recuperare un singolo file di una certa data.
 
 ## Installazione
-**Mac** (macOS 12 o successivo): apri il `.dmg` (`arm64` per Apple Silicon, `x64` per Intel) e trascina T-Disk in Applicazioni. L'app non è firmata con un account Apple: al primo avvio vai in *Impostazioni di Sistema › Privacy e sicurezza* e scegli **Apri comunque**. Se macOS chiede la password per il portachiavi, inseriscila e **non** scegliere "Ripristina predefiniti".
+**Mac** (macOS 14 o successivo): apri il `.dmg` (`arm64` per Apple Silicon, `x64` per Intel) e trascina T-Disk in Applicazioni. L'app non è firmata con un account Apple: al primo avvio vai in *Impostazioni di Sistema › Privacy e sicurezza* e scegli **Apri comunque**. Se macOS chiede la password per il portachiavi, inseriscila e **non** scegliere "Ripristina predefiniti".
 
 **Windows** (10 o 11, 64 bit): avvia `T-Disk.exe`, oppure `T-Disk-Portatile.exe` senza installare nulla. Se compare SmartScreen: *Ulteriori informazioni › Esegui comunque*.
 
@@ -28,7 +28,7 @@ In `server/` c'è la versione senza finestra per Linux, pensata per un container
 - **Altri computer e servizi**, per esempio Immich: backup con restic (`server/restic`).
 - **Pagina web** protetta da password: stato, programmazione, ricerca e anteprima dei file nei backup.
 
-Installazione, in un container Debian 13: copia il progetto in `/opt/tdisk`, esegui `sh /opt/tdisk/server/installa.sh` e poi `tdisk-server pagina`. Usala solo nella rete di casa: la connessione non è cifrata.
+Installazione, in un container Debian 13: copia il progetto in `/opt/tdisk`, esegui `sh /opt/tdisk/server/installa.sh` e poi `tdisk-server pagina`. In alternativa scarica `T-Disk-Server.tar.gz` dalla release. Gli aggiornamenti successivi si fanno dalla pagina web, in *Impostazioni › Aggiornamenti*. Usala solo nella rete di casa: la connessione non è cifrata.
 
 ## Limiti
 - Il limite è la tua linea: per caricare e scaricare serve Internet.
@@ -41,25 +41,22 @@ Serve Node 20 o successivo e una chiave personale di [my.telegram.org](https://m
 ```sh
 npm install
 node build/definir-chave.js <api_id> <api_hash>
-sh build/baixar-rclone-mac.sh && sh build/baixar-restic-mac.sh   # Mac
-npm start                      # avvio di prova
 npm test                       # prove, anche con l'unità montata davvero
-npm run dist:mac               # .dmg e .zip
-bash nativo/mac/compila.sh     # app nativa per Mac (bastano gli strumenti da riga di comando)
+sh build/baixar-rclone-mac.sh && sh build/baixar-restic-mac.sh
+npm run mac                    # app per Mac (bastano gli strumenti da riga di comando)
 ```
 
-Su Windows servono `vendor/rclone.exe`, `vendor/restic.exe` e `vendor/winfsp.msi`, poi `npm run dist`. Compila fuori da iCloud Drive, altrimenti la firma dell'app per Mac non riesce.
+Su Windows servono .NET 9 e NSIS: `bash build/baixar-win.sh`, poi `pwsh nativo/win/compila.ps1`. Compila fuori da iCloud Drive, altrimenti la firma dell'app per Mac non riesce.
 
 **Lingue**: la chiave è il testo in italiano, le traduzioni in inglese sono in `src/idiomas/en.js`. `node build/chaves-idiomas.js` elenca quelle mancanti.
 
-**Pubblicare**: aggiorna `package.json` e `CHANGELOG.md`, poi invia il tag `v<versione>`. GitHub compila e prova la versione Windows; quella Mac si invia con `sh build/publicar-mac.sh`. Il testo della release viene dal changelog.
+**Pubblicare**: aggiorna `package.json` e `CHANGELOG.md`, poi invia il tag `v<versione>`. GitHub compila e prova la versione Windows e prepara la release come bozza; `bash build/publicar-mac.sh` aggiunge quella per Mac e la pubblica. Il testo viene dal changelog.
 
 ## Struttura
 | Percorso | Contenuto |
 |---|---|
 | `src/` | motore: Telegram, indice, unità, cifratura, sincronizzazione, backup |
-| `nativo/` | motore senza Electron e app nativa per Mac |
-| `main.js`, `renderer/` | app Electron |
+| `nativo/` | app native per Mac (Swift) e Windows (C#) e il motore che usano |
 | `server/` | T-Disk Server e pagina web |
 | `test/` | prove automatiche |
 

@@ -37,13 +37,13 @@ const EXE = path.join(process.env.SystemRoot || 'C:\\Windows', 'regedit.exe');
   console.log(`OK: ícones do regedit.exe ficam em ${r.inicio}..${r.inicio + r.tam} (${exe.length} bytes)`);
 
   // .exe grande (ícones no fim): ao abrir a pasta, busca o começo E o pedaço dos ícones; depois vem do disco
-  const ELECTRON = path.join(__dirname, '..', 'node_modules', 'electron', 'dist', 'electron.exe');
-  const fd = fs.openSync(ELECTRON, 'r');
+  const GRANDE = process.execPath; // node.exe
+  const fd = fs.openSync(GRANDE, 'r');
   const tamGrande = fs.fstatSync(fd).size;
   const lerArq = (o, n) => { const b = Buffer.alloc(Math.min(n, tamGrande - o)); fs.readSync(fd, b, 0, b.length, o); return b; };
   const grande = { subarray: (s, e) => lerArq(s, e - s) };
   const pe = regiaoIconesPE(lerArq(0, MB));
-  assert.ok(pe.inicio > 100 * MB, 'no electron.exe os ícones ficam lá no fim');
+  assert.ok(pe.inicio > 10 * MB, 'no node.exe os ícones ficam lá no fim');
   const dir = path.join(tmp, 'previas');
   const falso = () => {
     const t = new TelegramStorage({ apiId: 1, apiHash: 'a'.repeat(32), session: '', cacheDir: dir });

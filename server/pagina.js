@@ -16,7 +16,7 @@ const ARQUIVOS = {
   '/': ['server/web/index.html', 'text/html; charset=utf-8'],
   '/app.js': ['server/web/app.js', 'text/javascript; charset=utf-8'],
   '/web.css': ['server/web/web.css', 'text/css; charset=utf-8'],
-  '/style.css': ['renderer/style.css', 'text/css; charset=utf-8'],
+  '/style.css': ['server/web/style.css', 'text/css; charset=utf-8'],
   '/icon.png': ['assets/icon.png', 'image/png'],
   '/it.js': ['src/idiomas/it.js', 'text/javascript; charset=utf-8'],
   '/en.js': ['src/idiomas/en.js', 'text/javascript; charset=utf-8'],
@@ -24,12 +24,13 @@ const ARQUIVOS = {
 };
 const DURACAO = 30 * 24 * 3600 * 1000;
 const hash = (senha, sal) => crypto.scryptSync(String(senha), Buffer.from(sal, 'hex'), 32).toString('hex');
+const resumo = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 
 class Pagina {
-  constructor({ engine, agentes, navegador, config, salvarConfig, token, versao, unidade }) {
-    Object.assign(this, { engine, agentes, navegador, config, salvarConfig, token, versao, unidade });
-    this.sessoes = new Map(); // cookie -> validade
+  constructor({ engine, agentes, navegador, config, salvarConfig, token, versao, unidade, aggiornamento }) {
+    Object.assign(this, { engine, agentes, navegador, config, salvarConfig, token, versao, unidade, aggiornamento });
+    config.sessoes = config.sessoes || {}; // SHA-256 do cookie -> validade; na config, para continuar válido depois de reiniciar
     this.convite = null;
     this.erros = 0; this.bloqueio = 0;
   }
@@ -45,20 +46,20 @@ class Pagina {
   _logado(req) {
     if (igual(req.headers.authorization || '', `Bearer ${this.token}`)) return 'token'; // linha de comando
     const m = /(?:^|;\s*)tdisk=([a-f0-9]{64})/.exec(req.headers.cookie || '');
-    return m && (this.sessoes.get(m[1]) || 0) > Date.now() ? m[1] : null;
+    return m && (this.config.sessoes[resumo(m[1])] || 0) > Date.now() ? m[1] : null;
   }
   _novaSessao() {
-    for (const [k, v] of this.sessoes) if (v < Date.now()) this.sessoes.delete(k);
+    const l = this.config.sessoes; for (const k of Object.keys(l)) if (l[k] < Date.now()) delete l[k];
     const s = crypto.randomBytes(32).toString('hex');
-    this.sessoes.set(s, Date.now() + DURACAO);
+    l[resumo(s)] = Date.now() + DURACAO; this.salvarConfig();
     return { 'Set-Cookie': `tdisk=${s}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DURACAO / 1000}` };
   }
   _definirSenha(nova) {
     if (String(nova || '').length < 8) throw new Error(t('La password della pagina deve avere almeno 8 caratteri.'));
     const sal = crypto.randomBytes(16).toString('hex');
     this.config.paginaSenha = { sal, hash: hash(nova, sal) };
-    this.salvarConfig();
-    this.sessoes.clear(); // quem estava conectado precisa entrar de novo
+    this.config.sessoes = {};
+    this.salvarConfig(); // quem estava conectado precisa entrar de novo
   }
   /** Depois de 5 erros seguidos, espera 1 minuto. */
   _tentar(certo, erro) {
@@ -115,7 +116,7 @@ class Pagina {
         for (const d of ['/Backup', raiz]) if (!this.engine.index.get(d)) { this.engine.index.mkdir(d); if (d === '/Backup' && this.engine.pastas) this.engine.pastas.aoCriarPasta(d); }
         return this._json(res, 200, { ok: true, data: { token: novo.token, raiz } });
       }
-      if (m[1] === 'sair') { this.sessoes.delete(sessao); this.navegador.fechar(sessao); return this._json(res, 200, { ok: true }); }
+      if (m[1] === 'sair') { delete this.config.sessoes[resumo(sessao)]; this.salvarConfig(); this.navegador.fechar(sessao); return this._json(res, 200, { ok: true }); }
       if (m[1] === 'senha-pagina') {
         this._tentar(() => igual(hash(o.atual, this.config.paginaSenha.sal), this.config.paginaSenha.hash), t('La password attuale non è corretta.'));
         this._definirSenha(o.nova);
@@ -157,6 +158,9 @@ class Pagina {
       'cestino-ripristina': (o) => engine.cestinoRipristina(o.scelte),
       'cestino-elimina': (o) => engine.cestinoElimina(o.scelte),
       'cestino-svuota': () => engine.cestinoSvuota(),
+      'aggiorna-cerca': () => this.aggiornamento.cerca(),
+      'aggiorna-installa': () => this.aggiornamento.installa(),
+      'aggiorna-auto': (o) => this.aggiornamento.auto(o.attivo),
       'cifra-liga': (o) => engine.ligarCifra(String(o.senha || '')),
       'cifra-desliga': () => engine.desligarCifra(),
       dispositivo: (o) => engine.setNomeDispositivo(o.nome),
@@ -177,6 +181,7 @@ class Pagina {
     return {
       versao: this.versao, idioma: i18n.idioma(), idiomas: i18n.IDIOMAS, status: s.status, semRede: s.semRede, utente: s.user && { nome: s.user.name, username: s.user.username }, qr: s.qr && s.qr.dataUrl,
       dispositivo: engine.nomeDispositivo(), arquivos: s.stats.files, byte: s.stats.bytes, atividade: s.activity, trasferimenti: s.trasferimenti, cestino: s.cestino, cifra: s.cifra, log: s.log, unidade: this.unidade, backups: this._backups(), computadores: this.agentes.estado(), sfogliabili: this.navegador.nomes(),
+      aggiornamento: this.aggiornamento.info(), proxmoxInCorso: this.aggiornamento.proxmoxInCorso(),
     };
   }
 

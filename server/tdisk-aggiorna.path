@@ -1,0 +1,8 @@
+[Unit]
+Description=Avvia l'aggiornamento di T-Disk Server quando lo chiede la pagina web
+
+[Path]
+PathExists=/var/lib/tdisk/aggiorna
+
+[Install]
+WantedBy=multi-user.target

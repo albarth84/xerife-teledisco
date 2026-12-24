@@ -1,0 +1,12 @@
+[Unit]
+Description=Aggiornamento di T-Disk Server
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/tdisk/tdisk.env
+StateDirectory=tdisk-aggiorna
+StateDirectoryMode=0755
+ExecStart=/usr/bin/node /usr/lib/tdisk/aggiorna.js
+TimeoutStartSec=30min
+PrivateTmp=yes

@@ -24,6 +24,7 @@ const { Engine } = require('../src/engine');
 const { Navegador } = require('./navegador');
 const { Pagina } = require('./pagina');
 const { Agentes } = require('./agentes');
+const { Aggiornamento } = require('./aggiornamento');
 const VERSAO = require('../package.json').version;
 
 const DADOS = process.env.TDISK_DADOS || '/var/lib/tdisk';
@@ -76,12 +77,13 @@ async function servico() {
   agentes.iniciar();
   const bin = (n) => [`/opt/tdisk/bin/${n}`, path.join(__dirname, '..', 'vendor', n)].find((p) => fs.existsSync(p)) || n;
   const navegador = new Navegador({ engine, resticPath: bin('restic'), rclonePath: bin('rclone'), dirCache: path.join(DADOS, 'cache-restic') });
-  const pagina = new Pagina({ engine, agentes, navegador, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
+  const aggiornamento = new Aggiornamento({ engine, dados: DADOS, config, salvarConfig: () => salvarConfig(config) }); aggiornamento.iniciar();
+  const pagina = new Pagina({ aggiornamento, engine, agentes, navegador, config, salvarConfig: () => salvarConfig(config), token: config.servidorToken, versao: VERSAO, unidade: { endereco: ENDERECO, porta: PORTA } });
   await pagina.listen(PAGINA_PORTA, PAGINA_ENDERECO);
   engine.log(t('Pagina di T-Disk Server: http://{h}:{p}/', { h: visivel(PAGINA_ENDERECO), p: PAGINA_PORTA }));
 
   let saindo = false;
-  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Chiusura in corso...')); agentes.parar(); pagina.close(); navegador.fecharTudo(); await engine.shutdown().catch(() => {}); process.exit(0); };
+  const sair = async () => { if (saindo) return; saindo = true; engine.log(t('Chiusura in corso...')); agentes.parar(); aggiornamento.parar(); pagina.close(); navegador.fecharTudo(); await engine.shutdown().catch(() => {}); process.exit(0); };
   process.on('SIGTERM', sair);
   process.on('SIGINT', sair);
   await engine.resume(); // sem login salvo: entra pela página

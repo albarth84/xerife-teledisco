@@ -130,6 +130,15 @@
       <label><span>Idioma · Lingua · Language</span><select id="idioma"></select></label>
       <div class="linha fim"><label class="largo"><span data-t>Nome di questo server in Telegram (Impostazioni › Dispositivi)</span><input id="dispositivo" maxlength="40" placeholder="T-Disk Server"></label><button class="sec" data-t>Salva</button></div>
     </form>
+    <div class="cartao" id="cartaoAggiorna">
+      <h2 data-t>Aggiornamenti</h2>
+      <p id="aggTesto"></p>
+      <p class="erro-inline oculto" id="aggErrore" role="alert"></p>
+      <details class="oculto" id="aggNovita"><summary data-t>Novità</summary><p class="dica pre" id="aggNote"></p></details>
+      <label class="chave"><input type="checkbox" id="aggAuto"> <span data-t>Cerca aggiornamenti automaticamente (all'apertura e ogni 6 ore)</span></label>
+      <div class="acoes"><button class="prim oculto" id="btAggInstalla" data-t>Scarica e installa</button><button class="sec" id="btAggCerca" data-t>Cerca ora</button></div>
+      <p class="dica" data-t>Durante l'aggiornamento il server si riavvia: i backup dei computer riprendono da soli. Se è in corso un backup di Proxmox, prima aspetta la fine.</p>
+    </div>
     <form class="cartao" id="formCifra">
       <h2 data-t>Crittografia dei file (facoltativa)</h2>
       <p id="cifraTexto"></p>

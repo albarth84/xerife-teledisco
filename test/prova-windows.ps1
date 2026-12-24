@@ -3,8 +3,21 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); public struct R { public int L, T, Rg, B; } }'
 New-Item -ItemType Directory -Force foto | Out-Null
+# si parte dalla versione con Electron, come sui computer che si aggiornano: login e avvio automatico devono restare
+$Run = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Run'; $Un = 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/*'
+gh release download v0.12.0 --pattern T-Disk.exe --output vecchia.exe --clobber; if ($LASTEXITCODE) { throw 'versione 0.12.0 non scaricata' }
+Start-Process ./vecchia.exe -ArgumentList '/S' -Wait
+$v = @(Get-ItemProperty $Un | Where-Object DisplayName -like 'T-Disk*'); if ($v.Count -ne 1) { throw "0.12.0 non installata ($($v.Count))" }
+"0.12.0 in $(Split-Path $v[0].DisplayIcon)"
+$dv = "$env:APPDATA/Xerife TeleDisco/dados"; New-Item -ItemType Directory -Force $dv | Out-Null; Set-Content "$dv/segno.txt" 'resta'
+New-ItemProperty $Run -Name 'tech.xerife.teledisco' -Value '"C:\vecchia\T-Disk.exe" --oculto' -Force | Out-Null
 $p = Start-Process dist-nativo/T-Disk.exe -ArgumentList '/S' -Wait -PassThru; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" }
 $app = "$env:LOCALAPPDATA/Programs/T-Disk/T-Disk.exe"; if (!(Test-Path $app)) { throw 'app non installata' }
+$v = @(Get-ItemProperty $Un | Where-Object DisplayName -like 'T-Disk*'); if ($v.Count -ne 1 -or $v[0].PSChildName -ne 'T-Disk-nativa') { throw "restano: $($v.DisplayName -join ', ')" }
+foreach ($f in 'risorse/motore/node.exe', 'risorse/vendor/rclone.exe', 'Disinstalla.exe') { if (!(Test-Path "$env:LOCALAPPDATA/Programs/T-Disk/$f")) { throw "manca $f" } }
+if (!(Test-Path "$dv/segno.txt")) { throw 'dati della versione precedente cancellati' }
+$r = Get-ItemProperty $Run; if ($r.'tech.xerife.teledisco' -or $r.'T-Disk' -ne "`"$env:LOCALAPPDATA\Programs\T-Disk\T-Disk.exe`" --oculto") { throw "avvio con Windows: $($r.'T-Disk')" }
+'OK: aggiornamento dalla 0.12.0'
 $env:TDISK_DADOS = "$PWD/dati-prova"
 function Foto($nome, $attesa = 9) {
   $p = Start-Process $app -PassThru; Start-Sleep $attesa; $p.Refresh()

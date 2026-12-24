@@ -20,6 +20,7 @@ function escolherArquivo(assets, { plataforma, arch, portatil }) {
     const dmgs = lista.filter((a) => /\.dmg$/i.test(a.name));
     return dmgs.find((a) => /universal/i.test(a.name)) || dmgs.find((a) => a.name.includes(arch === 'arm64' ? 'arm64' : 'x64')) || dmgs[0] || null;
   }
+  if (plataforma === 'linux') return lista.find((a) => a.name === 'T-Disk-Server.tar.gz') || null;
   const exes = lista.filter((a) => /\.exe$/i.test(a.name));
   const port = (a) => /portatil|portable/i.test(a.name);
   return (portatil ? exes.find(port) : exes.find((a) => !port(a))) || exes[0] || null;

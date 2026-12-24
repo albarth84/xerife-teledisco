@@ -10,6 +10,7 @@ const { Pagina } = require('../server/pagina');
 const { Navegador } = require('../server/navegador');
 const { Backup } = require('../src/backup');
 const { Agentes } = require('../server/agentes');
+const { Aggiornamento } = require('../server/aggiornamento');
 const { marcado } = require('../src/horario');
 
 const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (para olhar no navegador)
@@ -35,7 +36,9 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   };
   const config = {}, avisos = [];
   const agentes = new Agentes({ config, salvarConfig: () => {}, avisar: (m) => { avisos.push(m); } });
-  const pag = new Pagina({ engine, agentes, navegador: new Navegador({ engine, resticPath: path.join(__dirname, '..', 'vendor', 'restic'), rclonePath: path.join(__dirname, '..', 'vendor', 'rclone'), dirCache: path.join(tmp, 'cr') }), config, salvarConfig: () => {}, token: 'segredo', versao: '0', unidade: {} });
+  const novita = { versao: '9.9.9', notas: '- **Esempio** di novità', pagina: 'https://example.com', arquivo: {} };
+  const aggiornamento = new Aggiornamento({ engine, dados: tmp, config, salvarConfig: () => {}, statoFile: path.join(tmp, 'stato.json'), unita: __filename, atualizador: { nova: DEMO ? novita : null, info() { return { versao: '0', nova: this.nova, ultima: DEMO ? Date.now() : null, erro: null, verificando: false }; }, async verificar() { this.nova = novita; } } });
+  const pag = new Pagina({ aggiornamento, engine, agentes, navegador: new Navegador({ engine, resticPath: path.join(__dirname, '..', 'vendor', 'restic'), rclonePath: path.join(__dirname, '..', 'vendor', 'rclone'), dirCache: path.join(tmp, 'cr') }), config, salvarConfig: () => {}, token: 'segredo', versao: '0', unidade: {} });
   const porta = await pag.listen(DEMO ? 18093 : 0, '127.0.0.1');
   const base = `http://127.0.0.1:${porta}`;
   let cookie = '';
@@ -62,6 +65,18 @@ const DEMO = !!process.env.PAGINA_DEMO; // deixa no ar com dados de exemplo (par
   assert.strictEqual(await (await fetch(`${base}/scarica?p=${encodeURIComponent('/Proxmox/dump/' + nome)}`, { headers: { cookie } })).text(), dado.toString());
   assert.strictEqual((await api('constructor')).http, 404);
   console.log('OK: estado, opções e download');
+
+  // aggiornamento dalla pagina: solo se c'è, e mai durante un backup di Proxmox
+  const agg = () => api('aggiorna-installa'), rich = path.join(tmp, 'aggiorna');
+  if (!DEMO) {
+    assert.strictEqual((await agg()).ok, false); assert.strictEqual((await api('aggiorna-cerca')).data.nova.versao, '9.9.9');
+    const at = server._track('enviando', 'x', 1, '/Proxmox/dump/x.tmp'); assert.strictEqual((await api('stato')).data.proxmoxInCorso, true); assert.strictEqual((await agg()).ok, false); assert.ok(!fs.existsSync(rich)); server._untrack(at);
+    const im = server._track('enviando', 'x', 1, '/Backup/immich/repo/data/x'); assert.strictEqual((await agg()).ok, true); server._untrack(im);
+    assert.ok(fs.existsSync(rich)); assert.strictEqual((await api('stato')).data.aggiornamento.inCorso, true); assert.strictEqual((await agg()).ok, false, 'una volta sola'); fs.rmSync(rich);
+    fs.writeFileSync(path.join(tmp, 'stato.json'), JSON.stringify({ fase: 'errore', errore: 'prova', quando: Date.now() })); assert.ok((await api('stato')).data.aggiornamento.erro.includes('prova'));
+    assert.ok(Object.keys(config.sessoes).length && !JSON.stringify(config.sessoes).includes(cookie.split('=')[1].slice(0, 64)), 'le sessioni restano, senza salvare il cookie');
+    console.log('OK: aggiornamento dalla pagina');
+  }
 
   // cestino dalla pagina
   cestino.aggiungi([{ path: '/Vecchi/a.txt', size: 3, mtime: 1, parts: [{ msgId: 50, size: 3 }] }, { path: '/b.txt', size: 1, mtime: 1, parts: [{ msgId: 51, size: 1 }] }]);

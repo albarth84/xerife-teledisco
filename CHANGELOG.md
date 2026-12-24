@@ -1,8 +1,10 @@
 # Novità di T-Disk
 
-## In arrivo
+## 0.13.0 — 24 dicembre 2026
+### Nuovo
 - **App nativa per Mac** (Swift), senza Electron: più leggera, con simboli nel Finder per i file su Telegram, sul Mac o in caricamento.
 - **App nativa per Windows** (C#), senza Electron, con installer e versione portatile.
+- **T-Disk Server si aggiorna dalla pagina web** (Impostazioni › Aggiornamenti). Se la versione nuova non parte, torna da solo alla precedente; durante un backup di Proxmox non si avvia.
 - Mac: nella barra laterale del Finder l'unità può comparire come **T-Disk** invece di "fuse-t".
 - **Trasferimenti di tutti i computer**: si vede cosa sta caricando ognuno, a che velocità e cosa ha in coda.
 - T-Disk Server: anche nella pagina web ci sono i trasferimenti di tutti i computer e il cestino.
@@ -12,6 +14,9 @@
 - **Cestino**: ciò che elimini dall'unità resta nell'app per 30 giorni. Si può sfogliare, ripristinare (anche un solo file) o svuotare; dopo 30 giorni si cancella da solo. La cancellazione definitiva vale anche per Telegram, canali compresi.
 - **Italiano come lingua principale.** Il portoghese non c'è più; resta l'inglese come seconda lingua.
 - Le cartelle dei file sincronizzati dalle chat hanno nomi italiani: Foto, Video, Musica, Documenti, Programmi, Archivi, Altro.
+### Da sapere
+- Mac: ora serve **macOS 14** o successivo.
+- Aggiorna tutti i computer: le versioni precedenti non conoscono il cestino.
 
 ## 0.12.0 — 23 dicembre 2026
 ### Nuovo

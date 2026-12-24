@@ -16,6 +16,7 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Italian"
 !insertmacro MUI_LANGUAGE "English"
+!define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall"
 VIProductVersion "${VERSIONE}.0"
 VIAddVersionKey "ProductName" "T-Disk"
@@ -52,6 +53,15 @@ Function TogliVecchia
     ReadRegStr $4 HKCU "${REG}\$1" "QuietUninstallString"
     ${If} $4 != ""
       ExecWait '$4'
+      ; il programma di disinstallazione continua da una copia temporanea: è finito quando toglie la sua chiave
+      StrCpy $6 0
+      attesa:
+        Sleep 1000
+        IntOp $6 $6 + 1
+        ReadRegStr $7 HKCU "${REG}\$1" "DisplayName"
+        StrCmp $7 "" tolta
+        IntCmp $6 90 tolta attesa tolta
+      tolta:
       Sleep 2000
     ${EndIf}
     StrCpy $5 $5x
@@ -61,9 +71,19 @@ Function TogliVecchia
   fine:
 FunctionEnd
 
+; "Avvia con Windows" della versione con Electron: stesso avvio, nome e percorso nuovi
+Function SpostaAvvio
+  ReadRegStr $0 HKCU "${RUN}" "tech.xerife.teledisco"
+  ${If} $0 != ""
+    DeleteRegValue HKCU "${RUN}" "tech.xerife.teledisco"
+    WriteRegStr HKCU "${RUN}" "T-Disk" '"$INSTDIR\T-Disk.exe" --oculto'
+  ${EndIf}
+FunctionEnd
+
 Section
   Call ChiudiApp
   Call TogliVecchia
+  Call SpostaAvvio
   SetOutPath "$INSTDIR"
   RMDir /r "$INSTDIR\risorse"
   File /r "${APP}\*.*"

@@ -87,6 +87,21 @@ function preencher(s) {
   $('dispositivo').value = s.dispositivo;
 }
 
+// ---------- aggiornamenti ----------
+let versaoAberta = null;
+function desenharAggiornamento(a) {
+  if (versaoAberta && versaoAberta !== a.versao) return location.reload(); // server aggiornato: ricarica anche la pagina
+  versaoAberta = a.versao;
+  $('aggTesto').textContent = a.inCorso ? t('Aggiornamento in corso: il server si riavvia da solo tra poco.') : t('Versione installata: {v}', { v: a.versao }) + ' · ' + (a.nova ? t('Disponibile la versione {v}', { v: a.nova.versao }) : a.ultima ? t('Hai la versione più recente (controllato il {q}).', { q: quando(a.ultima) }) : '');
+  $('aggErrore').textContent = a.erro || ''; mostrar('aggErrore', !!a.erro && !a.inCorso);
+  $('aggNote').textContent = a.nova ? a.nova.notas : ''; mostrar('aggNovita', !!a.nova);
+  mostrar('btAggInstalla', !!a.nova && a.nova.pronta && !a.inCorso); $('btAggCerca').disabled = a.verificando || a.inCorso;
+  if (document.activeElement !== $('aggAuto')) $('aggAuto').checked = a.auto;
+}
+$('btAggCerca').onclick = (ev) => mandar(ev.target, 'aggiorna-cerca');
+$('btAggInstalla').onclick = (ev) => { if (confirm(t('Il server si riavvia e resta fermo per circa un minuto. Aggiornare adesso?'))) mandar(ev.target, 'aggiorna-installa'); };
+$('aggAuto').onchange = (ev) => mandar(ev.target, 'aggiorna-auto', { attivo: ev.target.checked });
+
 const NOMES_STATUS = () => ({ conectado: t('collegato'), reconectando: t('riconnessione...'), 'aguardando-qr': t('in attesa del QR code'), 'aguardando-senha': t('in attesa della password') });
 let qrPedido = 0;
 function desenhar(s) {
@@ -110,6 +125,7 @@ function desenhar(s) {
 
   desenharTrasferimenti(s.trasferimenti);
   desenharCestino(s.cestino);
+  desenharAggiornamento(s.aggiornamento);
   desenharBackups(s.backups);
   desenharComputadores(s.computadores);
   desenharSfoglia(s.sfogliabili);
