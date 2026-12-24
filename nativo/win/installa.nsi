@@ -37,7 +37,8 @@ FunctionEnd
 !insertmacro Chiudi ""
 !insertmacro Chiudi "un."
 
-; toglie la versione con Electron (login e impostazioni stanno altrove e restano)
+; Toglie la versione con Electron (login e impostazioni stanno altrove e restano). Non si usa il suo programma di
+; disinstallazione: chiude tutti i T-Disk.exe, compreso questo installer, e continua a cancellare dopo essere tornato.
 Function TogliVecchia
   StrCpy $0 0
   ciclo:
@@ -47,25 +48,26 @@ Function TogliVecchia
     StrCmp $1 "T-Disk-nativa" ciclo
     ReadRegStr $2 HKCU "${REG}\$1" "DisplayName"
     StrCpy $3 $2 6
-    ${If} $3 != "T-Disk"
-      Goto ciclo
+    StrCmp $3 "T-Disk" 0 ciclo
+    ReadRegStr $4 HKCU "Software\$1" "InstallLocation"
+    ${If} $4 == ""
+      StrCpy $4 "$LOCALAPPDATA\Programs\T-Disk"
     ${EndIf}
-    ReadRegStr $4 HKCU "${REG}\$1" "QuietUninstallString"
-    ${If} $4 != ""
-      ExecWait '$4'
-      ; il programma di disinstallazione continua da una copia temporanea: è finito quando toglie la sua chiave
-      StrCpy $6 0
-      attesa:
-        Sleep 1000
-        IntOp $6 $6 + 1
-        ReadRegStr $7 HKCU "${REG}\$1" "DisplayName"
-        StrCmp $7 "" tolta
-        IntCmp $6 90 tolta attesa tolta
-      tolta:
-      Sleep 2000
-    ${EndIf}
-    StrCpy $5 $5x
-    StrCmp $5 "xxx" fine ; mai all'infinito
+    IfFileExists "$4\resources\app.asar" 0 ciclo
+    RMDir /r "$4\resources"
+    RMDir /r "$4\locales"
+    Delete "$4\*.pak"
+    Delete "$4\*.dll"
+    Delete "$4\*.bin"
+    Delete "$4\icudtl.dat"
+    Delete "$4\vk_swiftshader_icd.json"
+    Delete "$4\LICENSE*"
+    Delete "$4\uninstallerIcon.ico"
+    Delete "$4\T-Disk.exe"
+    Delete "$4\Uninstall T-Disk.exe"
+    RMDir "$4"
+    DeleteRegKey HKCU "Software\$1"
+    DeleteRegKey HKCU "${REG}\$1"
     StrCpy $0 0
     Goto ciclo
   fine:

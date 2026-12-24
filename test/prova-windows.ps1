@@ -15,6 +15,7 @@ $p = Start-Process dist-nativo/T-Disk.exe -ArgumentList '/S' -Wait -PassThru; if
 $app = "$env:LOCALAPPDATA/Programs/T-Disk/T-Disk.exe"; if (!(Test-Path $app)) { throw 'app non installata' }
 $v = @(Get-ItemProperty $Un | Where-Object DisplayName -like 'T-Disk*'); if ($v.Count -ne 1 -or $v[0].PSChildName -ne 'T-Disk-nativa') { throw "restano: $($v.DisplayName -join ', ')" }
 foreach ($f in 'risorse/motore/node.exe', 'risorse/vendor/rclone.exe', 'Disinstalla.exe') { if (!(Test-Path "$env:LOCALAPPDATA/Programs/T-Disk/$f")) { throw "manca $f" } }
+$resti = Get-ChildItem "$env:LOCALAPPDATA/Programs/T-Disk" | Where-Object Name -notin 'T-Disk.exe', 'risorse', 'Disinstalla.exe'; if ($resti) { throw "file della versione precedente: $($resti.Name -join ', ')" }
 if (!(Test-Path "$dv/segno.txt")) { throw 'dati della versione precedente cancellati' }
 $r = Get-ItemProperty $Run; if ($r.'tech.xerife.teledisco' -or $r.'T-Disk' -ne "`"$env:LOCALAPPDATA\Programs\T-Disk\T-Disk.exe`" --oculto") { throw "avvio con Windows: $($r.'T-Disk')" }
 'OK: aggiornamento dalla 0.12.0'
