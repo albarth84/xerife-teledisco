@@ -121,7 +121,7 @@ public sealed class PaginaRegistro : Pagina {
 }
 
 public sealed class PaginaOpzioni : Pagina {
-    readonly ScrollViewer v; readonly ComboBox lingua, cache; readonly TextBox nome = new(), gb = new(); readonly CheckBox monta, avvio, agg, mini; readonly RadioButton diretto, conCache; readonly TextBlock cartella = U.Dica(), versione = U.Dica(); readonly ProgressBar bar = new() { Height = 4 }; readonly Button installa; readonly StackPanel cifra = new(); string fattoCifra = ""; bool letto;
+    readonly ScrollViewer v; readonly ComboBox lingua, cache; readonly TextBox nome = new(), gb = new(); readonly CheckBox monta, avvio, agg, mini; readonly RadioButton diretto, conCache; readonly TextBlock cartella = U.Dica(), versione = U.Dica(); readonly ProgressBar bar = new() { Height = 4 }; readonly Button installa; readonly StackPanel cifra = new(), simboli = new(); string fattoCifra = ""; bool letto;
     public override FrameworkElement Vista => v;
     public PaginaOpzioni() {
         lingua = U.Scelta([("auto", T("Automatica (lingua del sistema)")), ("it", "Italiano"), ("en", "English")]); lingua.SelectionChanged += (_, _) => { if (letto) M.Fai("salvarOpcoes", null, new JsonObject { ["idioma"] = lingua.SelectedValue as string }); };
@@ -135,9 +135,19 @@ public sealed class PaginaOpzioni : Pagina {
             U.Scheda(T("Come la copia arriva su Telegram"), diretto, conCache, U.Campo(T("Dimensione massima della cache di invio (GB)"), gb), U.Voce(T("Cache di caricamento (icone e miniature)"), cache), mini, cartella,
                 U.Riga(U.Azione(T("Scegli un'altra cartella..."), async () => { var r = await M.Fai("escolherPastaCache"); if (r.Dati != null) await Salva(r.Dati.Testo()); }), U.Azione(T("Usa la cartella predefinita"), () => Salva("")), U.Azione(T("Svuota cache di caricamento"), () => M.Fai("limparPrevias", T("Cache di caricamento svuotata.")))), U.Azione(T("Salva"), () => Salva(null), true)),
             U.Scheda(T("Crittografia dei file (facoltativa)"), cifra),
+            U.Scheda(T("Simboli in Esplora file"), Simboli.Legenda("nuvola", T("Solo su Telegram: si scarica quando lo apri")), Simboli.Legenda("qui", T("Anche su questo computer")), Simboli.Legenda("invio", T("In caricamento")), simboli),
             U.Scheda(T("Aggiornamenti"), versione, bar, agg, U.Riga(U.Azione(T("Cerca ora"), () => M.Fai("atualizacaoVerificar")), installa, U.Azione(T("Vedi le versioni su GitHub"), async () => { var r = await M.Fai("atualizacaoPagina"); if (r.Ok) Motore.Apri(r.Dati.Testo()); }))),
             U.Scheda(T("Account e dati"), U.Riga(U.Azione(T("Salva ora l'indice su Telegram"), () => M.Fai("salvarIndice", T("Indice salvato nel canale."))), U.Azione(T("Apri cartella dati"), () => { Motore.Apri(M.Stato.S("dataDir")); return Task.CompletedTask; }), U.Azione(T("Esci dall'account"), async () => { if (U.Conferma(T("Uscire dall'account? L'unità verrà smontata. I file restano nel canale Telegram."))) await M.Fai("sair"); }))));
-        _ = Leggi();
+        VediSimboli(); _ = Leggi();
+    }
+    void VediSimboli() {
+        simboli.Children.Clear();
+        if (Simboli.Aggiornati) simboli.Children.Add(U.Riga(U.Azione(T("Riavvia Esplora file"), Riavvia), U.Azione(T("Disattiva i simboli"), async () => { if (await Simboli.Chiedi("--simboli-togli")) M.Mostra(T("Simboli disattivati: spariscono al prossimo riavvio di Esplora file.")); VediSimboli(); })));
+        else simboli.Children.Add(U.Pila(U.Dica(T("Windows chiede il permesso di amministratore, solo questa volta.")), U.Azione(T("Attiva i simboli..."), async () => { var ok = await Simboli.Chiedi("--simboli-installa"); VediSimboli(); if (ok) await Riavvia(); }, true)));
+    }
+    static async Task Riavvia() {
+        if (!U.Conferma(T("I simboli compaiono dopo il riavvio di Esplora file: le cartelle aperte si chiudono e la barra delle applicazioni sparisce per qualche secondo. Riavviarlo adesso?"))) return;
+        await Simboli.RiavviaEsplora();
     }
     async Task Leggi() {
         var r = await M.Fai("opcoes"); if (!r.Ok) return; var o = r.Dati; letto = false;

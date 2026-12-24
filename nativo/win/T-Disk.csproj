@@ -23,6 +23,7 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
     <Resource Include="..\..\assets\icon.png" Link="icon.png" />
     <Resource Include="..\..\assets\icon.ico" Link="icon.ico" />
+    <Resource Include="simboli\*.ico" LogicalName="simboli/%(Filename)%(Extension)" Link="simboli\%(Filename)%(Extension)" />
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
   </ItemGroup>

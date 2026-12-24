@@ -548,6 +548,14 @@
     "Aggiornamento alla versione {v} richiesto dalla pagina web.": "Update to version {v} requested from the web page.",
     "Aggiornamento in corso: il server si riavvia da solo tra poco.": "Update in progress: the server will restart by itself shortly.",
     "Il server si riavvia e resta fermo per circa un minuto. Aggiornare adesso?": "The server will restart and be unavailable for about a minute. Update now?",
+    "Simboli in Esplora file": "File Explorer badges",
+    "Riavvia Esplora file": "Restart File Explorer",
+    "Disattiva i simboli": "Turn off the badges",
+    "Simboli disattivati: spariscono al prossimo riavvio di Esplora file.": "Badges turned off: they disappear the next time File Explorer restarts.",
+    "Windows chiede il permesso di amministratore, solo questa volta.": "Windows asks for administrator permission, just this once.",
+    "I simboli compaiono dopo il riavvio di Esplora file: le cartelle aperte si chiudono e la barra delle applicazioni sparisce per qualche secondo. Riavviarlo adesso?": "The badges appear after File Explorer restarts: open folders close and the taskbar disappears for a few seconds. Restart it now?",
+    "Non è stato possibile modificare i simboli (codice {c}).": "Could not change the badges (code {c}).",
+    "Permesso non concesso: non è cambiato nulla.": "Permission not granted: nothing was changed.",
   };
   if (typeof module === 'object' && module.exports) module.exports = d;
   else (raiz.TELEDISCO_IDIOMAS = raiz.TELEDISCO_IDIOMAS || {}).en = d;

@@ -101,6 +101,15 @@ SectionEnd
 
 Section Uninstall
   Call un.ChiudiApp
+  ; i simboli in Esplora file stanno in Programmi: per toglierli serve il permesso di amministratore
+  SetRegView 64
+  ReadRegStr $0 HKLM "Software\T-Disk" "Simboli"
+  ${If} $0 != ""
+    ${IfNot} ${Silent}
+      ExecShellWait "runas" "$INSTDIR\T-Disk.exe" "--simboli-togli"
+    ${EndIf}
+  ${EndIf}
+  DeleteRegKey HKCU "Software\T-Disk"
   RMDir /r "$INSTDIR\risorse"
   Delete "$INSTDIR\*.*"
   RMDir "$INSTDIR"

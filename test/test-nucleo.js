@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { Config, abrirElectron } = require('../nativo/segredos');
-const { lerCache } = require('../src/nuvem');
+const { lerCache, perEsplora, mudados, Nuvem } = require('../src/nuvem');
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tdisk-nuc-')), arq = path.join(tmp, 'config.json');
@@ -30,6 +30,13 @@ const { lerCache } = require('../src/nuvem');
   const meta = path.join(tmp, 'c', 'vfsMeta', 'm1', 'Foto'); fs.mkdirSync(meta, { recursive: true });
   for (const [n, j] of [['inteiro.jpg', { Size: 10, Rs: [{ Pos: 0, Size: 10 }] }], ['parte.jpg', { Size: 10, Rs: [{ Pos: 0, Size: 5 }] }], ['novo.jpg', { Size: 10, Rs: [{ Pos: 0, Size: 10 }], Dirty: true }]]) fs.writeFileSync(path.join(meta, n), JSON.stringify(j));
   assert.deepStrictEqual(await lerCache(path.join(tmp, 'c')), { locais: ['Foto/inteiro.jpg'], enviando: ['Foto/novo.jpg'], coda: [{ p: 'Foto/novo.jpg', s: 10 }] });
+  const e1 = { ponto: 'T', locais: ['Foto/a.jpg'], enviando: ['b.txt'] }, e2 = { ponto: 'T', locais: ['Foto/a.jpg', 'b.txt'], enviando: ['c.txt'] };
+  assert.strictEqual(perEsplora(e1), 'T:\\\nL Foto\\a.jpg\nE b.txt\n'); assert.strictEqual(perEsplora({ ponto: null, locais: [], enviando: [] }), '');
+  assert.deepStrictEqual(mudados(e1, e2).sort(), ['b.txt', 'c.txt']);
+  // envio direto: o cache antigo não conta, vale o que está sendo enviado agora
+  const avisos = [], nv = new Nuvem({ engine: { mounter: { letter: 'T', cacheDir: path.join(tmp, 'c'), diretto: true }, _atividadeVisivel: () => [{ type: 'enviando', p: '/Foto/x.jpg' }, { type: 'baixando', p: '/y' }] }, arq: path.join(tmp, 'nuvem.json'), esplora: path.join(tmp, 'simboli.txt'), aoMudar: (x) => avisos.push(x) });
+  await nv.atualizar(); nv.engine._atividadeVisivel = () => []; await nv.atualizar();
+  assert.deepStrictEqual(avisos[1], { raiz: 'T:\\', caminhos: ['Foto\\x.jpg'] }); assert.strictEqual(fs.readFileSync(path.join(tmp, 'simboli.txt'), 'utf8'), 'T:\\\n');
   console.log('OK: situação dos arquivos (nuvem, local, enviando)');
 
   const dados = path.join(tmp, 'dados'), p = spawn(process.execPath, [path.join(__dirname, '..', 'nativo', 'nucleo.js')], { stdio: ['pipe', 'pipe', 'inherit'] });

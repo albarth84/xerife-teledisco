@@ -36,6 +36,24 @@ Get-Content dati-prova/registro.log -Tail 4
 $env:TDISK_MOTOR = "$PWD/test/motore-finto.js"
 foreach ($t in 'unidade', 'backup', 'sync', 'cestino', 'opcoes', 'registro') { $env:TDISK_TELA = $t; Foto $t }
 $env:TDISK_TELA = 'backup'; $env:TDISK_NAVEGAR = '1'; Foto 'sfoglia'
+
+# simboli in Esplora file: installa la DLL, chiede a Windows il simbolo di tre file su un'unità e fotografa la cartella
+$p = Start-Process $app -ArgumentList '--simboli-installa' -Wait -PassThru; if ($p.ExitCode) { throw "simboli: $($p.ExitCode)" }
+New-Item -ItemType Directory -Force finta/Foto/Vacanze | Out-Null; foreach ($f in 'nuvola', 'qui', 'invio', 'perché') { Set-Content "finta/Foto/$f.txt" x }
+subst T: (Resolve-Path finta).Path; if ($LASTEXITCODE) { throw 'subst' }
+[IO.File]::WriteAllText("$PWD/dati-prova/simboli.txt", "T:\`nL Foto\qui.txt`nL Foto\perché.txt`nE Foto\Invio.txt`n")
+Set-Content simboli.ps1 @'
+Add-Type 'using System; using System.Runtime.InteropServices; public static class S { [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct I { public IntPtr h; public int i; public uint a; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string n; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string t; } [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfoW(string p, uint a, ref I i, int n, uint f); public static int Di(string p) { var i = new I(); return SHGetFileInfoW(p, 0, ref i, Marshal.SizeOf(i), 0x140) == IntPtr.Zero ? -1 : (int)((uint)i.i >> 24); } }'
+'T:\Foto\nuvola.txt', 'T:\Foto\Vacanze', 'T:\Foto\qui.txt', 'T:\Foto\perché.txt', 'T:\Foto\invio.txt', 'C:\Windows\win.ini', 'T:\' | ForEach-Object { [S]::Di($_) }
+'@
+$s = @(pwsh -NoProfile -STA -File simboli.ps1); "simboli: $($s -join ' ')"
+if ($s.Count -ne 7 -or [int]$s[0] -le 0 -or $s[1] -ne $s[0] -or [int]$s[2] -le 0 -or $s[3] -ne $s[2] -or [int]$s[4] -le 0 -or @($s[0], $s[2], $s[4] | Select-Object -Unique).Count -ne 3 -or [int]$s[5] -ne 0 -or [int]$s[6] -ne 0) { throw 'simboli sbagliati' }
+Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5; if (!(Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
+Start-Process explorer 'T:\Foto'; Start-Sleep 12
+$a = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $a.Width, $a.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PWD/foto/esplora.png"); $g.Dispose()
+$p = Start-Process $app -ArgumentList '--simboli-togli' -Wait -PassThru; if ($p.ExitCode) { throw "simboli-togli: $($p.ExitCode)" }
+if (Get-ChildItem 'HKLM:/Software/Microsoft/Windows/CurrentVersion/Explorer/ShellIconOverlayIdentifiers' | Where-Object PSChildName -like '*T-Disk*') { throw 'simboli rimasti nel registro' }
+subst T: /D; 'OK: simboli in Esplora file'
 $u = Start-Process "$env:LOCALAPPDATA/Programs/T-Disk/Disinstalla.exe" -ArgumentList '/S' -PassThru; Start-Sleep 15
 if (Test-Path $app) { throw 'la disinstallazione ha lasciato l''app' }
 'TUTTO OK'

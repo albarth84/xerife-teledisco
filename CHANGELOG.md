@@ -1,5 +1,11 @@
 # Novità di T-Disk
 
+## 0.13.1 — 24 dicembre 2026
+### Nuovo
+- Windows: **simboli in Esplora file**, come sul Mac. Nuvola per ciò che è solo su Telegram, spunta verde per ciò che è anche sul computer, freccia arancione per ciò che si sta caricando. Si attivano da Impostazioni › Simboli in Esplora file.
+### Corretto
+- Mac: anche i file inviati direttamente, senza cache, mostrano il simbolo del caricamento.
+
 ## 0.13.0 — 24 dicembre 2026
 ### Nuovo
 - **App nativa per Mac** (Swift), senza Electron: più leggera, con simboli nel Finder per i file su Telegram, sul Mac o in caricamento.

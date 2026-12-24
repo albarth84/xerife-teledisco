@@ -126,7 +126,7 @@ class Mounter {
     proc.on('exit', (code) => { exited = true; this.log(t('rclone terminato con codice'), code); if (this.proc === proc) { this.proc = null; this.mode = null; this.letter = null; if (this.onUnexpectedExit) this.onUnexpectedExit(code); } });
     for (let i = 0; i < 60; i++) {
       if (exited) throw new Error(t('rclone non è riuscito a montare: ') + lastErr);
-      if (await driveExists(letter)) { this.mode = 'rclone'; this.letter = letter; return { mode: 'rclone', letter }; }
+      if (await driveExists(letter)) { this.mode = 'rclone'; this.letter = letter; this.diretto = !comCache; return { mode: 'rclone', letter }; }
       await sleep(500);
     }
     this.unmount();

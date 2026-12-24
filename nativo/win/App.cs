@@ -10,18 +10,20 @@ using WF = System.Windows.Forms;
 namespace TDisk;
 
 public static class Programma {
-    [STAThread] public static void Main(string[] args) {
+    [STAThread] public static int Main(string[] args) {
+        if (args is ["--simboli-installa"]) return Simboli.Installa(); // richiamata con i permessi di amministratore
+        if (args is ["--simboli-togli"]) return Simboli.Togli();
         var prova = Environment.GetEnvironmentVariable("TDISK_DADOS") != null;
         using var unica = new Mutex(true, prova ? "T-Disk-prova" : "T-Disk-nativa", out var prima);
         using var mostra = new EventWaitHandle(false, EventResetMode.AutoReset, prova ? "T-Disk-prova-mostra" : "T-Disk-nativa-mostra");
-        if (!prima) { mostra.Set(); return; } // è già aperta: porta avanti la sua finestra
+        if (!prima) { mostra.Set(); return 0; } // è già aperta: porta avanti la sua finestra
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown, ThemeMode = ThemeMode.System };
         var f = new Finestra(args.Contains("--oculto"));
         ThreadPool.RegisterWaitForSingleObject(mostra, (_, _) => app.Dispatcher.BeginInvoke(f.PortaAvanti), null, -1, false);
         app.SessionEnding += (_, _) => Motore.Io.Chiudi();
         Motore.Io.Avvia();
         app.Run();
-        GC.KeepAlive(unica);
+        GC.KeepAlive(unica); return 0;
     }
 }
 

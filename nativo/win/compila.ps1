@@ -19,6 +19,15 @@ Copy-Item $Exe "$M/node.exe"; Copy-Item nativo/nucleo.js, nativo/segredos.js "$M
 Push-Location $M; npm ci --omit=dev --ignore-scripts --no-audit --no-fund --silent; Remove-Item package-lock.json; Pop-Location
 Get-ChildItem "$M/node_modules" -Recurse -File -Include *.map, *.d.ts, *.md | Remove-Item
 Copy-Item vendor/rclone.exe, vendor/restic.exe, vendor/winfsp.msi, vendor/LICENSE* "$App/risorse/vendor/"
+# simboli in Esplora file: DLL in C++ senza dipendenze (il nome cambia solo se cambia il codice, così l'app sa se reinstallarla)
+$vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$S = "$Uscita/simboli"; New-Item -ItemType Directory -Force $S | Out-Null
+Push-Location nativo/win/simboli
+cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && rc /nologo /fo `"$S\simboli.res`" simboli.rc && cl /nologo /utf-8 /std:c++17 /O2 /MT /EHsc /W4 /WX /LD simboli.cpp `"$S\simboli.res`" /Fo`"$S\\`" /Fe`"$S\simboli.dll`" /link /DEF:simboli.def ole32.lib user32.lib advapi32.lib"
+Pop-Location
+$h = (Get-ChildItem nativo/win/simboli -File | Sort-Object Name | ForEach-Object { (Get-FileHash $_ -Algorithm SHA256).Hash }) -join ''
+$h = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($h))).Substring(0, 8).ToLower()
+Copy-Item "$S/simboli.dll" "$App/risorse/simboli-$h.dll"
 $nsis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source ?? "${env:ProgramFiles(x86)}/NSIS/makensis.exe"
 foreach ($t in 'installa', 'portatile') { & $nsis /V2 "/DVERSIONE=$V" "/DAPP=$App" "/DUSCITA=$Uscita" "nativo/win/$t.nsi" }
 Get-ChildItem $Uscita -Filter *.exe | ForEach-Object { "{0} {1:N0} MB" -f $_.Name, ($_.Length / 1MB) }

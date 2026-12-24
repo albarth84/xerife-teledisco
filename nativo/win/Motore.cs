@@ -54,6 +54,7 @@ public sealed class Motore {
         p.Exited += (_, _) => Ui.BeginInvoke(Uscito);
         var lettore = p.StandardOutput;
         new Thread(() => { try { while (lettore.ReadLine() is { } r) Ui.BeginInvoke(() => Ricevi(r)); } catch { } }) { IsBackground = true }.Start();
+        Simboli.Prepara();
         _ = Inizio();
     }
 
@@ -103,6 +104,7 @@ public sealed class Motore {
                 Testi = (j.V("data").V("textos") as JsonObject)?.ToDictionary(x => x.Key, x => x.Value.Testo()) ?? [];
                 LinguaCambiata?.Invoke(); break;
             case "erro": Mostra(j.V("data").Testo(), true); break;
+            case "simboli": Simboli.Aggiorna(j.V("data")); break;
             case "notificacao": Notifica?.Invoke(j.V("data").Testo()); break;
         }
     }

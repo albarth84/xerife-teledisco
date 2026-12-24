@@ -110,7 +110,7 @@ const acoes = {
     atualizador = new Atualizador({ repo: REPO, versao: pacote.version, pasta: o.downloads || path.join(os.homedir(), 'Downloads'), portatil: !!o.portatil, log: engine.log, onChange: () => engine._emit() });
     backup = new Backup({ engine, resticPath: vendor('restic'), rclonePath: vendor('rclone'), dirDados: o.dados, config, saveConfig: (c) => cfg.salvar(c), log: engine.log, onChange: () => engine._emit(), avisar: (msg) => evento('notificacao', msg) });
     backup.iniciar();
-    nuvem = new Nuvem({ engine, arq: path.join(o.dados, 'nuvem.json') }); nuvem.iniciar();
+    nuvem = new Nuvem({ engine, arq: path.join(o.dados, 'nuvem.json'), ...(process.platform === 'win32' && { esplora: path.join(o.dados, 'simboli.txt'), aoMudar: (x) => evento('simboli', x) }) }); nuvem.iniciar();
     engine.codaInvii = () => nuvem.coda;
     engine.backupInCorso = () => { const b = backup.estado(), p = b.progresso; return b.emCurso === 'backup' && p && p.totali ? { nome: b.nome, fatti: p.fatti, totali: p.totali, inizio: backup.op.tentativa } : null; };
     engine.onLoggedIn = () => { if (config.autoMount !== false) montar().then(() => engine.refreshLetters()).catch((e) => evento('erro', traduz(e))); };
