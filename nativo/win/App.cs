@@ -66,7 +66,12 @@ public sealed class Finestra : Window {
         Vassoio();
         if (!nascosta) Show();
     }
-    public void PortaAvanti() { Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); }
+    bool apro;
+    public void PortaAvanti() {
+        if (apro) return; // un secondo clic durante Show() creerebbe la finestra due volte
+        apro = true;
+        try { Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal; Activate(); } finally { apro = false; }
+    }
 
     void Aggiorna() {
         if (M.Stato == null) return;

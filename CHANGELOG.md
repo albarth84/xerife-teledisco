@@ -1,5 +1,10 @@
 # Novità di T-Disk
 
+## 0.13.2 — 28 dicembre 2026
+
+### Corretto
+- Windows: possibile errore all'apertura della finestra facendo clic più volte sull'icona nell'area di notifica.
+
 ## 0.13.1 — 24 dicembre 2026
 ### Nuovo
 - Windows: **simboli in Esplora file**, come sul Mac. Nuvola per ciò che è solo su Telegram, spunta verde per ciò che è anche sul computer, freccia arancione per ciò che si sta caricando. Si attivano da Impostazioni › Simboli in Esplora file.
