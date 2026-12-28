@@ -50,7 +50,7 @@ Su Windows servono .NET 9 e NSIS: `bash build/baixar-win.sh`, poi `pwsh nativo/w
 
 **Lingue**: la chiave è il testo in italiano, le traduzioni in inglese sono in `src/idiomas/en.js`. `node build/chaves-idiomas.js` elenca quelle mancanti.
 
-**Pubblicare**: aggiorna `package.json` e `CHANGELOG.md`, poi invia il tag `v<versione>`. GitHub compila e prova la versione Windows e prepara la release come bozza; `bash build/publicar-mac.sh` aggiunge quella per Mac e la pubblica. Il testo viene dal changelog.
+**Pubblicare**: aggiorna `package.json` e `CHANGELOG.md`, poi invia il tag `v<versione>`. GitHub compila e prova le versioni Windows, Mac e server e pubblica la release quando ci sono tutti i file. Il testo viene dal changelog.
 
 ## Struttura
 | Percorso | Contenuto |

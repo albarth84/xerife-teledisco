@@ -1,5 +1,5 @@
-# Compila e prova T-Disk per Windows (app nativa) e il pacchetto di T-Disk Server.
-#  - tag "v*": prepara la release come bozza; il Mac la completa e la pubblica con sh build/publicar-mac.sh
+# Compila e prova T-Disk per Windows e per Mac (app native) e il pacchetto di T-Disk Server.
+#  - tag "v*": il job "win" prepara la release come bozza; il job "mac" la completa e la pubblica
 #  - avvio a mano (Actions > Release): aggiorna la pre-release "prova", che gli aggiornamenti non propongono
 # Segreti del repository (Settings > Secrets > Actions): TELEDISCO_API_ID e TELEDISCO_API_HASH (my.telegram.org).
 name: Release
@@ -32,6 +32,7 @@ jobs:
         timeout-minutes: 15
         run: pwsh test/prova-windows.ps1
       - run: node test/test-nucleo.js
+      - run: node test/test-fila-invii.js
       - name: Prova l'unità e i backup con WinFsp
         timeout-minutes: 12
         run: |
@@ -55,3 +56,19 @@ jobs:
             gh release view $r 2>$null | Out-Null; if ($LASTEXITCODE) { gh release create $r --prerelease --title 'T-Disk: versione di prova' --notes 'App native in prova. Gli aggiornamenti automatici non la propongono.' }
           }
           gh release upload $r $f --clobber; exit $LASTEXITCODE
+  mac:
+    needs: win # la release la crea il job "win"
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: node build/definir-chave.js "$TELEDISCO_API_ID" "$TELEDISCO_API_HASH"
+      - run: node test/test-nucleo.js
+      - name: Compila, aggiunge i dmg e, se è un tag, pubblica
+        env:
+          TDISK_USCITA: ${{ runner.temp }}/tdisk-nativo
+          TDISK_TAG: ${{ github.ref_type != 'tag' && 'prova' || '' }}
+        run: bash build/publicar-mac.sh
