@@ -9,6 +9,8 @@ const { norm, parentOf, baseOf, tagParte: tagMsg } = require('./index-store');
 const { t: tr } = require('./i18n');
 
 const PART_SIZE = 1900 * 1024 * 1024; // abaixo do limite de 2 GB por arquivo do Telegram
+// Invii a Telegram contemporanei: gli altri aspettano senza leggere il corpo, quindi senza occupare memoria.
+const MAX_INVII = Math.max(1, Math.floor(Number(process.env.TDISK_INVII)) || 4);
 const FAKE_TOTAL = 1024 ** 5; // 1 PB: o Windows mostra a unidade como "infinita"
 
 const esc = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
@@ -48,6 +50,8 @@ class DriveServer {
     this.server = null;
     this.port = 0;
     this.carenciaApagar = 2 * 60 * 1000; // versão antiga de um arquivo substituído: apaga depois de 2 min
+    this.invii = 0; // invii in corso (al massimo MAX_INVII)
+    this.filaInvii = []; // chi aspetta un posto
     this.active = new Map(); // id -> {type, name, done, total}
     this.memoria = new Map(); // arquivos do macOS (LIXO_MAC): caminho minúsculo -> nó com .buf
     this._guardarLixo('/.metadata_never_index', Buffer.alloc(0));
@@ -151,7 +155,7 @@ class DriveServer {
       case 'PROPFIND': return this._propfind(req, res, p);
       case 'PROPPATCH': return this._proppatch(req, res, p);
       case 'GET': case 'HEAD': return this._get(req, res, p);
-      case 'PUT': return this._put(req, res, p);
+      case 'PUT': return this._putInFila(req, res, p);
       case 'DELETE': return this._delete(req, res, p);
       case 'MKCOL': return this._mkcol(req, res, p);
       case 'MOVE': case 'COPY': return this._moveCopy(req, res, p);
@@ -328,12 +332,35 @@ class DriveServer {
     } finally { this._untrack(t); }
   }
 
+  /** Un posto per volta: con molti PUT insieme (Proxmox Backup Server) la memoria cresceva senza limite. */
+  async _putInFila(req, res, p) {
+    req.socket.setKeepAlive(true, 60000); // un client sparito non tiene occupato il posto
+    if (this.invii < MAX_INVII) this.invii++;
+    else {
+      const avuto = await new Promise((ok) => {
+        const x = () => { res.off('close', via); ok(true); };
+        const via = () => { const i = this.filaInvii.indexOf(x); if (i >= 0) { this.filaInvii.splice(i, 1); ok(false); } };
+        this.filaInvii.push(x);
+        res.once('close', via);
+      });
+      if (!avuto) return; // il client ha rinunciato mentre aspettava
+    }
+    try { return await this._put(req, res, p); } finally {
+      const prossimo = this.filaInvii.shift();
+      if (prossimo) prossimo(); else this.invii--; // il posto passa direttamente al prossimo
+    }
+  }
+  /** Consuma il corpo senza tenerlo in memoria; finisce anche se il client chiude. */
+  _scartaCorpo(req) {
+    return new Promise((ok) => { if (req.destroyed || req.readableEnded) return ok(); req.once('end', ok); req.once('close', ok); req.once('error', ok); req.resume(); });
+  }
+
   async _put(req, res, p) {
     if (p === '/') { res.writeHead(405); return res.end(); }
     const parent = this.index.get(parentOf(p));
-    if (!parent || parent.type !== 'dir') { await this._readBody(req); res.writeHead(409); return res.end('La cartella superiore non esiste'); }
+    if (!parent || parent.type !== 'dir') { await this._scartaCorpo(req); res.writeHead(409); return res.end('La cartella superiore non esiste'); }
     const existing = this.index.get(p);
-    if (existing && existing.type === 'dir') { await this._readBody(req); res.writeHead(405); return res.end(); }
+    if (existing && existing.type === 'dir') { await this._scartaCorpo(req); res.writeHead(405); return res.end(); }
 
     // Envio direto: o que chega da unidade vai na hora para o Telegram, sem passar por arquivo no disco.
     // Arquivos acima de 1,9 GB viram várias mensagens (limite de 2 GB por arquivo do Telegram).
@@ -382,7 +409,7 @@ class DriveServer {
       const recebido = parts.reduce((a, x) => a + x.size, 0);
       if (total !== null && recebido !== total) throw new Error(`Invio incompleto (${recebido} di ${total} byte)`);
     } catch (e) {
-      if (envio) envio.cancelar();
+      if (envio) await envio.cancelar(); // i pezzi gia' in viaggio occupano ancora memoria: il posto si libera dopo
       // desfaz o que já subiu
       if (parts.length) this.storage.deleteMessages(parts.map((x) => x.msgId), ref).catch(() => {});
       this._untrack(t);

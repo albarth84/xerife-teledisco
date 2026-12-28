@@ -312,7 +312,12 @@ class TelegramStorage {
         tg._msgCache.set((ref2 ? `${ref2.type}${ref2.id || ''}` : 'tdc') + ':' + msg.id, { msg, at: Date.now() });
         return cif ? { msgId: msg.id, size: recebido, cx: cif.iv } : { msgId: msg.id, size: recebido };
       },
-      cancelar() { cancelado = true; },
+      /** Aspetta (al massimo 30 s) i pezzi già in viaggio, che non si possono richiamare. */
+      cancelar() {
+        cancelado = true; pend = []; pendTam = 0;
+        let tm;
+        return Promise.race([Promise.allSettled([...voando]), new Promise((r) => { tm = setTimeout(r, 30000); })]).finally(() => clearTimeout(tm));
+      },
       get recebido() { return recebido; },
     };
   }

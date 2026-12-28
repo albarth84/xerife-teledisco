@@ -1,12 +1,12 @@
 {
   "name": "xerife-teledisco",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "description": "T-Disk - Telegram come disco su Mac e Windows (fork di Xerife TeleDisco)",
   "author": "Xerife Tech",
   "license": "MIT",
   "private": true,
   "scripts": {
-    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-indice-concorrente.js && node test/test-pastas.js && node test/test-attivita.js && node test/test-pagina.js && node test/test-aggiorna.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-drive.js && node test/test-backup.js && node test/test-nucleo.js",
+    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-indice-concorrente.js && node test/test-pastas.js && node test/test-attivita.js && node test/test-pagina.js && node test/test-aggiorna.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-fila-invii.js && node test/test-drive.js && node test/test-backup.js && node test/test-nucleo.js",
     "mac": "bash nativo/mac/compila.sh",
     "server": "sh build/pacco-server.sh"
   },

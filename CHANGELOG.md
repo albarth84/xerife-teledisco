@@ -1,5 +1,10 @@
 # Novità di T-Disk
 
+## 0.13.3 — 28 dicembre 2026
+
+### Corretto
+- T-Disk Server: con molti file in arrivo insieme (Proxmox Backup Server) la memoria cresceva fino a bloccare il servizio e, su Proxmox, lo stato di tutte le macchine. Ora invia al massimo 4 file alla volta e gli altri aspettano; il limite si cambia con `TDISK_INVII` in `/etc/tdisk/tdisk.env`.
+
 ## 0.13.2 — 28 dicembre 2026
 
 ### Corretto
