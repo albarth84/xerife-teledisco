@@ -58,8 +58,9 @@ jobs:
           gh release upload $r $f --clobber; exit $LASTEXITCODE
   mac:
     needs: win # la release la crea il job "win"
-    runs-on: macos-26
+    runs-on: macos-15 # le macchine macos-26 spesso non sono disponibili
     timeout-minutes: 45
+    env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer } # SDK di macOS 26 (qui di base c'è Xcode 16.4)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
