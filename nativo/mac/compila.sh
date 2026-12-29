@@ -31,5 +31,5 @@ E="$OUT/nuvem.entitlements"; plist "<key>com.apple.security.app-sandbox</key><tr
 xattr -cr "$APP"; S="${TDISK_ASSINATURA:--}"
 for b in "$R/motor/node" "$R/vendor/rclone" "$R/vendor/restic"; do codesign -f -s "$S" "$b" 2>/dev/null; done
 codesign -f -s "$S" --entitlements "$E" "$X" 2>/dev/null; codesign -f -s "$S" "$APP" 2>/dev/null
-codesign --verify --deep --strict "$APP"; "$R/motor/node" -e 'process.exit(0)' 2>/dev/null || [ "$A" = x64 ]
+codesign --verify --deep --strict "$APP"; [ "$(uname -m)" != "$SW" ] || "$R/motor/node" -e 'process.exit(0)' # si può avviare solo sul suo processore
 du -sh "$APP" | cut -f1
