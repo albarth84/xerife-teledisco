@@ -202,6 +202,23 @@ class TelegramStorage {
   }
 
   // ---------- Envio ----------
+  /**
+   * Con troppi messaggi in poco tempo Telegram impone una pausa (FloodWait, anche di molti minuti): la rispettano
+   * tutti gli invii, poi si riprova. I pezzi già caricati restano validi. Oltre 'massimo' ms di attesa, l'errore passa.
+   */
+  async _conPausa(fn, massimo = 60 * 60000) {
+    const limite = Date.now() + massimo;
+    for (;;) {
+      for (let r; (r = (this._pausaFino || 0) - Date.now()) > 0;) await new Promise((ok) => setTimeout(ok, r));
+      try { return await fn(); } catch (e) {
+        const fino = Date.now() + (Number(e.seconds) + 1) * 1000;
+        if (!(e.seconds > 0) || fino > limite) throw e;
+        if (fino > (this._pausaFino || 0) + 5000) this.log(t('Telegram chiede una pausa di {s} s: gli invii riprendono da soli', { s: e.seconds }));
+        this._pausaFino = Math.max(this._pausaFino || 0, fino);
+      }
+    }
+  }
+
   /** Envia um arquivo local como documento. Retorna {msgId, size}. */
   async uploadFile(localPath, displayName, caption, onProgress, ref) {
     const size = fs.statSync(localPath).size;
@@ -305,10 +322,10 @@ class TelegramStorage {
         if (!recebido) throw new Error(t('Un file vuoto non viene inviato a Telegram'));
         const arq = grande ? new Api.InputFileBig({ id: fileId, parts: partes, name: nome }) : new Api.InputFile({ id: fileId, parts: partes, name: nome, md5Checksum: '' });
         const ref2 = ref || null;
-        const msg = await tg.client.sendFile(ref2 ? tg._peerDe(ref2) : tg.peer, {
+        const msg = await tg._conPausa(() => tg.client.sendFile(ref2 ? tg._peerDe(ref2) : tg.peer, {
           file: arq, caption: (caption || '').slice(0, 1000), forceDocument: true,
           attributes: [new Api.DocumentAttributeFilename({ fileName: nome })],
-        });
+        }));
         tg._msgCache.set((ref2 ? `${ref2.type}${ref2.id || ''}` : 'tdc') + ':' + msg.id, { msg, at: Date.now() });
         return cif ? { msgId: msg.id, size: recebido, cx: cif.iv } : { msgId: msg.id, size: recebido };
       },

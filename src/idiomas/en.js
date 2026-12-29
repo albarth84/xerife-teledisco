@@ -268,6 +268,7 @@
     "(inserisci la password in Impostazioni > Crittografia)": "(enter the password in Settings > Encryption)",
     "Eliminato dall'unità:": "Deleted from the drive:",
     "Lettura non riuscita": "Read failed",
+    "Telegram chiede una pausa di {s} s: gli invii riprendono da soli": "Telegram asks for a {s} s pause: uploads will resume by themselves",
     "Inviato a Telegram: {p} ({mb} MB in {s} s{c})": "Uploaded to Telegram: {p} ({mb} MB in {s} s{c})",
     ", cifrato": ", encrypted",
     "Impossibile eliminare i messaggi vecchi": "Couldn't delete old messages",

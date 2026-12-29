@@ -4,6 +4,7 @@
 
 ### Corretto
 - T-Disk Server: con molti file in arrivo insieme (Proxmox Backup Server) la memoria cresceva fino a bloccare il servizio e, su Proxmox, lo stato di tutte le macchine. Ora invia al massimo 4 file alla volta e gli altri aspettano; il limite si cambia con `TDISK_INVII` in `/etc/tdisk/tdisk.env`.
+- Quando Telegram impone una pausa per i troppi messaggi (succede con migliaia di file piccoli), gli invii aspettano e riprendono da soli invece di dare errore.
 
 ## 0.13.2 — 28 dicembre 2026
 
