@@ -6,6 +6,7 @@ const { t } = require('./i18n');
 
 const SEGNO = '#tdisk-attivita ';
 const OGNI = 12 * 1000; // Telegram limita le modifiche troppo frequenti
+const LEGGI = 20 * 1000, LEGGI_FERMI = 60 * 1000; // la quota di letture è di tutto l'account: serve anche ad aprire i file
 const FRESCO = 90 * 1000; // più vecchio di così: quel computer ha smesso o è spento
 const REPO = /^\/Backup\/([^/]+)\/(?:repo|pbs)\//;
 const DI_BACKUP = /^\/(Backup|Proxmox)\//i;
@@ -65,7 +66,7 @@ class Attivita {
     const tg = this.e.tg;
     if (!tg || !tg.peer || this._occupato || adesso < this.prossimo) return;
     this._occupato = true;
-    try { await this._pubblica(tg, adesso); await this._leggi(tg, adesso); this.prossimo = adesso + OGNI; } finally { this._occupato = false; }
+    try { await this._pubblica(tg, adesso); if (adesso >= (this._lettura || 0)) { await this._leggi(tg, adesso); this._lettura = adesso + (this._pubblicato || this.altri.size && this.tutti(adesso).altri.length ? LEGGI : LEGGI_FERMI) - 1000; } this.prossimo = adesso + OGNI; } finally { this._occupato = false; }
   }
   async _pubblica(tg, adesso) {
     const q = this.qui(), attivo = q.corso.length || q.codaN;

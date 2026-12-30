@@ -15,7 +15,8 @@ const { mesclarIndices } = require('../src/sync');
   };
   const mac = pc('Mac', true), win = pc('Windows', false);
   const unisci = () => { const m = mesclarIndices(null, { nodes: [], meta: mac.index.meta }, { nodes: [], meta: win.index.meta }).json.meta; mac.index.meta = structuredClone(m); win.index.meta = structuredClone(m); };
-  const avanti = async () => { ora += 13000; await mac.a.giro(ora); await win.a.giro(ora); };
+  const avanti = async () => { for (let i = 0; i < 5; i++) { ora += 13000; await mac.a.giro(ora); await win.a.giro(ora); } }; // un minuto: da fermi gli altri si leggono ogni 60 s
+  let letture = 0; for (const x of [mac, win]) { const f = x.tg.leggiStati; x.tg.leggiStati = (i) => { letture++; return f(i); }; }
 
   await avanti(); assert.strictEqual(canale.size, 0, 'da fermi non si scrive niente');
   mac.att = [{ type: 'enviando', name: 'film.mov', p: '/Video/film.mov', done: 5, total: 10, started: ora }, ...[1, 2, 3].map((i) => ({ type: 'enviando', name: `blocco${i}`, p: `/Backup/Mac/repo/data/aa/${i}`, done: 1, total: 2, started: ora }))];
@@ -33,6 +34,7 @@ const { mesclarIndices } = require('../src/sync');
   assert.strictEqual(apri(chiudi({ a: 1 }, chiave), null), null); assert.deepStrictEqual(apri(chiudi({ a: 1 }, chiave), chiave), { a: 1 });
   const lungo = chiudi({ v: 1, nome: 'x'.repeat(40), corso: Array(5).fill({ tipo: 'enviando', nome: 'x'.repeat(59), fatto: 1e12, totale: 1e12, da: 1e12 }), coda: Array(8).fill({ nome: 'x'.repeat(59), s: 1e12 }), codaN: 1e5, codaByte: 1e13 }, chiave); assert.ok(lungo.length < 4000, String(lungo.length));
   // il motore deve davvero avviarlo (una volta veniva fermato subito dopo)
+  mac.att = []; win.att = []; await avanti(); await avanti(); await avanti(); letture = 0; await avanti(); await avanti(); assert.ok(letture <= 6, `da fermi poche letture: ${letture}`);
   const { Engine } = require('../src/engine'), fs = require('fs'), tmp = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'att-'));
   const en = new Engine({ dataDir: tmp, rclonePath: '', config: {}, saveConfig() {}, log() {}, onState() {} }); en._iniciarTimers(); assert.ok(en.attivita._t && !en.attivita._t._destroyed); en._pararTimers(); assert.ok(en.attivita._t._destroyed);
   console.log('OK: trasferimenti e coda di ogni computer\nTUDO OK');

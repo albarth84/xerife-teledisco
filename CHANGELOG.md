@@ -10,6 +10,7 @@
 ### Corretto
 - Dopo una caduta della connessione T-Disk poteva ritentare centinaia di volte al secondo, fino a esaurire la memoria e riavviarsi. Ora fa un tentativo alla volta, con pause crescenti, e riprende da solo.
 - Rileggere molti file piccoli, per esempio ripristinare un backup, era lentissimo: T-Disk faceva una richiesta a Telegram per ogni file e subiva pause di 30 secondi. Ora ne chiede fino a 100 insieme.
+- La scheda Trasferimenti consumava quasi tutte le letture concesse da Telegram, controllando gli altri computer ogni 12 secondi anche a riposo. Ora controlla ogni 20 secondi durante i trasferimenti e ogni minuto quando è tutto fermo.
 
 ### Da sapere
 - Aggiorna tutti i computer: le versioni precedenti non sanno leggere i blocchi raggruppati della cartella Backup. Tutti gli altri file non cambiano.
