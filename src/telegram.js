@@ -19,6 +19,7 @@ const CHANNEL_TITLE = 'Xerife TeleDisco';
 const CHANNEL_MARK = '#teledisco-v1';
 const INDEX_FILE_NAME = 'teledisco-indice.json';
 const CHUNK = 1024 * 1024; // 1 MiB por requisição (máximo do upload.GetFile)
+const MAX_MSG = 5000; // messaggi tenuti a mente: bastano per 30 minuti di lettura
 const PARALLEL = 4;
 const UP_PARTE = 512 * 1024;            // tamanho de cada pedaço enviado (máximo do Telegram)
 const UP_GRANDE = 10 * 1024 * 1024;     // acima disso o Telegram exige o envio "grande"
@@ -233,7 +234,7 @@ class TelegramStorage {
       workers: 8,
       progressCallback: onProgress ? (p) => onProgress(Number(p)) : undefined,
     });
-    this._msgCache.set((ref ? `${ref.type}${ref.id || ''}` : 'tdc') + ':' + msg.id, { msg, at: Date.now() });
+    this._tieniMsg(ref, msg);
     return { msgId: msg.id, size };
   }
 
@@ -334,7 +335,7 @@ class TelegramStorage {
           file: arq, caption: (caption || '').slice(0, 1000), forceDocument: true,
           attributes: [new Api.DocumentAttributeFilename({ fileName: nome })],
         }));
-        tg._msgCache.set((ref2 ? `${ref2.type}${ref2.id || ''}` : 'tdc') + ':' + msg.id, { msg, at: Date.now() });
+        tg._tieniMsg(ref2, msg);
         return cif ? { msgId: msg.id, size: recebido, cx: cif.iv } : { msgId: msg.id, size: recebido };
       },
       /** Aspetta (al massimo 30 s) i pezzi già in viaggio, che non si possono richiamare. */
@@ -449,12 +450,54 @@ class TelegramStorage {
     const ck = (ref ? `${ref.type}${ref.id || ''}` : 'tdc') + ':' + msgId;
     const c = this._msgCache.get(ck);
     if (!fresh && c && Date.now() - c.at < 30 * 60 * 1000) return c.msg;
-    const [msg] = await this.client.getMessages(this._peerDe(ref), { ids: [msgId] });
+    const msg = await this._chiediMsg(ref, msgId);
     if (!msg || !msg.media || !(msg.media.document || msg.media.photo)) {
       throw Object.assign(new Error(t('Messaggio {a} non trovato (eliminato su Telegram?)', { a: msgId })), { code: 'ENOENT' });
     }
-    this._msgCache.set(ck, { msg, at: Date.now() });
     return msg;
+  }
+
+  _tieniMsg(ref, msg) {
+    const k = (ref ? `${ref.type}${ref.id || ''}` : 'tdc') + ':' + msg.id;
+    this._msgCache.delete(k); this._msgCache.set(k, { msg, at: Date.now() });
+    if (this._msgCache.size > MAX_MSG) this._msgCache.delete(this._msgCache.keys().next().value);
+  }
+
+  /**
+   * Telegram accetta poche richieste di messaggi (poi pause di 30 s), ma ognuna ne può chiedere 100: per ogni chat
+   * una richiesta alla volta, con tutti quelli che aspettano e, se avanza posto, i vicini. Chi rilegge un backup
+   * legge file caricati uno dopo l'altro.
+   */
+  _chiediMsg(ref, id) {
+    const k = ref ? `${ref.type}${ref.id || ''}` : 'tdc';
+    this._chieste = this._chieste || new Map();
+    let f = this._chieste.get(k);
+    if (!f) { f = { ref, attese: new Map(), gira: false }; this._chieste.set(k, f); }
+    return new Promise((ok, no) => {
+      if (!f.attese.has(id)) f.attese.set(id, []);
+      f.attese.get(id).push({ ok, no });
+      if (!f.gira) { f.gira = true; setImmediate(() => this._svuotaChieste(k, f)); }
+    });
+  }
+  async _svuotaChieste(k, f) {
+    while (f.attese.size) {
+      const lotto = new Map([...f.attese].slice(0, 100));
+      for (const id of lotto.keys()) f.attese.delete(id);
+      try {
+        const msgs = await this.client.getMessages(this._peerDe(f.ref), { ids: this._conVicini(k, f.ref, [...lotto.keys()]) });
+        const per = new Map();
+        for (const m of msgs) if (m) { per.set(m.id, m); if (m.media && (m.media.document || m.media.photo)) this._tieniMsg(f.ref, m); }
+        for (const [id, chi] of lotto) chi.forEach((x) => x.ok(per.get(id)));
+      } catch (e) { for (const chi of lotto.values()) chi.forEach((x) => x.no(e)); }
+    }
+    f.gira = false;
+  }
+  _conVicini(k, ref, ids) {
+    if (ref && ref.type !== 'channel') return ids; // altrove i numeri sono comuni a tutte le chat
+    const tutti = new Set(ids), ora = Date.now();
+    const metti = (n) => { if (tutti.size >= 100 || n < 1 || tutti.has(n)) return; const c = this._msgCache.get(k + ':' + n); if (!c || ora - c.at > 20 * 60 * 1000) tutti.add(n); };
+    for (let d = 1; d < 100 && tutti.size < 100; d++) for (const id of ids) { metti(id + d); if (d % 4 === 0) metti(id - d / 4); }
+    return [...tutti];
   }
 
   _localizacao(msg, part) {
@@ -576,7 +619,7 @@ class TelegramStorage {
         const lote = ids.slice(i, i + 100);
         const msgs = await this.client.getMessages(this._peerDe(ref), { ids: lote });
         msgs.forEach((m) => {
-          if (m && m.media && (m.media.document || m.media.photo)) this._msgCache.set((ref ? `${ref.type}${ref.id || ''}` : 'tdc') + ':' + m.id, { msg: m, at: Date.now() });
+          if (m && m.media && (m.media.document || m.media.photo)) this._tieniMsg(ref, m);
         });
       }
     }
