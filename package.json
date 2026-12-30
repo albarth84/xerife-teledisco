@@ -6,7 +6,7 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-indice-concorrente.js && node test/test-pastas.js && node test/test-attivita.js && node test/test-pagina.js && node test/test-aggiorna.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-fila-invii.js && node test/test-pausa-telegram.js && node test/test-drive.js && node test/test-backup.js && node test/test-nucleo.js",
+    "test": "node test/test-envio-cifra.js && node test/test-sync.js && node test/test-indice-concorrente.js && node test/test-pastas.js && node test/test-attivita.js && node test/test-pagina.js && node test/test-aggiorna.js && node test/test-login-cache.js && node test/test-icones.js && node test/test-fila-invii.js && node test/test-pausa-telegram.js && node test/test-connessione.js && node test/test-gruppi.js && node test/test-drive.js && node test/test-backup.js && node test/test-nucleo.js",
     "mac": "bash nativo/mac/compila.sh",
     "server": "sh build/pacco-server.sh"
   },

@@ -148,11 +148,13 @@ class Pastas {
     walk(keyOf(top));
     let movidos = 0;
     for (const [og, itens] of grupos) {
-      const de = og === 'tdc' ? null : JSON.parse(og);
+      const de = og === 'tdc' ? null : JSON.parse(og), inoltrati = new Map();
       for (let a = 0; a < itens.length; a += 100) {
         const lote = itens.slice(a, a + 100);
         let novos;
-        try { novos = await this.tg.encaminhar(de, lote.map((x) => x.n.parts[x.i].msgId), ref); }
+        // più file possono stare nello stesso messaggio: si inoltra una volta sola
+        const ids = [...new Set(lote.map((x) => x.n.parts[x.i].msgId))].filter((id) => !inoltrati.has(id));
+        try { if (ids.length) (await this.tg.encaminhar(de, ids, ref)).forEach((novo, j) => { if (novo) inoltrati.set(ids[j], novo); }); novos = lote.map((x) => inoltrati.get(x.n.parts[x.i].msgId)); }
         catch (x) { this.log(t('Impossibile spostare i file nel canale della cartella:'), x.errorMessage || x.message); continue; }
         const antigos = [];
         lote.forEach((x, j) => {

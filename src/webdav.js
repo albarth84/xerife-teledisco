@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { norm, parentOf, baseOf, tagParte: tagMsg } = require('./index-store');
 const { t: tr } = require('./i18n');
+const { Gruppi, Posti, PICCOLO } = require('./gruppi');
 
 const PART_SIZE = 1900 * 1024 * 1024; // abaixo do limite de 2 GB por arquivo do Telegram
 // Invii a Telegram contemporanei: gli altri aspettano senza leggere il corpo, quindi senza occupare memoria.
@@ -28,7 +29,8 @@ const PASTAS_MAC = /^(\.Trashes|\.fseventsd|\.Spotlight-V100|\.TemporaryItems|\.
 const ehLixoMac = (p) => LIXO_MAC.test(baseOf(p));
 const LIXO_MAX_ARQ = 8 * 1024 * 1024, LIXO_MAX_TOTAL = 64 * 1024 * 1024;
 
-const tagParte = (x) => (x.chat ? `${x.chat.type[0]}${x.chat.id || ''}.${x.msgId}` : x.msgId);
+const tagParte = (x) => (x.chat ? `${x.chat.type[0]}${x.chat.id || ''}.${x.msgId}` : x.msgId) + (x.off !== undefined ? `+${x.off}` : '');
+const ehBackup = (p) => /^\/(Backup|Proxmox)\//i.test(p || '');
 
 class DriveServer {
   /**
@@ -52,6 +54,8 @@ class DriveServer {
     this.carenciaApagar = 2 * 60 * 1000; // versão antiga de um arquivo substituído: apaga depois de 2 min
     this.invii = 0; // invii in corso (al massimo MAX_INVII)
     this.filaInvii = []; // chi aspetta un posto
+    this.ricezioni = new Posti(16); // blocchi piccoli ricevuti insieme: ognuno sta in memoria finché non parte
+    this.gruppi = new Gruppi({ inArrivo: () => this.ricezioni.usati, apri: (c) => this._apriGruppo(c) });
     this.active = new Map(); // id -> {type, name, done, total}
     this.memoria = new Map(); // arquivos do macOS (LIXO_MAC): caminho minúsculo -> nó com .buf
     this._guardarLixo('/.metadata_never_index', Buffer.alloc(0));
@@ -155,7 +159,7 @@ class DriveServer {
       case 'PROPFIND': return this._propfind(req, res, p);
       case 'PROPPATCH': return this._proppatch(req, res, p);
       case 'GET': case 'HEAD': return this._get(req, res, p);
-      case 'PUT': return this._putInFila(req, res, p);
+      case 'PUT': return this._daRaggruppare(req, p) ? this._putPiccolo(req, res, p) : this._putInFila(req, res, p);
       case 'DELETE': return this._delete(req, res, p);
       case 'MKCOL': return this._mkcol(req, res, p);
       case 'MOVE': case 'COPY': return this._moveCopy(req, res, p);
@@ -333,7 +337,7 @@ class DriveServer {
   }
 
   /** Un posto per volta: con molti PUT insieme (Proxmox Backup Server) la memoria cresceva senza limite. */
-  async _putInFila(req, res, p) {
+  async _putInFila(req, res, p, corpo, avuto1) {
     req.socket.setKeepAlive(true, 60000); // un client sparito non tiene occupato il posto
     if (this.invii < MAX_INVII) this.invii++;
     else {
@@ -343,19 +347,66 @@ class DriveServer {
         this.filaInvii.push(x);
         res.once('close', via);
       });
-      if (!avuto) return; // il client ha rinunciato mentre aspettava
+      if (!avuto) { if (avuto1) avuto1(); return; } // il client ha rinunciato mentre aspettava
     }
-    try { return await this._put(req, res, p); } finally {
+    if (avuto1) avuto1();
+    try { return await this._put(req, res, p, corpo); } finally {
       const prossimo = this.filaInvii.shift();
       if (prossimo) prossimo(); else this.invii--; // il posto passa direttamente al prossimo
     }
   }
+  _daRaggruppare(req, p) {
+    if (!this.ganchos.raggruppa || !this.ganchos.raggruppa(p)) return false;
+    const cl = req.headers['content-length'];
+    return cl === undefined || Number(cl) <= PICCOLO;
+  }
+  _apriGruppo({ ref, chave }) {
+    const nome = chave ? `${crypto.randomBytes(8).toString('hex')}.tdc` : `blocchi-${crypto.randomBytes(8).toString('hex')}.bin`;
+    const e = this.storage.novoEnvio({ nome, ref, cifrar: chave, backup: true });
+    // 🔒 all'inizio: tutte le versioni, anche vecchie, non lo scambiano per un file messo a mano nel canale
+    return { escrever: (b) => e.escrever(b), cancelar: () => e.cancelar(), concluir: (n) => e.concluir(`🔒 T-Disk (${n} blocchi di backup)`) };
+  }
+  /** Blocco piccolo di un backup: viaggia con altri nello stesso messaggio. Si risponde solo quando è su Telegram. */
+  async _putPiccolo(req, res, p) {
+    req.socket.setKeepAlive(true, 60000);
+    if (!await this.ricezioni.prendi(res)) return;
+    let occupato = true;
+    const lascia = () => { if (occupato) { occupato = false; this.ricezioni.lascia(); } };
+    let t = null;
+    try {
+      const parent = this.index.get(parentOf(p)), existing = this.index.get(p);
+      if (!parent || parent.type !== 'dir' || (existing && existing.type === 'dir')) { lascia(); return await this._put(req, res, p); } // risponde l'errore
+      const it = req[Symbol.asyncIterator](), pezzi = [];
+      let size = 0, fine = false;
+      while (size <= PICCOLO) { const r = await it.next(); if (r.done) { fine = true; break; } pezzi.push(r.value); size += r.value.length; }
+      if (!fine) { // più grande del previsto (dimensione non dichiarata): invio normale, a partire da ciò che è già arrivato
+        const corpo = (async function* () { while (pezzi.length) yield pezzi.shift(); for (;;) { const r = await it.next(); if (r.done) return; yield r.value; } })();
+        return await this._putInFila(req, res, p, corpo, lascia);
+      }
+      const cl = req.headers['content-length'];
+      if (req.aborted || (cl !== undefined && Number(cl) !== size)) throw new Error('Invio annullato');
+      const chave = this.ganchos.chaveCifra ? this.ganchos.chaveCifra() : null;
+      t = this._track('enviando', baseOf(p), size, p);
+      const parts = [];
+      if (size) {
+        const ref = this.ganchos.canalPara ? await this.ganchos.canalPara(p) : null;
+        const g = this.gruppi.aggiungi(JSON.stringify([ref, chave && crypto.createHash('sha256').update(chave).digest('hex')]), { ref, chave }, pezzi, size);
+        await g.scritto.catch(() => {}); // l'errore arriva da 'fatto'
+        lascia(); t.done = size;
+        const r = await g.fatto;
+        parts.push(ref ? { ...r, chat: ref, dono: true } : r);
+      }
+      this._untrack(t);
+      await this._registra(res, p, parts, existing, t, chave);
+    } finally { lascia(); if (t) this._untrack(t); }
+  }
+
   /** Consuma il corpo senza tenerlo in memoria; finisce anche se il client chiude. */
   _scartaCorpo(req) {
     return new Promise((ok) => { if (req.destroyed || req.readableEnded) return ok(); req.once('end', ok); req.once('close', ok); req.once('error', ok); req.resume(); });
   }
 
-  async _put(req, res, p) {
+  async _put(req, res, p, corpo) {
     if (p === '/') { res.writeHead(405); return res.end(); }
     const parent = this.index.get(parentOf(p));
     if (!parent || parent.type !== 'dir') { await this._scartaCorpo(req); res.writeHead(409); return res.end('La cartella superiore non esiste'); }
@@ -379,7 +430,7 @@ class DriveServer {
         const tam = total !== null ? Math.min(PART_SIZE, total - i * PART_SIZE) : null;
         const multi = nPartes === null ? null : nPartes > 1;
         const nomeTg = chave ? `${crypto.randomBytes(8).toString('hex')}.tdc` : (multi || (multi === null && i > 0) ? `${name}.parte${String(i + 1).padStart(3, '0')}` : name);
-        envio = this.storage.novoEnvio({ nome: nomeTg, tamanho: tam, ref, cifrar: chave, onProgress: (n) => { t.done = enviadoAntes + n; if (Date.now() - (t.aviso || 0) > 1000) { t.aviso = Date.now(); this.onActivity(); } } });
+        envio = this.storage.novoEnvio({ nome: nomeTg, tamanho: tam, ref, cifrar: chave, backup: ehBackup(p), onProgress: (n) => { t.done = enviadoAntes + n; if (Date.now() - (t.aviso || 0) > 1000) { t.aviso = Date.now(); this.onActivity(); } } });
         noEnvio = 0;
       };
       const fechar = async () => {
@@ -394,7 +445,7 @@ class DriveServer {
       };
       let fim = false;
       req.on('aborted', () => { fim = true; });
-      for await (let chunk of req) {
+      for await (let chunk of corpo || req) {
         while (chunk.length) {
           if (!envio) abrir();
           const take = Math.min(chunk.length, PART_SIZE - noEnvio);
@@ -417,7 +468,11 @@ class DriveServer {
     }
     this._untrack(t);
 
-    // grava no índice e apaga a versão antiga (se ninguém mais usa)
+    return this._registra(res, p, parts, existing, t, chave);
+  }
+
+  /** Grava no índice e apaga a versão antiga (se ninguém mais usa). */
+  async _registra(res, p, parts, existing, t, chave) {
     const size = parts.reduce((a, x) => a + x.size, 0);
     const old = this.index.putFile(p, { size, parts });
     const seg = Math.max((Date.now() - t.started) / 1000, 0.1);
@@ -501,4 +556,4 @@ class DriveServer {
   }
 }
 
-module.exports = { DriveServer, PART_SIZE };
+module.exports = { DriveServer, PART_SIZE, ehBackup };

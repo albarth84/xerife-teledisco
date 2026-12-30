@@ -7,7 +7,8 @@ const { t } = require('./i18n');
 const SEGNO = '#tdisk-attivita ';
 const OGNI = 12 * 1000; // Telegram limita le modifiche troppo frequenti
 const FRESCO = 90 * 1000; // più vecchio di così: quel computer ha smesso o è spento
-const REPO = /^\/Backup\/([^/]+)\/repo\//;
+const REPO = /^\/Backup\/([^/]+)\/(?:repo|pbs)\//;
+const DI_BACKUP = /^\/(Backup|Proxmox)\//i;
 
 function chiudi(o, chiave) {
   const txt = JSON.stringify(o);
@@ -38,11 +39,11 @@ class Attivita {
     for (const a of this.e._atividadeVisivel()) {
       if (a.p) attivi.add(a.p.toLowerCase().replace(/^\//, ''));
       const m = REPO.exec(a.p || '');
-      if (m) { const k = `${a.type}/${m[1]}`; if (!backup.has(k)) backup.set(k, { tipo: a.type, nome: t('Backup di {n}', { n: m[1] }), fatto: 0, totale: 0, da: a.started, pezzi: 0 }); const x = backup.get(k); x.fatto += a.done; x.totale += a.total || 0; x.da = Math.min(x.da, a.started); x.pezzi++; continue; }
-      corso.push({ tipo: a.type, nome: a.name, fatto: a.done, totale: a.total || 0, da: a.started });
+      if (m) { const k = `${a.type}/${m[1]}`; if (!backup.has(k)) backup.set(k, { tipo: a.type, nome: t('Backup di {n}', { n: m[1] }), fatto: 0, totale: 0, da: a.started, pezzi: 0, b: 1 }); const x = backup.get(k); x.fatto += a.done; x.totale += a.total || 0; x.da = Math.min(x.da, a.started); x.pezzi++; continue; }
+      corso.push({ tipo: a.type, nome: a.name, fatto: a.done, totale: a.total || 0, da: a.started, ...(DI_BACKUP.test(a.p || '') ? { b: 1 } : {}) });
     }
     // del backup di questo computer si conosce l'avanzamento complessivo
-    if (b) { const k = `enviando/${b.nome}`; backup.delete(k); corso.unshift({ tipo: 'enviando', nome: t('Backup di {n}', { n: b.nome }), fatto: b.fatti, totale: b.totali, da: b.inizio }); }
+    if (b) { const k = `enviando/${b.nome}`; backup.delete(k); corso.unshift({ tipo: 'enviando', nome: t('Backup di {n}', { n: b.nome }), fatto: b.fatti, totale: b.totali, da: b.inizio, b: 1 }); }
     corso.push(...backup.values());
     const coda = this.coda().filter((x) => !attivi.has(x.p.toLowerCase()));
     return { nome: this.e.nomeDispositivo(), corso, coda: coda.slice(0, 50).map((x) => ({ nome: x.p.split('/').pop(), p: x.p, s: x.s })), codaN: coda.length, codaByte: coda.reduce((a, x) => a + (x.s || 0), 0) };
@@ -50,6 +51,9 @@ class Attivita {
   tutti(adesso = Date.now()) {
     return { qui: this.qui(), altri: [...this.altri.values()].filter((x) => adesso - x.visto < FRESCO && (x.corso.length || x.codaN)).sort((a, b) => a.nome.localeCompare(b.nome)) };
   }
+
+  /** Un altro computer sta caricando file che non sono backup (le versioni vecchie non lo distinguono: contano). */
+  altriCaricano(adesso = Date.now()) { return [...this.altri.values()].some((x) => adesso - x.visto < FRESCO && x.corso.some((c) => c.tipo === 'enviando' && !c.b && !/^Backup /.test(c.nome))); }
 
   iniciar() { this.parar(); this._t = setInterval(() => this.giro().catch((x) => {
     this.prossimo = Date.now() + (Number(x.seconds) || 60) * 1000;

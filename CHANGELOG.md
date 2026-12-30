@@ -1,5 +1,18 @@
 # Novità di T-Disk
 
+## Prossima versione
+
+### Nuovo
+- **Backup più veloci**: i blocchi piccoli dei backup (Proxmox Backup Server, restic) viaggiano riuniti in un solo messaggio, fino a 32 MB. Telegram limita il numero di messaggi, non i MB: prima, dopo circa 1.900 blocchi in un'ora, imponeva mezz'ora di pausa. Un blocco risulta salvato solo quando è davvero su Telegram.
+- **Precedenza ai tuoi file**: mentre carichi qualcosa dal Mac, da Windows o dal server, i backup rallentano e lasciano libera quasi tutta la linea.
+- T-Disk Server: con molti file l'elenco dell'unità si salva su Telegram meno spesso, per non togliere linea ai backup.
+
+### Corretto
+- Dopo una caduta della connessione T-Disk poteva ritentare centinaia di volte al secondo, fino a esaurire la memoria e riavviarsi. Ora fa un tentativo alla volta, con pause crescenti, e riprende da solo.
+
+### Da sapere
+- Aggiorna tutti i computer: le versioni precedenti non sanno leggere i blocchi raggruppati della cartella Backup. Tutti gli altri file non cambiano.
+
 ## 0.13.3 — 28 dicembre 2026
 
 ### Corretto

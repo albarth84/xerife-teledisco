@@ -5,7 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { IndexStore } = require('./index-store');
 const { TelegramStorage } = require('./telegram');
-const { DriveServer } = require('./webdav');
+const { DriveServer, ehBackup } = require('./webdav');
 const { Mounter, winfspInstalled, fuseInstalled, freeLetters, limparCacheAntigo } = require('./mount');
 const { lerChaveEmbutida } = require('./chave-api');
 const QRCode = require('qrcode');
@@ -138,7 +138,16 @@ class Engine {
     const lim = this._limitePrevias();
     this.tg = new TelegramStorage({ apiId: k.apiId, apiHash: k.apiHash, session: session === undefined ? this.config.session : session, dispositivo: this.nomeDispositivo(), log: this.log, cacheDir: lim > 0 ? path.join(this._pastaCache(), 'previas') : null });
     if (this.tg.previas) this.tg.previas.limite = lim * 1024 * 1024;
+    this.tg.cede = () => this._cede();
     this._carregarChave();
+  }
+
+  /** Qualcuno, qui o su un altro computer, sta caricando i suoi file: i backup gli lasciano quasi tutta la linea. */
+  _cede(adesso = Date.now()) {
+    if (this._cedeAl > adesso) return this._cedeOra;
+    const mio = !!this.server && [...this.server.active.values()].some((a) => a.type === 'enviando' && !ehBackup(a.p));
+    this._cedeOra = mio || this.attivita.altriCaricano(adesso); this._cedeAl = adesso + 1000;
+    return this._cedeOra;
   }
 
   /** Como este computador aparece em Telegram > Dispositivos. */
@@ -590,7 +599,7 @@ class Engine {
     const pa = this.pastas;
     this.server = new DriveServer({
       index: this.index, storage: this.tg, token: this.token, tokenBackup: this.tokenBackup, acessos: o.acessos, log: this.log, onActivity: () => this._emit(),
-      ganchos: { cestino: (nodi) => this.cestino.aggiungi(nodi), semCestino: o.semCestino, chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
+      ganchos: { raggruppa: (p) => /^\/Backup\//i.test(p), cestino: (nodi) => this.cestino.aggiungi(nodi), semCestino: o.semCestino, chaveCifra: () => (this.config.cifrar && this.tg && this.tg.chave) || null, podeAbrirCifrado: () => !!(this.tg && this.tg.chave), canalPara: (p) => pa.canalPara(p), aoCriarPasta: (p) => pa.aoCriarPasta(p), aoMover: (a, b, c) => pa.aoMover(a, b, c), antesDeApagar: (p) => pa.antesDeApagar(p), aoListar: (arqs) => { if (this.tg) this.tg.preaquecer(arqs); this.miniaturas.priorizar(arqs); } },
     });
     await this.server.listen(o.port || 0, o.host);
     if (o.socket) await this.server.listenSocket(o.socket);
@@ -717,7 +726,9 @@ class Engine {
   _scheduleBackup() {
     clearTimeout(this._backupTimer);
     if (!this._primeiraMudanca) this._primeiraMudanca = Date.now();
-    const espera = Math.max(0, Math.min(4000, this._primeiraMudanca + 30000 - Date.now()));
+    // sul server, con decine di migliaia di blocchi l'indice pesa molti MB: rimandarlo ogni 30 s rubava la linea ai backup
+    const minimo = this.opcoesServidor ? Math.min(300, Math.max(0, (this._pesoIndice || 0) / 1048576 - 1) * 15) * 1000 : 0;
+    const espera = Math.max(0, Math.min(4000, this._primeiraMudanca + 30000 - Date.now()), (this._ultimoIndice || 0) + minimo - Date.now());
     this._backupTimer = setTimeout(() => { this._primeiraMudanca = null; this.backupNow().catch((e) => this.log(t('Backup dell\'indice non riuscito:'), e.message)); }, espera);
   }
 
@@ -734,6 +745,7 @@ class Engine {
       const json = this.index.toJSON();
       json.baseId = old || null; // de qual índice do canal esta versão partiu (ver _aplicarRemoto)
       const id = await this.tg.backupIndex(json);
+      this._ultimoIndice = Date.now(); this._pesoIndice = json.nodes.length * 250; // circa
       clearTimeout(this._backupTimer); this._backupTimer = null; this._primeiraMudanca = null;
       this.config.lastBackupMsgId = id;
       this.saveConfig(this.config);

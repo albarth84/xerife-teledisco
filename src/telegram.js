@@ -13,6 +13,7 @@ const { Previas } = require('./previas');
 const { aplicarCTR, novoCifrador } = require('./cifra');
 const crypto = require('crypto');
 const { t } = require('./i18n');
+const { Connessioni } = require('./connessione');
 
 const CHANNEL_TITLE = 'Xerife TeleDisco';
 const CHANNEL_MARK = '#teledisco-v1';
@@ -50,12 +51,14 @@ class TelegramStorage {
     this.log = log || (() => {});
     this.client = new TelegramClient(new StringSession(session || ''), this.apiId, this.apiHash, {
       connectionRetries: 10,
+      retryDelay: 1000,
       autoReconnect: true,
       deviceModel: dispositivo || 'T-Disk',
       appVersion: require('../package.json').version,
       systemVersion: { darwin: 'macOS', win32: 'Windows' }[process.platform] || 'Linux',
     });
     this.client.setLogLevel('error');
+    this.connessioni = new Connessioni(this.client, this.log);
     this.peer = null; // InputPeerChannel
     this._msgCache = new Map(); // msgId -> {msg, at}
     this._login = null;
@@ -69,7 +72,7 @@ class TelegramStorage {
 
   sessionString() { return this.client.session.save(); }
 
-  async connect() { await this.client.connect(); }
+  async connect() { this.connessioni.apri(); await this.client.connect(); }
 
   /** true = logado; false = sessão encerrada pelo Telegram; lança erro se for problema de rede. */
   async sessaoValida() {
@@ -237,9 +240,10 @@ class TelegramStorage {
   /**
    * Envio direto, sem arquivo temporário: os bytes que chegam da unidade vão sendo mandados ao Telegram
    * em pedaços de 512 KB. 'tamanho' (se conhecido) evita guardar nada; sem ele, guarda até 10 MB na memória.
+   * 'backup': lascia la linea ai file delle persone (vedi this.cede).
    * Retorna {escrever(buf), concluir(caption) -> {msgId, size, cx?}, cancelar()}.
    */
-  novoEnvio({ nome, tamanho, ref, cifrar, onProgress }) {
+  novoEnvio({ nome, tamanho, ref, cifrar, onProgress, backup }) {
     const tg = this;
     const fileId = bigInt.randBetween(bigInt(1), bigInt('9223372036854775807'));
     const cif = cifrar ? novoCifrador(cifrar) : null;
@@ -248,6 +252,7 @@ class TelegramStorage {
     const totalConhecido = conhecido ? Math.max(1, Math.ceil(tamanho / UP_PARTE)) : -1;
     let pend = [], pendTam = 0, idx = 0, recebido = 0, enviado = 0, erro = null, cancelado = false;
     const voando = new Set();
+    let ultimoPezzo = 0; // ms per l'ultimo pezzo inviato
     const mandar = (i, bytes, total) => {
       const p = (async () => {
         for (let tent = 0; ; tent++) {
@@ -255,10 +260,11 @@ class TelegramStorage {
           let sender;
           try {
             sender = await tg.client.getSender(tg.client.session.dcId);
+            const da = Date.now();
             await sender.send(grande
               ? new Api.upload.SaveBigFilePart({ fileId, filePart: i, fileTotalParts: total, bytes })
               : new Api.upload.SaveFilePart({ fileId, filePart: i, bytes }));
-            enviado += bytes.length;
+            enviado += bytes.length; ultimoPezzo = Date.now() - da;
             if (onProgress) onProgress(enviado);
             return;
           } catch (e) {
@@ -292,7 +298,9 @@ class TelegramStorage {
         return pendTam > UP_PARTE; // sem tamanho: o último pedaço fica para concluir()
       };
       while (pronto()) {
-        while (voando.size >= UP_PARALELO) await Promise.race(voando).catch(() => {});
+        const cede = () => !!(backup && tg.cede && tg.cede());
+        while (voando.size >= (cede() ? 1 : UP_PARALELO)) await Promise.race(voando).catch(() => {});
+        if (cede()) await new Promise((r) => setTimeout(r, Math.min(ultimoPezzo * 3, 10000))); // un quarto del tempo
         if (erro) throw erro;
         mandar(idx++, juntar(Math.min(UP_PARTE, pendTam)), totalConhecido);
       }
@@ -496,7 +504,7 @@ class TelegramStorage {
 
   /** O 1º trecho de todo arquivo e o último (se o tamanho é conhecido) ficam guardados em disco. */
   _cacheavel(part, offset) {
-    if (!this.previas) return false;
+    if (!this.previas || (part && part.off !== undefined)) return false;
     if (offset === 0) return true;
     const size = typeof part === 'object' ? part.size : 0;
     if (size && offset === Math.floor((size - 1) / CHUNK) * CHUNK) return true;
@@ -536,7 +544,7 @@ class TelegramStorage {
     const FIM = /\.(mp4|mov|m4v|3gp|mkv|webm|avi|pdf|docx|xlsx|pptx|epub|zip|apk)$/i; // índice/sumário no fim do arquivo
     const novos = [];
     for (const f of arquivos.slice(0, 300)) {
-      if (!RE.test(f.path) || !f.parts || !f.parts.length) continue;
+      if (!RE.test(f.path) || !f.parts || !f.parts.length || f.parts[0].off !== undefined) continue;
       const pts = [{ part: f.parts[0], o: 0 }];
       const ult = f.parts[f.parts.length - 1];
       if (FIM.test(f.path) && ult.size > CHUNK) pts.push({ part: ult, o: Math.floor((ult.size - 1) / CHUNK) * CHUNK });
@@ -595,6 +603,7 @@ class TelegramStorage {
   async *readRange(part, start, end) {
     if (end < start) return;
     if (part && part.cx && !this.chave) this._abrir(part, 0, Buffer.alloc(0)); // erro claro: falta a senha
+    if (part && part.off) { start += part.off; end += part.off; } // file dentro un messaggio con più blocchi
     const first = Math.floor(start / CHUNK) * CHUNK;
     const offsets = [];
     for (let o = first; o <= end; o += CHUNK) offsets.push(o);
@@ -706,7 +715,7 @@ class TelegramStorage {
     return { msgId: best.id, data };
   }
 
-  async disconnect() { try { await this.client.disconnect(); } catch {} }
+  async disconnect() { this.connessioni.chiudi(); try { await this.client.disconnect(); } catch {} }
 }
 
 function maiorFoto(ph) {
