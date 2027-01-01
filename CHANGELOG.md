@@ -1,6 +1,6 @@
 # Novità di T-Disk
 
-## Prossima versione
+## 0.14.0 — 1 gennaio 2027
 
 ### Nuovo
 - **Backup più veloci**: i blocchi piccoli dei backup (Proxmox Backup Server, restic) viaggiano riuniti in un solo messaggio, fino a 32 MB. Telegram limita il numero di messaggi, non i MB: prima, dopo circa 1.900 blocchi in un'ora, imponeva mezz'ora di pausa. Un blocco risulta salvato solo quando è davvero su Telegram.
@@ -14,6 +14,7 @@
 
 ### Da sapere
 - Aggiorna tutti i computer: le versioni precedenti non sanno leggere i blocchi raggruppati della cartella Backup. Tutti gli altri file non cambiano.
+- Un computer con una versione precedente può credere eliminati i blocchi raggruppati e toglierli dall'elenco: la 0.14.0 riconosce questo caso e li tiene.
 
 ## 0.13.3 — 28 dicembre 2026
 
