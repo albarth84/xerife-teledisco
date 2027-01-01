@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 A="${1:-arm64}"; OUT="${2:-${TMPDIR%/}/t-disk-nativo}"; V=$(node -p "require('./package.json').version"); NODE=22.21.1
 SW=$([ "$A" = arm64 ] && echo arm64 || echo x86_64)
 # o SwiftUI dos SDKs 27 usa macros que só vêm no Xcode completo
-SDK=$(ls -d "$(xcode-select -p)"/SDKs/MacOSX26*.sdk 2>/dev/null | sort -V | tail -1); SDK=${SDK:-$(xcrun --show-sdk-path)}
+SDK=$(ls -d "$(xcode-select -p)"/SDKs/MacOSX26*.sdk 2>/dev/null | sort -V | tail -1 || true); SDK=${SDK:-$(xcrun --show-sdk-path)}
 APP="$OUT/$A/T-Disk.app"; R="$APP/Contents/Resources"; X="$APP/Contents/PlugIns/Nuvem.appex"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$R/motor/nativo" "$R/vendor" "$X/Contents/MacOS" "$OUT/cache"
 F="-O -sdk $SDK -swift-version 5 -target $SW-apple-macosx14.0 -parse-as-library"
