@@ -395,8 +395,10 @@ class TelegramStorage {
 
   /** Para cada id, true se a mensagem ainda existe com arquivo. */
   async mensagensExistem(ref, ids) {
-    const msgs = await this.client.getMessages(this._peerDe(ref), { ids });
-    return ids.map((_, i) => !!(msgs[i] && msgs[i].media && !(msgs[i] instanceof Api.MessageEmpty)));
+    // più blocchi possono stare nello stesso messaggio: Telegram risponde una volta sola per numero, quindi mai per posizione
+    const msgs = await this.client.getMessages(this._peerDe(ref), { ids: [...new Set(ids)] });
+    const vivi = new Set(msgs.filter((m) => m && m.media && !(m instanceof Api.MessageEmpty)).map((m) => m.id));
+    return ids.map((id) => vivi.has(id));
   }
 
   async canalExiste(ref) {

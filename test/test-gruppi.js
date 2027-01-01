@@ -62,6 +62,17 @@ Object.assign(tg, { log() {}, peer: {}, _msgCache: new Map(), _regioes: new Map(
   const index = new IndexStore(path.join(dir, 'p.json')); index.mkdirp('/F'); [0, 10, 20].forEach((off, n) => index.putFile(`/F/${n}`, { size: 10, parts: [{ msgId: 5, size: 10, off }] }));
   const inoltri = [], pa = new Pastas({ index, tg: { encaminhar: async (_, ids) => { inoltri.push(...ids); return ids.map((x) => x + 100); } }, log() {}, apagarOrfas: async () => {} });
   await pa.realocar('/F', { type: 'channel', id: '9' }); assert.deepStrictEqual(inoltri, [5]); assert.deepStrictEqual([0, 1, 2].map((n) => [index.get(`/F/${n}`).parts[0].msgId, index.get(`/F/${n}`).parts[0].off]), [[105, 0], [105, 10], [105, 20]]); clearTimeout(index._saveTimer);
+  // controllo dei file eliminati su Telegram: a un numero ripetuto Telegram risponde una volta sola
+  const { Api } = require('telegram'), { mesclarIndices } = require('../src/sync'), vivi = new Set([5, 6]);
+  const tv = Object.assign(Object.create(TelegramStorage.prototype), { _peerDe: (x) => x, client: { getMessages: async (_, { ids }) => [...new Set(ids)].map((id) => (vivi.has(id) ? { id, media: {} } : undefined)) } });
+  assert.deepStrictEqual(await tv.mensagensExistem({}, [5, 5, 5, 6, 7, 7, 6]), [true, true, true, true, false, false, true]);
+  const ic = new IndexStore(path.join(dir, 'c.json')), ref = { type: 'channel', id: '9' }; ic.mkdirp('/Backup'); [[5, 0], [5, 10], [5, 20], [6, undefined], [7, 0], [7, 10]].forEach(([msgId, off], n) => ic.putFile(`/Backup/${n}`, { size: 10, parts: [{ msgId, size: 10, chat: ref, dono: true, ...(off === undefined ? {} : { off }) }] }));
+  ic.meta.pastas = { '/backup': { path: '/Backup', title: 'Backup', ref } };
+  const pv = new Pastas({ index: ic, tg: tv, log() {}, apagarOrfas: async () => {} }); await pv.verificarApagados();
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5].map((n) => !!ic.get(`/Backup/${n}`)), [true, true, true, true, false, false], 'restano tutti i blocchi dei messaggi che esistono');
+  // un computer con la versione vecchia li toglie dall'elenco: non vale; un computer aggiornato invece può eliminarli
+  const pieno2 = ic.toJSON(), meno = (conosce) => ({ ...pieno2, conosce, nodes: pieno2.nodes.filter((x) => !['/Backup/1', '/Backup/3'].includes(x.path)) }), resta = (c) => mesclarIndices(pieno2, pieno2, meno(c)).json.nodes.map((x) => x.path);
+  assert(resta(['cestino']).includes('/Backup/1') && !resta(['cestino']).includes('/Backup/3')); assert(!resta(['cestino', 'gruppi']).includes('/Backup/1')); clearTimeout(ic._saveTimer);
   // precedenza: mentre qualcuno carica i suoi file, il backup manda un pezzo alla volta e si ferma tra l'uno e l'altro
   const prova = async (backup) => { piccoVoli = 0; ritardo = 20; const t0 = Date.now(), b = Buffer.alloc(12 * 524288), v = tg.novoEnvio({ nome: 'x', tamanho: b.length, backup }); await v.escrever(b); await v.concluir(''); return [Date.now() - t0, piccoVoli]; };
   tg.cede = () => true; const [lento, uno] = await prova(true), [svelto, sei] = await prova(false); tg.cede = () => false; const [pieno] = await prova(true);

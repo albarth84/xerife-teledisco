@@ -146,13 +146,15 @@ function mesclarMeta(base, local, remoto, remotoVecchio) {
 function mesclarIndices(base, local, remoto) {
   const mapa = (j) => new Map((j?.nodes || []).filter((n) => n.path !== '/').map((n) => [keyOf(n.path), n]));
   const B = mapa(base), L = mapa(local), R = mapa(remoto);
+  // le versioni senza 'gruppi' credono spariti i blocchi che dividono un messaggio: di quelle eliminazioni non ci si fida
+  const senzaGruppi = !!remoto && !(remoto.conosce || []).includes('gruppi'), raggruppato = (n) => (n.parts || []).some((x) => x.off !== undefined);
   const out = new Map();
   for (const k of new Set([...L.keys(), ...R.keys()])) {
     const b = B.get(k), l = L.get(k), r = R.get(k);
     const sb = assinatura(b), sl = assinatura(l), sr = assinatura(r);
     let pega = null;
     if (l && r) pega = sl === sr ? l : sl === sb ? r : sr === sb ? l : maisNovo(l, r, (n) => n.mtime, assinatura);
-    else if (l) pega = b && sl === sb ? null : l;       // apagado no outro computador
+    else if (l) pega = b && sl === sb && !(senzaGruppi && raggruppato(l)) ? null : l; // apagado no outro computador
     else pega = b && sr === sb ? null : r;              // apagado neste computador
     if (pega) out.set(k, pega);
   }
